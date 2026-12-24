@@ -1,7 +1,7 @@
 // La colla del pannello: chiede il quadro al worker, lo ridisegna quando cambia e inoltra i clic.
 // Tutto l'HTML viene da viste.js. Il pannello non chiama mai la rete né la CLI: parla solo col worker.
+import { automazioni } from './automazioni.js'
 import * as V from './viste.js'
-import * as GER from './gerarchia.js'
 import { T } from './testi.js'
 import { avviaColori, sezioneColori } from './colors.js'
 import { sezioneModelli, PREF_MODELLI } from './models.js'
@@ -10,7 +10,7 @@ import { avviaLingua, interruttore } from './lingua.js'
 
 const api = globalThis.orca
 const $ = (id) => document.getElementById(id)
-const VISTE = { panoramica: V.panoramica, coda: V.coda, flussi: V.flussi, ufficio: V.ufficio, gerarchia: GER.gerarchia, contesto: V.contesto, incroci: V.incroci }
+const VISTE = { panoramica: V.panoramica, coda: V.coda, flussi: V.flussi, ufficio: V.ufficio, automazioni, contesto: V.contesto, incroci: V.incroci }
 
 // Fermo: lo chiede il sistema («riduci movimento») oppure l'impostazione «Animations: off» del plugin, che
 // arriva col quadro e mette la classe `fermo` sulla pagina (il CSS ferma tutto anche lì).
@@ -33,10 +33,11 @@ let vista = 'panoramica'
 // Della coda anche `esiti`: le scelte premute in questo pannello (copiate, in invio, non riuscite, cambiate), per
 // V.chiaveScelta; quelle già inviate le sa il worker (`quadro.scelte`). Spariscono quando la domanda cambia
 // o la voce esce dalla coda.
-// Della vista Hierarchy: `ger`, cioè l'anteprima di «Apply to bots» (le regole come le manderebbe il worker), gli
-// esiti dell'ultimo invio, e se una richiesta è in corso.
-const scelte = { scavalco: '', lista: false, scelto: '', tipo: '', tutti: false, stato: '', fornitore: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, ger: {} }
+// Della Overview: `schedeBot`, le schede dei bot aperte o richiuse a mano (per id, nello storage del plugin), e `mostra`,
+// la scheda a cui si è appena arrivati dal diagramma.
+const scelte = { scavalco: '', lista: false, scelto: '', tipo: '', fonte: '', auto: '', tutti: false, stato: '', fornitore: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, schedeBot: {}, mostra: '' }
 const CHIAVE_CHIUSE = 'coda.corsieChiuse'
+const CHIAVE_SCHEDE = 'panoramica.schedeBot'
 // Piattaforma e modello sulle schede: mostrarli o no, in breve o per intero (models.js; nello storage del pannello).
 let prefModelli = { ...PREF_MODELLI }
 // L'elenco aperto sotto il tabellone: `fisso` l'ha aperto un clic (o un tocco), `sopra` il passaggio del mouse.
@@ -195,7 +196,7 @@ function disegnaQuadro(quadro, ora) {
   const schede = V.schede(quadro)
   if (quadro.fonti.motore.spento && !schede.some(([id]) => id === vista)) vista = 'panoramica'
   // Intanto la sua scheda resta, al suo posto: se no nessuna è selezionata, e Overlaps scivola dove stava Context.
-  if (vista === 'contesto' && !schede.some(([id]) => id === vista)) schede.splice(4, 0, ['contesto', T.contesto.tab, 0, ''])
+  if (vista === 'contesto' && !schede.some(([id]) => id === vista)) schede.splice(5, 0, ['contesto', T.contesto.tab, 0, ''])
   metti($('fonti'), V.fonti(quadro, ora), 'fonti')
   metti(
     $('schede'),
@@ -384,11 +385,11 @@ function vai(dove) {
     cima.focus({ preventScroll: true })
     return true
   }
-  if (vista !== 'panoramica') {
-    vista = 'panoramica'
-    disegna()
-  }
   const nome = dove.startsWith('bot:') ? dove.slice(4) : ''
+  vista = 'panoramica'
+  // Se la sua scheda è richiusa si apre: ci si è andati per leggerla.
+  scelte.mostra = quadro?.bot.find((b) => b.nome === nome)?.id ?? ''
+  disegna()
   const scheda = [...document.querySelectorAll('[data-bot]')].find((x) => x.dataset.bot === nome)
   if (!scheda) return false
   // Sotto la testata che resta ferma in alto.
@@ -495,140 +496,11 @@ async function scegli(d) {
   if (stato === 'cambiata') void carica('regia.aggiorna')
 }
 
-// ---------- la vista Hierarchy: team, livelli, regole e «Apply to bots» ----------
-// Ogni modifica si salva subito nel worker (storage del plugin), che risponde coi team e la gerarchia come sono
-// adesso. Salvare non manda niente a nessun bot. «Apply to bots» ha due passi: l'anteprima (il worker prepara le
-// regole, non parte niente) e la conferma, che porta l'impronta dell'anteprima vista: solo allora partono.
-const ATTESA_APPLICA_MS = 120_000
-/** Ridisegna la vista per intero: menu e caselle tornano come dice il quadro, anche dopo un salvataggio rifiutato. */
-function ridisegnaTutto() {
-  ultimo.vista = ''
-  modelli.delete('vista')
+/** Ridisegna e salva quali schede dei bot sono aperte e quali richiuse. */
+function ricordaSchede() {
   disegna()
+  void api.storage?.set(CHIAVE_SCHEDE, scelte.schedeBot).catch(() => {})
 }
-async function chiedeGerarchia(nome, dati, sbagliato) {
-  let r
-  try {
-    r = await api.plugin.request(nome, dati)
-  } catch (errore) {
-    r = { errore: errore?.code || errore?.message || T.pannello.errorWord }
-  }
-  if (!r || 'errore' in r) avviso(sbagliato(V.motivo(r?.errore) || T.pannello.errorWord))
-  else if (quadro) {
-    const { team: _t, gerarchia: _g, violazioni: _v, ...resto } = quadro
-    quadro = { ...resto, team: r.team ?? quadro.team ?? [], ...((r.gerarchia === undefined ? quadro.gerarchia : r.gerarchia) ? { gerarchia: r.gerarchia === undefined ? quadro.gerarchia : r.gerarchia, violazioni: r.violazioni ?? [] } : {}) }
-    // L'anteprima di prima non vale più: la gerarchia o i team sono cambiati.
-    scelte.ger = {}
-  }
-  ridisegnaTutto()
-}
-const salvaGerarchia = (g) => (g === undefined ? ridisegnaTutto() : chiedeGerarchia('regia.gerarchia.salva', { gerarchia: g }, T.gerarchia.failed))
-const salvaTeam = (team) => (team ? chiedeGerarchia('regia.team.salva', { team }, T.gerarchia.teamsFailed) : ridisegnaTutto())
-/** `null` da una modifica vuol dire «non si può»: allora non si salva niente e la vista torna com'era. */
-const oNiente = (g) => (g === null ? undefined : g)
-
-async function gestoGerarchia(d) {
-  if (!quadro) return
-  const i = Number(d.i)
-  if (d.ger === 'preset') return salvaGerarchia(GER.presetTreLivelli(quadro))
-  if (d.ger === 'via') return salvaGerarchia(null)
-  if (d.ger === 'aggiungi') return salvaGerarchia(oNiente(GER.livelloAggiunto(quadro)))
-  if (d.ger === 'togli') return salvaGerarchia(oNiente(GER.livelloTolto(quadro, i)))
-  if (d.ger === 'su') return salvaGerarchia(oNiente(GER.livelloSpostato(quadro, i, i - 1)))
-  if (d.ger === 'giu') return salvaGerarchia(oNiente(GER.livelloSpostato(quadro, i, i + 1)))
-  if (d.ger === 'team-auto') return salvaTeam([])
-  if (d.ger === 'annulla') {
-    scelte.ger = {}
-    return disegna()
-  }
-  if (d.ger === 'anteprima') {
-    scelte.ger = { attesa: true }
-    disegna()
-    let r
-    try {
-      r = await api.plugin.request('regia.gerarchia.applica', {})
-    } catch (errore) {
-      r = { errore: errore?.code || errore?.message || T.pannello.errorWord }
-    }
-    scelte.ger = r && Array.isArray(r.regole) && typeof r.impronta === 'string' ? { anteprima: r } : { errore: T.gerarchia.applyFailed(V.motivo(r?.errore) || T.pannello.errorWord) }
-    disegna()
-    $('ger-anteprima')?.scrollIntoView({ block: 'nearest', behavior: fermo ? 'auto' : 'smooth' })
-    return
-  }
-  if (d.ger === 'conferma') {
-    // Un secondo clic mentre parte non fa niente.
-    if (scelte.ger.invio || !scelte.ger.anteprima || scelte.ger.anteprima.impronta !== d.id) return
-    scelte.ger = { ...scelte.ger, invio: true }
-    disegna()
-    let r
-    try {
-      r = await api.plugin.request('regia.gerarchia.applica', { conferma: d.id }, { timeoutMs: ATTESA_APPLICA_MS })
-    } catch (errore) {
-      r = { errore: errore?.code === 'timeout' ? T.pannello.workerSlow : errore?.code || errore?.message || T.pannello.errorWord }
-    }
-    scelte.ger = r && Array.isArray(r.esiti) ? { esiti: r.esiti } : { errore: T.gerarchia.applyFailed(V.motivo(r?.errore) || T.pannello.errorWord) }
-    disegna()
-    void carica()
-  }
-}
-
-// I campi della vista Hierarchy: il nome di un team o di un livello, il team o il livello di un bot, una regola.
-document.addEventListener('change', (evento) => {
-  const el = evento.target instanceof Element && 'gerCampo' in evento.target.dataset ? evento.target : null
-  if (!el || !quadro) return
-  const d = el.dataset
-  if (d.gerCampo === 'team-nome') void salvaTeam(GER.teamRinominato(quadro, d.id, el.value))
-  else if (d.gerCampo === 'team-bot') void salvaTeam(GER.botSpostato(quadro, d.id, el.value))
-  else if (d.gerCampo === 'livello-nome') void salvaGerarchia(oNiente(GER.livelloRinominato(quadro, Number(d.i), el.value)))
-  else if (d.gerCampo === 'livello-di') void salvaGerarchia(oNiente(GER.botNelLivello(quadro, d.id, Number(el.value))))
-  else if (d.gerCampo === 'regola') void salvaGerarchia(oNiente(GER.regolaCambiata(quadro, d.id, el.type === 'checkbox' ? el.checked : el.value)))
-})
-
-// Trascinare: un bot su un livello lo mette lì; un livello su un altro ne prende il posto. Da tastiera le stesse
-// cose si fanno col menu del bot e coi tasti ↑ ↓ del livello.
-let trascinato = null
-const bersaglioLivello = (evento) => (evento.target instanceof Element ? evento.target.closest('[data-livello]') : null)
-const pulisciSopra = () => { for (const x of document.querySelectorAll('.livello.sopra')) x.classList.remove('sopra') }
-document.addEventListener('dragstart', (evento) => {
-  const t = evento.target instanceof Element ? evento.target : null
-  // Dentro un campo di testo si seleziona, non si trascina.
-  if (!t) return
-  if (t.closest('input, select')) return void evento.preventDefault()
-  const bot = t.closest('[data-ger-bot]'), livello = t.closest('[data-livello][draggable="true"]')
-  trascinato = bot ? { bot: bot.dataset.gerBot } : livello ? { livello: Number(livello.dataset.livello) } : null
-  if (!trascinato) return
-  evento.dataTransfer?.setData('text/plain', bot ? bot.dataset.gerBot : `level ${trascinato.livello}`)
-  if (evento.dataTransfer) evento.dataTransfer.effectAllowed = 'move'
-  ;(bot || livello).classList.add('in-mano')
-})
-document.addEventListener('dragover', (evento) => {
-  const su = trascinato ? bersaglioLivello(evento) : null
-  if (!su) return
-  const n = Number(su.dataset.livello)
-  // Sul primo livello (chi usa il pannello) non si posa niente; un livello non va tra i bot senza livello.
-  if (n === 0 || (trascinato.livello !== undefined && n < 1)) return
-  evento.preventDefault()
-  if (!su.classList.contains('sopra')) {
-    pulisciSopra()
-    su.classList.add('sopra')
-  }
-})
-document.addEventListener('drop', (evento) => {
-  const su = trascinato ? bersaglioLivello(evento) : null
-  const preso = trascinato
-  trascinato = null
-  pulisciSopra()
-  if (!su || !preso || !quadro) return
-  evento.preventDefault()
-  const n = Number(su.dataset.livello)
-  if (preso.bot) void salvaGerarchia(oNiente(GER.botNelLivello(quadro, preso.bot, n)))
-  else void salvaGerarchia(oNiente(GER.livelloSpostato(quadro, preso.livello, n)))
-})
-document.addEventListener('dragend', () => {
-  trascinato = null
-  pulisciSopra()
-  for (const x of document.querySelectorAll('.in-mano')) x.classList.remove('in-mano')
-})
 
 document.addEventListener('click', async (evento) => {
   // Il lucchetto, la stanza Sandbox, «N in sandbox» e «N blocked» aprono la scheda di quella prova; un altro
@@ -660,8 +532,6 @@ document.addEventListener('click', async (evento) => {
   nascondiFumetto()
   if ('scelta' in d) {
     await scegli(d)
-  } else if ('ger' in d) {
-    await gestoGerarchia(d)
   } else if ('scavalco' in d) {
     // Il cartellino di chi ha scavalcato: un clic tiene accesa la sua linea nell'albero, un altro la spegne.
     scelte.scavalco = scelte.scavalco === d.scavalco ? '' : d.scavalco
@@ -708,11 +578,28 @@ document.addEventListener('click', async (evento) => {
     disegna()
     // Le corsie richiuse si ricordano. Se lo storage non risponde, valgono fino alla chiusura del pannello.
     void api.storage?.set(CHIAVE_CHIUSE, scelte.chiuse).catch(() => {})
+  } else if ('schedaBot' in d) {
+    // Una scheda della Overview si apre o si richiude, e si ricorda (se lo storage non risponde, fino alla chiusura del pannello).
+    scelte.mostra = ''
+    scelte.schedeBot = { ...scelte.schedeBot, [d.schedaBot]: el.getAttribute('aria-expanded') !== 'true' }
+    ricordaSchede()
+  } else if ('schedeBot' in d) {
+    scelte.mostra = ''
+    scelte.schedeBot = Object.fromEntries((quadro?.bot ?? []).map((b) => [b.id, Boolean(d.schedeBot)]))
+    ricordaSchede()
   } else if (d.voce) {
     scelte.aperte = scelte.aperte.includes(d.voce) ? scelte.aperte.filter((u) => u !== d.voce) : [...scelte.aperte, d.voce]
     disegna()
   } else if ('filtroTipo' in d) {
+    // Un tipo è solo della posta tra agenti: tolto, si torna a quello che si vedeva.
     scelte.tipo = d.filtroTipo
+    disegna()
+  } else if ('filtroFonte' in d) {
+    scelte.fonte = d.filtroFonte
+    scelte.tipo = ''
+    disegna()
+  } else if ('filtroAuto' in d) {
+    scelte.auto = d.filtroAuto
     disegna()
   } else if ('tutti' in d) {
     scelte.tutti = Boolean(d.tutti)
@@ -984,6 +871,13 @@ try {
   if (Array.isArray(salvate)) scelte.chiuse = salvate.filter((p) => typeof p === 'string').slice(0, 60)
 } catch {
   // Lo storage non risponde: le corsie partono tutte aperte.
+}
+// Le schede dei bot aperte o richiuse a mano l'ultima volta.
+try {
+  const salvate = await api.storage?.get(CHIAVE_SCHEDE)
+  if (salvate && typeof salvate === 'object' && !Array.isArray(salvate)) scelte.schedeBot = Object.fromEntries(Object.entries(salvate).filter(([, v]) => typeof v === 'boolean').slice(0, 200))
+} catch {
+  // Lo storage non risponde: aperte solo quelle di chi lavora o aspetta.
 }
 
 // Il tasto «[ prefs ]» della barra: una sezione per argomento (prefs.js), ognuna con le sue preferenze salvate.

@@ -7,9 +7,7 @@
 // mandargli con la CLI di Orca la scelta premuta su un'opzione della coda (`regia.scelta`). Non scrive ad
 // agenti o terminali e non risponde agli item.
 //
-// Dalla vista Hierarchy: i team corretti a mano e la gerarchia si salvano nello storage del plugin, e «Apply to bots»,
-// solo dopo l'anteprima e la conferma, manda a ogni bot della gerarchia un messaggio con la sua regola
-// (`regia.gerarchia.applica`), una volta sola per regola. Non scrive nelle case dei bot.
+// La vista Hierarchy è stata tolta: nessuna richiesta del pannello salva una gerarchia o manda le sue regole ai bot.
 //
 // I server Orca abbinati si leggono solo se nel menu «Paired servers» del pannello se ne sceglie uno, o tutti. Quello
 // che riguarda un bot di un server (la domanda riletta, la scelta mandata, la scheda aperta) va a quel server, o niente.
@@ -803,15 +801,16 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   // ---------- i team e la gerarchia (la vista Hierarchy) ----------
 
   /**
-   * I team corretti a mano, i legami già visti e la gerarchia, letti dallo storage una volta. `letta`: la CLI ha
+   * I team corretti a mano e i legami già visti, letti dallo storage una volta. Una gerarchia salvata quando c'era la vista
+   * Hierarchy resta nello storage ma non vale: niente livelli nell'albero, né avvisi per regole che non si possono più cambiare. `letta`: la CLI ha
    * appena risposto per intero, e i legami che si vedono adesso si aggiungono a quelli ricordati (e si salvano se
    * cambiano). Uno storage che non si legge vale vuoto per questo giro, e si rilegge al prossimo.
    */
   async function caricaSquadre(letta = false): Promise<Squadre> {
     if (!squadre) {
       try {
-        const [t, l, g] = await Promise.all([orca.storage.get(CHIAVE_TEAM), orca.storage.get(CHIAVE_LEGAMI), orca.storage.get(CHIAVE_GERARCHIA)])
-        squadre = { manuali: teamDa(t) ?? [], legami: legamiDa(l), gerarchia: gerarchiaDa(g) }
+        const [t, l] = await Promise.all([orca.storage.get(CHIAVE_TEAM), orca.storage.get(CHIAVE_LEGAMI)])
+        squadre = { manuali: teamDa(t) ?? [], legami: legamiDa(l), gerarchia: null }
       } catch (e) {
         orca.log('gerarchia: ' + messaggio(e))
         return {}
@@ -1229,15 +1228,9 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   orca.panels.handle('regia.lingua', (chiesta) => sceglieLingua(chiesta))
   // Il menu «Paired servers»: quali server abbinati leggere. Non manda niente.
   if (!EDIZIONE.tuttiIServer) orca.panels.handle('regia.server', (chiesta) => sceglieServer(chiesta))
-  // La vista Hierarchy: leggere e salvare team e gerarchia non manda niente; «Apply to bots» manda le regole solo
-  // con la conferma dell'anteprima vista, da un clic.
-  orca.panels.handle('regia.gerarchia.leggi', async () => {
-    visto()
-    return statoSquadre(quadro ?? (await aggiorna()))
-  })
-  orca.panels.handle('regia.gerarchia.salva', (chiesta) => salvaGerarchia(chiesta))
-  orca.panels.handle('regia.team.salva', (chiesta) => salvaTeam(chiesta))
-  orca.panels.handle('regia.gerarchia.applica', (chiesta) => applica(chiesta))
+  // La vista Hierarchy non c'è più: le sue richieste (`regia.gerarchia.*`, `regia.team.salva`) non si registrano, quindi
+  // da nessun pannello si può salvare una gerarchia o mandare le sue regole. `salvaGerarchia`, `salvaTeam` e `applica`
+  // restano qui sopra senza nessuno che le chiami.
   // L'immagine caricata di un bot. Il pannello dà solo l'id di un bot del quadro: si cerca tra le
   // foto già lette (dalle case dei bot, e per quelli dei server dall'app di Orca), e da qui non parte nessuna lettura di file.
   orca.panels.handle('regia.foto', async (chiesta) => {

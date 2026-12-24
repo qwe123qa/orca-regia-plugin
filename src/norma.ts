@@ -6,7 +6,7 @@
 import { EDIZIONE } from './edizione'
 import { NOME, opzioniPredefinite, type Opzioni } from './opzioni'
 import { parole } from './testi'
-import type { Agente, AltraChat, Attesa, Bot, Coda, Domanda, Figlio, Fonti, Gerarchia, Livello, Messaggio, LinguaPannello, OffertaBot, Progetto, Prova, Quadro, RegolaPerBot, RegoleGerarchia, Scheda, SubAgente, Team, Violazione, VoceCoda } from './protocol'
+import type { Agente, AltraChat, Attesa, Bot, Coda, Domanda, Figlio, Fonti, Gerarchia, Livello, Conversazione, Messaggio, LinguaPannello, OffertaBot, Progetto, Prova, Quadro, RegolaPerBot, RegoleGerarchia, Scheda, SubAgente, Team, Violazione, VoceCoda, EsitoAutomazione } from './protocol'
 
 type Grezzo = any
 
@@ -641,6 +641,27 @@ function conLaCli(a: { modello?: string; sforzo?: string }, g: { modello?: strin
 
 // ---------- CLI: schede, automazioni, bot, messaggi ----------
 
+/**
+ * Di un agente al lavoro: il titolo della sua chat, l'ultima richiesta e lo strumento che sta usando. La richiesta di un
+ * worker è il preambolo di Orca, uguale per tutti: il suo compito sta già nel titolo. Un messaggio inoltrato da Orca
+ * («──── From: …») non è una richiesta. Solo quello che si sa.
+ */
+function cosaFaAdesso(g: Grezzo, casa: string): Pick<Agente, 'titoloChat' | 'richiesta' | 'azione'> {
+  const testo = (t: unknown, n: number): string => (typeof t === 'string' ? primaRiga(t, n, casa).replace(/\*\*/g, '') : '')
+  const titoloChat = testo(g?.activity?.title, 70)
+  const chiesto = typeof g?.botLatestRequest?.text === 'string' ? g.botLatestRequest.text : g?.taskTitle ? '' : g?.prompt
+  const richiesta = typeof chiesto === 'string' && !/^\s*─{2,}/.test(chiesto) ? testo(chiesto, 130) : ''
+  const strumento = testo(g?.toolName, 40)
+  const azione = strumento ? [strumento, testo(g?.toolInput, 90)].filter(Boolean).join(' · ') : ''
+  return { ...(titoloChat ? { titoloChat } : {}), ...(richiesta ? { richiesta } : {}), ...(azione ? { azione } : {}) }
+}
+/** Gli stessi campi, da una riga delle schede a un agente dell'Office. */
+const adessoDi = (g: Pick<Agente, 'titoloChat' | 'richiesta' | 'azione'>): Pick<Agente, 'titoloChat' | 'richiesta' | 'azione'> => ({
+  ...(g.titoloChat ? { titoloChat: g.titoloChat } : {}),
+  ...(g.richiesta ? { richiesta: g.richiesta } : {}),
+  ...(g.azione ? { azione: g.azione } : {})
+})
+
 export function normaSchede(worktrees: Grezzo[], casa = '', modelli?: ModelliWorker): Scheda[] {
   return (worktrees ?? []).map((w) => {
     const pr = w.linkedPR
@@ -676,32 +697,173 @@ export function normaSchede(worktrees: Grezzo[], casa = '', modelli?: ModelliWor
           da: ms(g.stateStartedAt),
           worker: Boolean(g.taskTitle),
           terminale: typeof g.address === 'string' ? g.address : null,
-          ...suCosaGira(m)
+          ...suCosaGira(m),
+          ...(g.state === 'working' ? cosaFaAdesso(g, casa) : {})
         }
       })
     }
   })
 }
 
-export function normaAutomazioni(lista: Grezzo[]): Quadro['automazioni'] {
-  return (lista ?? []).map((a) => ({
-    id: String(a.id ?? '').slice(0, 8),
-    nome: String(a.name ?? ''),
-    botId: a.bot?.botId ?? null,
-    regola: a.rrule ?? a.schedule ?? null,
-    attiva: Boolean(a.enabled),
-    prossima: ms(a.nextRunAt),
-    ultima: ms(a.lastRunAt),
-    controlloPrima: Boolean(a.precheck)
-  }))
+/** Un testo ridotto a quello che conta per confrontarlo: senza spazi, a capo e segni invisibili. */
+const compatto = (testo: unknown): string => String(testo ?? '').normalize('NFC').replace(/[\s\u200b-\u200f\u2060\ufeff]+/g, '')
+
+/**
+ * Di un'automazione, solo quello che si mostra. Il prompt, il comando di controllo e i filtri degli eventi possono portare
+ * segreti o messaggi di altri: si buttano appena letti. Del prompt resta solo `promptCompatto`, nella memoria del worker:
+ * serve a riconoscerlo nelle chat e lasciarlo fuori anche da lì, e nel quadro non entra (`normaAutomazioni` non lo copia).
+ */
+export function soloAutomazione(a: Grezzo): Grezzo {
+  return {
+    id: a?.id, name: a?.name, enabled: a?.enabled, rrule: a?.rrule, schedule: a?.schedule, timezone: a?.timezone, timezoneExplicit: a?.timezoneExplicit,
+    nextRunAt: a?.nextRunAt, lastRunAt: a?.lastRunAt, precheck: Boolean(a?.precheck), workspaceMode: a?.workspaceMode,
+    ...(a?.once ? { once: { by: a.once.by } } : {}),
+    on: (Array.isArray(a?.on) ? a.on : []).map((x: Grezzo) => ({ source: x?.source, event: x?.event })),
+    ...(a?.bot ? { bot: { botId: a.bot.botId, runsIn: a.bot.runsIn, ...(a.bot.chat ? { chat: { sessionId: a.bot.chat.sessionId, title: a.bot.chat.title } } : {}) } } : {}),
+    promptCompatto: a?.promptCompatto ?? compatto(a?.prompt)
+  }
 }
+
+/** Di un giro di un'automazione, solo com'è andato: non l'evento che l'ha fatto partire né quello che ha scritto l'agente. */
+export const soloCorsa = (r: Grezzo): Grezzo => ({ automationId: r?.automationId, chatSessionId: r?.chatSessionId, status: r?.status, scheduledFor: r?.scheduledFor, startedAt: r?.startedAt, createdAt: r?.createdAt, ...(r?.status === 'dispatch_failed' ? { perche: r?.perche ?? percheFallita(r?.error) } : {}) })
+
+/**
+ * Perché un giro non è partito, in una parola nostra: l'errore di Orca può ripetere l'evento o il prompt, e il suo testo non
+ * esce mai da qui. Quello che non si riconosce resta «non è partito».
+ */
+function percheFallita(errore: unknown): NonNullable<EsitoAutomazione['perche']> {
+  const t = String((typeof errore === 'string' ? errore : (errore as Grezzo)?.message) ?? '')
+  if (/\btim(?:ed?|ing)[ -]?out\b|\bdeadline\b/i.test(t)) return 'tempo'
+  if (/\b(?:sign|log)(?:ed)?[ -]?in\b|\bauthenticat/i.test(t)) return 'accesso'
+  if (/\b(?:chat|session|conversation|workspace|bot)\b.*\b(?:closed|gone|deleted|removed|unavailable|not found|no longer)\b/i.test(t)) return 'nonDisponibile'
+  return 'spedizione'
+}
+
+const ESITI: Record<string, Pick<EsitoAutomazione, 'stato' | 'perche'>> = {
+  completed: { stato: 'riuscita' },
+  dispatch_failed: { stato: 'fallita' },
+  skipped_missed: { stato: 'saltata', perche: 'mancata' },
+  skipped_precheck: { stato: 'saltata', perche: 'controllo' },
+  skipped_unavailable: { stato: 'fallita', perche: 'nonDisponibile' },
+  skipped_needs_interactive_auth: { stato: 'fallita', perche: 'accesso' },
+  pending: { stato: 'inCorso' },
+  dispatching: { stato: 'inCorso' },
+  dispatched: { stato: 'inCorso' }
+}
+function esitoDi(r: Grezzo): EsitoAutomazione | null {
+  const e = Object.hasOwn(ESITI, String(r?.status)) ? ESITI[r.status] : null
+  return e && { ...e, ...(r.status === 'dispatch_failed' ? { perche: r.perche ?? percheFallita(r.error) } : {}), quando: ms(r.startedAt) ?? ms(r.scheduledFor) ?? ms(r.createdAt) }
+}
+
+function doveGira(a: Grezzo): Quadro['automazioni'][number]['dove'] {
+  if (!a.bot) return { modo: a.workspaceMode === 'existing' ? 'spazio' : 'spazioNuovo' }
+  const modo = String(a.bot.runsIn ?? 'new')
+  if (modo === 'new') return { modo: 'nuova' }
+  const chat = String(a.bot.chat?.sessionId ?? ''), titolo = rigaPulita(a.bot.chat?.title, 60)
+  return { modo: modo !== 'chat' ? 'stanza' : chat ? 'chat' : 'home', ...(ID_CHAT.test(chat) ? { chat } : {}), ...(titolo ? { titolo } : {}) }
+}
+
+/** `corse`: gli ultimi giri (`automations runs`), in qualunque ordine. */
+export function normaAutomazioni(lista: Grezzo[], corse: Grezzo[] = []): Quadro['automazioni'] {
+  const per = new Map<string, EsitoAutomazione[]>()
+  for (const r of corse) {
+    const x = esitoDi(r), id = String(r?.automationId ?? '')
+    if (x) per.set(id, [...(per.get(id) ?? []), x])
+  }
+  for (const l of per.values()) l.sort((x, y) => (y.quando ?? 0) - (x.quando ?? 0))
+  return (lista ?? []).map((a) => {
+    const sue = per.get(String(a.id ?? '')) ?? [], guasti = sue.filter((x) => x.stato === 'fallita')
+    const entro = ms(a.once?.by)
+    return {
+      id: String(a.id ?? '').slice(0, 64),
+      nome: rigaPulita(a.name, 120),
+      botId: a.bot?.botId ?? null,
+      regola: a.rrule ?? a.schedule ?? null,
+      attiva: Boolean(a.enabled),
+      prossima: ms(a.nextRunAt) ?? (a.enabled ? entro : null),
+      // `lastRunAt` è quando l'ultimo giro è finito: vale quando dell'ultimo giro non si sa altro.
+      ultima: sue[0]?.quando ?? ms(a.lastRunAt),
+      controlloPrima: Boolean(a.precheck),
+      ...(a.timezone ? { fusoOre: String(a.timezone).slice(0, 60) } : {}),
+      ...(a.timezone && a.timezoneExplicit ? { fuso: String(a.timezone).slice(0, 60) } : {}),
+      ...(a.once ? { unaVolta: { entro } } : {}),
+      eventi: (Array.isArray(a.on) ? a.on : []).slice(0, 8).map((x: Grezzo) => ({ fonte: rigaPulita(x?.source, 30), evento: rigaPulita(x?.event, 40) })),
+      dove: doveGira(a),
+      ...(sue[0] ? { esito: sue[0] } : {}),
+      ...(guasti[0] ? { guasto: guasti[0] } : {}),
+      fallite: guasti.flatMap((x) => (x.quando === null ? [] : [x.quando]))
+    }
+  })
+}
+
+/** Il nome dell'automazione che ha scritto l'ultima richiesta di una chat, `''` se il nome non si sa, `undefined` se non è di un'automazione. */
+type RiconosciAutomazione = (testo: unknown, titolo?: unknown, ultima?: Grezzo, chat?: unknown) => string | undefined
+/** Quanto è lungo il pezzo di prompt che basta a riconoscerlo: `bot chats` taglia l'ultima richiesta, e il prompt può arrivarci a metà. */
+const PEZZO = 24
+/**
+ * `testo` ha a che fare con quel prompt: lo contiene (anche solo il suo inizio), ne è un pezzo, o ne ha un pezzo in comune.
+ * Un pezzo di pochi segni vale solo se il prompt comincia così: «ok» sta in tanti prompt.
+ */
+function delPrompt(testo: string, prompt: string): boolean {
+  if (!testo || !prompt) return false
+  if (testo.includes(prompt.slice(0, PEZZO)) || prompt.startsWith(testo) || (testo.length >= 4 && prompt.includes(testo))) return true
+  for (let i = 0; i + PEZZO <= testo.length; i += PEZZO / 2) if (prompt.includes(testo.slice(i, i + PEZZO))) return true
+  return false
+}
+/**
+ * Chi ha scritto l'ultima richiesta di una chat. Le chat dove un'automazione gira (quella scelta per lei, o quella di uno
+ * dei suoi giri) contano come sue, perché `bot chats` non dice chi ha chiesto e nel dubbio il testo non si mostra. Fa
+ * eccezione un testo che Orca dice scritto da una persona, se non ha a che fare con nessun prompt.
+ */
+function riconosciAutomazioni(lista: Grezzo[], corse: Grezzo[] = []): RiconosciAutomazione {
+  const note = (lista ?? []).map((a) => ({ id: String(a?.id ?? ''), nome: rigaPulita(a?.name, 120), prompt: String(a?.promptCompatto ?? compatto(a?.prompt)), chat: String(a?.bot?.chat?.sessionId ?? '') }))
+  const nomi = new Map(note.map((a) => [a.id, a.nome]))
+  const perChat = new Map<string, string>()
+  for (const r of corse ?? []) if (r?.chatSessionId && !perChat.get(String(r.chatSessionId))) perChat.set(String(r.chatSessionId), nomi.get(String(r.automationId)) ?? '')
+  for (const a of note) if (a.chat) perChat.set(a.chat, a.nome)
+  return (testo, titolo, ultima, chat) => {
+    // Prima chi c'è per intero: due prompt possono cominciare uguali.
+    const t = compatto(testo).replace(/(?:…|\.{3})$/, '')
+    const sua = note.find((a) => a.prompt && t.includes(a.prompt)) ?? note.find((a) => delPrompt(t, a.prompt))
+    if (sua) return sua.nome
+    const diChat = perChat.get(String(chat ?? ''))
+    if (diChat !== undefined && !(ultima?.from === 'person' && ultima.text)) return diChat
+    if (ultima?.from === 'person') return undefined
+    const nomeChat = String(titolo ?? '')
+    const perTitolo = note.find((a) => a.nome && (nomeChat === a.nome || nomeChat.startsWith(a.nome + ' run ')))
+    if (perTitolo && !mittenteInoltrato(testo)) return perTitolo.nome
+    return ultima?.from === 'automation' ? '' : undefined
+  }
+}
+
+/**
+ * Le schede senza le richieste scritte da un'automazione: sono il suo prompt, con l'evento che l'ha fatta partire. Chi le
+ * ha mandate resta scritto (`from`), il testo no. `alBuio`: di quel posto le automazioni non si sanno, e resta solo quello
+ * che Orca dice scritto da una persona.
+ */
+const schedeSenzaPrompt = (schede: Grezzo[], riconosci: RiconosciAutomazione, alBuio: (posto: string) => boolean): Grezzo[] =>
+  (schede ?? []).map((w) => ({
+    ...w,
+    agents: w?.agents?.map((g: Grezzo) => {
+      const u = g?.botLatestRequest, sua = riconosci(u?.text || g?.prompt, g?.activity?.title, u, sessioneDiAgente(g)) !== undefined || (alBuio(String(w?._server ?? '')) && !(u?.from === 'person' && u.text))
+      const ultima = u && (sua || riconosci(u.text) !== undefined) ? { ...u, text: null } : u
+      return sua || riconosci(g?.prompt) !== undefined ? { ...g, prompt: null, ...(u ? { botLatestRequest: ultima } : {}) } : g
+    })
+  }))
 
 export type CliGrezza = {
   bots: Grezzo[]
   /** Per id del bot. `chatAlle`: quando `bot chats` ha risposto l'ultima volta. */
-  perBot: Record<string, { item?: Grezzo; lavori?: Grezzo; chat?: Grezzo; chatAlle?: number }>
+  perBot: Record<string, { item?: Grezzo; lavori?: Grezzo; chat?: Grezzo; tuttiItem?: Grezzo; chatAlle?: number }>
   schede: Grezzo[]
   automazioni: Grezzo[]
+  /** Gli ultimi giri delle automazioni, già ridotti a com'è andato ognuno (`soloCorsa`). */
+  corse?: Grezzo[]
+  /**
+   * I posti (`''`: questo computer; un server abbinato per nome) di cui le automazioni non si sanno: mai lette, o lette
+   * troppo tempo fa. Lì una richiesta può essere di un'automazione senza che si possa riconoscere.
+   */
+  automazioniIgnote?: string[]
   posta: Grezzo[]
   /** `orchestration worker-list`: i worker di orchestrazione con lo stato della loro consegna. */
   operai?: Grezzo[]
@@ -713,6 +875,8 @@ export type CliGrezza = {
   server?: ServerLetto[]
   /** I bot di cui in questo giro si sono letti davvero gli item. Una lettura andata storta non c'è. */
   letti?: string[]
+  /** I nomi dei progetti nell'ordine della barra laterale di Orca (`repo list`). */
+  ordine?: string[]
 }
 
 /** Un server abbinato in un giro: `letto` (acceso nel menu), `ok` (ha risposto), `intero` (di ogni suo bot gli item ci sono). */
@@ -726,9 +890,12 @@ export type ParteCli = {
   schede: Scheda[]
   automazioni: Quadro['automazioni']
   messaggi: Messaggio[]
+  conversazioni?: Conversazione[]
+  automazioniIgnote?: true
   operai?: Operaio[]
   parziale?: { secondi: number; da: number }
   server?: ServerLetto[]
+  ordine?: string[]
 }
 
 /**
@@ -749,7 +916,60 @@ export function botUnici(bots: Grezzo[]): Grezzo[] {
 /** Chi ha scritto un messaggio, da come comincia. Vuoto: non si sa. */
 const firmaDi = (m: Grezzo): string => EDIZIONE.firme?.find((f) => String(m.body ?? '').startsWith(f.inizio))?.nome ?? ''
 
-export function normaCli(grezza: CliGrezza, casa = ''): ParteCli {
+/** L'id della sessione in una chiave di riquadro di Orca (`structured-agent-session-<id>:<riquadro>`). Il riquadro cambia, la sessione no. */
+const sessioneDelRiquadro = (chiave: unknown): string => /^structured-agent-session-([^:]+)(?::|$)/.exec(String(chiave ?? ''))?.[1] ?? ''
+/** L'id della sessione di un agente di `worktree ps`. */
+const sessioneDiAgente = (g: Grezzo): string => (typeof g?.orcaSessionId === 'string' && g.orcaSessionId) || /^orca_session_id:(.+)$/.exec(String(g?.address ?? ''))?.[1] || sessioneDelRiquadro(g?.paneKey)
+
+/** Un messaggio che Orca inoltra in una chat comincia con «──── From: NOME (maniglia) (tipo) ────»: la maniglia di chi scrive. Vuoto: non è posta. */
+const mittenteInoltrato = (t: unknown): string => /^\s*─{2,}\s*From:[^(]*\(([^)]*)\)/.exec(String(t ?? ''))?.[1] ?? (/^\s*─{2,}\s*From:/.test(String(t ?? '')) ? 'worker' : '')
+/** Quante chat per bot vanno nel quadro, al massimo: le più recenti. */
+const MASSIMO_CONVERSAZIONI = 40
+
+/**
+ * Le chat aperte di un bot, ognuna con l'ultima richiesta e l'ultima risposta. `bot chats` le dà tutte ma non dice chi ha
+ * chiesto; `worktree ps` lo dice delle sessioni che elenca (`botLatestRequest`), e lì la richiesta è l'ultima vera, non un
+ * messaggio inoltrato arrivato dopo. «Persona» si scrive solo se lo dice Orca.
+ */
+function conversazioniDi(b: { id: string; nome: string }, chat: Grezzo[], sessioni: Grezzo[], riconosci: RiconosciAutomazione, botDi: (sessione: string) => string | undefined, casa: string, alBuio = false): Conversazione[] {
+  const vive = new Map(sessioni.map((g) => [sessioneDiAgente(g), g]))
+  const inPiu = [...vive].filter(([id]) => id && !chat.some((c) => String(c?.id) === id)).map(([id, g]) => ({ id, title: g?.activity?.title, lastActivityAt: g?.stateStartedAt, lastAsked: g?.prompt, lastSaid: g?.lastAssistantMessage }))
+  const riga = (t: unknown, n = 130): string => primaRiga(t, n, casa).replace(/\*\*/g, '')
+  const fuori: Conversazione[] = []
+  for (const c of [...chat, ...inPiu] as Grezzo[]) {
+    const id = String(c?.id ?? '')
+    if (c?.closed === true || !ID_CHAT.test(id)) continue
+    const g = vive.get(id), ultima = g?.botLatestRequest
+    const titolo = corto(c.title, 60, casa)
+    const posta = mittenteInoltrato(c.lastAsked)
+    const automazione = riconosci(ultima?.text || c.lastAsked, titolo, ultima, id)
+    let origine: Conversazione['origine'] = 'ignota', daNome: string | undefined
+    if (ultima?.from === 'person' && automazione === undefined) origine = 'persona'
+    else if (automazione !== undefined) [origine, daNome] = ['automazione', automazione || undefined]
+    else if (posta.startsWith('orca:')) origine = 'orca'
+    else if (posta.startsWith('orca_session_id:')) [origine, daNome] = ['bot', botDi(posta.slice(16).toLowerCase())]
+    else if (posta) origine = 'worker'
+    const chiesto = typeof ultima?.text === 'string' && ultima.text ? ultima.text : c.lastAsked
+    // Senza sapere le automazioni vale solo quello che Orca dice scritto da una persona.
+    const nascosta = alBuio && origine !== 'automazione' && !(origine === 'persona' && ultima?.text) && Boolean(chiesto)
+    if (nascosta && origine === 'persona') origine = 'ignota'
+    // La richiesta di un'automazione è il suo prompt con dentro l'evento: resta fuori dal quadro.
+    const richiesta = nascosta || origine === 'automazione' || riconosci(chiesto) !== undefined ? '' : riga(chiesto)
+    const risposta = riga(g?.lastAssistantMessage || c.lastSaid)
+    if (!richiesta && !risposta && !nascosta && origine !== 'automazione') continue
+    const inCorso = g?.state === 'working'
+    const quando = Math.max(ms(c.lastActivityAt) ?? 0, ms(g?.stateStartedAt) ?? 0) || null
+    fuori.push({ id, bot: b.id, nome: b.nome, titolo, quando, origine, ...(daNome ? { daNome } : {}), richiesta, risposta, ...(nascosta ? { nascosta: true as const } : {}), ...(inCorso ? { inCorso: true as const } : {}) })
+  }
+  return fuori.sort((x, y) => (y.quando ?? 0) - (x.quando ?? 0)).slice(0, MASSIMO_CONVERSAZIONI)
+}
+
+export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
+  const riconosci = riconosciAutomazioni(letta.automazioni, letta.corse)
+  // Le automazioni di questo computer possono scrivere anche ai bot di un server: se non si sanno, vale per tutti.
+  const ignote = letta.automazioni ? letta.automazioniIgnote ?? [] : ['']
+  const alBuio = (posto: string): boolean => ignote.includes('') || ignote.includes(posto)
+  const grezza: CliGrezza = { ...letta, schede: schedeSenzaPrompt(letta.schede, riconosci, alBuio) }
   const grezzi = botUnici(grezza.bots ?? [])
   // Due bot con lo stesso nome su computer diversi si confonderebbero (il nome lega schede, sessioni e voci): quello
   // di un server lo porta col nome del server accanto, nel quadro e nelle sue schede.
@@ -771,12 +991,19 @@ export function normaCli(grezza: CliGrezza, casa = ''): ParteCli {
     const nome = s.progetto === 'Bots' ? rinominati.get(`${s.server}\n${s.nome}`) : undefined
     return bot || nome ? { ...s, ...(bot ? { bot } : {}), ...(nome ? { nome } : {}) } : s
   })
-  const automazioni = normaAutomazioni(grezza.automazioni)
+  const automazioni = normaAutomazioni(grezza.automazioni, grezza.corse)
   const chatDi = new Map<string, string>()
   const consegnaDi = new Map<string, { bot: string | null; titolo: string }>()
   // Le schede per id (`worktreeId`, lo stesso che dà `bot work list`): due progetti possono avere una scheda con lo stesso nome («main»).
   const idScheda = (grezza.schede ?? []).map((w) => String(w?.worktreeId ?? ''))
   const ids = new Set(idScheda.filter(Boolean))
+
+  // Di ogni bot, come riconoscere i suoi spazi: serve dopo, quando di tutti si sa quali chat hanno.
+  const regole: { diQui: (s: Scheda) => boolean; suo: (s: Scheda, i: number) => boolean }[] = []
+  /** Il bot (per id) di una sessione: una sua chat, o una sessione aperta nella sua casa. */
+  const botDiSessione = new Map<string, string>()
+  const conversazioni: Conversazione[] = []
+  const agentiGrezzi = (i: number): Grezzo[] => (Array.isArray(grezza.schede?.[i]?.agents) ? grezza.schede[i].agents : [])
 
   // Di un server acceso che non risponde restano a schermo gli ultimi dati letti: i suoi bot lo dicono.
   const muti = new Set((grezza.server ?? []).filter((s) => s.letto && !s.ok).map((s) => s.via))
@@ -786,7 +1013,20 @@ export function normaCli(grezza: CliGrezza, casa = ''): ParteCli {
     const server = suoServer?.via && muti.has(suoServer.via) ? { ...suoServer, vecchio: true } : suoServer
     const dati = grezza.perBot[String(b.id)] ?? {}
     const chat: Grezzo[] = dati.chat?.chats ?? []
-    for (const c of chat) chatDi.set(String(c.id), nome)
+    for (const c of chat) {
+      chatDi.set(String(c.id), nome)
+      botDiSessione.set(String(c.id), String(b.id))
+    }
+    // Le consegne di ogni item, anche chiuso, solo per dare un nome a chi scrive. `latest` è l'ultima consegna dello stesso
+    // worker, e il titolo del legame è il suo: a quella dell'item resta il titolo dell'item.
+    for (const i of [...(dati.tuttiItem?.items ?? []), ...(dati.item?.items ?? [])]) {
+      for (const l of i?.links ?? []) {
+        if (l?.latest) consegnaDi.set(String(l.latest), { bot: nome, titolo: String(l.title ?? '') })
+      }
+    }
+    for (const i of [...(dati.tuttiItem?.items ?? []), ...(dati.item?.items ?? [])]) {
+      for (const l of i?.links ?? []) if (l?.ref) consegnaDi.set(String(l.ref), { bot: nome, titolo: String((l.latest && l.latest !== l.ref ? i.title : l.title) ?? '') })
+    }
     const item = (dati.item?.items ?? []).map((i: Grezzo) => {
       const domanda = normaDomanda(i.question, casa)
       const creaBot = offertaCreaBot(i, domanda, String(b.name ?? ''))
@@ -795,7 +1035,6 @@ export function normaCli(grezza: CliGrezza, casa = ''): ParteCli {
       // La chat dell'item, per aprirla con un clic («answer in <bot>'s chat»). Un id che non ha la forma di un id non esce.
       const chatId = typeof i.chat?.id === 'string' && ID_CHAT.test(i.chat.id) ? i.chat.id : ''
       const consegne = (i.links ?? []).map((l: Grezzo) => {
-        if (l.ref) consegnaDi.set(String(l.ref), { bot: nome, titolo: String(l.title ?? '') })
         // Il worker della consegna, per id della consegna: un abbinamento esatto.
         const m = l.ref ? modelli.perConsegna.get(String(l.ref)) : undefined
         return {
@@ -832,7 +1071,28 @@ export function normaCli(grezza: CliGrezza, casa = ''): ParteCli {
     const diQui = (s: Scheda): boolean => (s.server ?? '') === (server ? (server.via ?? false) : '')
     const suo = (s: Scheda, i: number): boolean => diQui(s) && (s.bot === nome || spaziId.has(idScheda[i]) || spaziNome.has(s.nome))
     const casaBot = schede.find((s) => diQui(s) && s.progetto === 'Bots' && (s.bot === nome || s.nome === nome))
-    const sessione = casaBot?.agenti[0]
+    regole.push({ diQui, suo })
+    // Un bot ha più chat aperte insieme: vale la più attiva, come per il suo avatar nell'Office. Un worker con un compito
+    // nella casa del bot non è una sua chat.
+    const sue = casaBot?.agenti.filter((g) => !g.worker) ?? []
+    const sessione = [...sue].sort((x, y) => (PESO_SESSIONE[x.stato] ?? 3) - (PESO_SESSIONE[y.stato] ?? 3) || (y.da ?? 0) - (x.da ?? 0))[0]
+    const alLavoro = sue.filter((g) => g.stato === 'al lavoro').map((g) => g.da)
+    const grezzeSue = casaBot ? agentiGrezzi(schede.indexOf(casaBot)).filter((g) => !g?.taskTitle) : []
+    for (const g of grezzeSue) {
+      const id = sessioneDiAgente(g)
+      if (!id) continue
+      botDiSessione.set(id, String(b.id))
+      chatDi.set(id, nome)
+    }
+    const buio = alBuio(server?.via ?? '')
+    conversazioni.push(...conversazioniDi({ id: String(b.id), nome }, chat, grezzeSue, riconosci, (id) => chatDi.get(id), casa, buio))
+    // L'ultima richiesta di una chat, se si può mostrare: se quella che c'è può essere di un'automazione, vale quella che Orca
+    // dice scritta da una persona, o niente.
+    const richiestaDi = (c: Grezzo): unknown => {
+      const u = grezzeSue.find((g) => sessioneDiAgente(g) === String(c.id))?.botLatestRequest
+      if (!buio && u?.from !== 'automation' && riconosci(c.lastAsked, c.title, undefined, c.id) === undefined) return c.lastAsked
+      return u?.from === 'person' && u.text && riconosci(u.text, c.title, u, c.id) === undefined ? u.text : ''
+    }
     const chatHome = chat.find((c) => c?.home === true && c.id)
     // Le chat di gruppo in cui sta: il titolo è quello del gruppo, uguale per i suoi membri.
     const gruppi = [...new Set(chat.filter((c) => chatDiGruppo(c) && c.closed !== true).map((c) => rigaPulita(c.title, 40)).filter(Boolean))].slice(0, 8)
@@ -847,21 +1107,75 @@ export function normaCli(grezza: CliGrezza, casa = ''): ParteCli {
       agente: nomeAgente(b.agent),
       specialita: corto(b.specialty, 150, casa),
       sessione: casaBot && sessione ? { stato: sessione.stato, da: sessione.da, percorso: casaBot.percorso, terminale: sessione.terminale } : null,
+      ...(alLavoro.length ? { risponde: { da: alLavoro.some((d) => d !== null) ? Math.max(...alLavoro.map((d) => d ?? 0)) : null } } : {}),
       // Vuota solo se la CLI lo dice (`null` in tutti e due i campi): una che non li dà non toglie niente.
       ...(chatHome ? { chatHome: { id: String(chatHome.id), vuota: chatHome.lastAsked === null && chatHome.lastSaid === null, ultima: ms(chatHome.lastActivityAt), ...(typeof dati.chatAlle === 'number' ? { letta: dati.chatAlle } : {}) } } : {}),
       ...(casaBot?.percorso ? { casaPercorso: casaBot.percorso } : {}),
       ...(gruppi.length ? { gruppi } : {}),
       chat: chat.slice(0, 1).map((c) => ({
+        ...(buio && c.lastAsked && !richiestaDi(c) && riconosci(c.lastAsked, c.title, undefined, c.id) === undefined ? { nascosta: true as const } : {}),
         ultimaAttivita: ms(c.lastActivityAt),
         ultimoDetto: primaRiga(c.lastSaid, 130, casa).replace(/\*\*/g, ''),
-        ultimaRichiesta: primaRiga(c.lastAsked, 130, casa).replace(/\*\*/g, '')
+        ultimaRichiesta: primaRiga(richiestaDi(c), 130, casa).replace(/\*\*/g, '')
       })),
       item,
-      worker: schede.filter((s, i) => s.progetto !== 'Bots' && suo(s, i)),
+      worker: [],
       automazioni: automazioni.filter((a) => a.botId === b.id),
       ...(server ? { server } : {})
     }
   })
+
+  // Chi ha avviato ogni agente. `parentPaneKey` porta la sessione di chi l'ha avviato: se è una chat di un bot, l'agente è
+  // suo; se è un altro worker, si risale. Si confronta solo la sessione: il riquadro cambia quando la chat si riapre.
+  const genitore = new Map<string, string>()
+  for (const w of grezza.schede ?? []) for (const g of w?.agents ?? []) if (sessioneDiAgente(g)) genitore.set(sessioneDiAgente(g), sessioneDelRiquadro(g?.parentPaneKey))
+  const padroneDi = (sessione: string): string | undefined => {
+    let s = sessione
+    for (let i = 0; s && i < 8; i++) {
+      const b = botDiSessione.get(s)
+      if (b) return b
+      s = genitore.get(s) ?? ''
+    }
+    return undefined
+  }
+  const padrone = new Map<Grezzo, string>()
+  for (const w of grezza.schede ?? []) {
+    for (const g of w?.agents ?? []) {
+      const b = padroneDi(sessioneDelRiquadro(g?.parentPaneKey))
+      if (b) padrone.set(g, b)
+    }
+  }
+  // Senza quella chiave: una consegna ancora in piedi di un item del bot dice in che spazio di lavoro gira. L'agente è quello
+  // del suo terminale, o l'unico con un compito e senza padrone. Uno spazio che è già di un bot non si tocca.
+  const operaio = new Map((grezza.operai ?? []).map((w) => [String(w?.dispatchId ?? ''), w]))
+  bot.forEach((b, k) => {
+    for (const l of (grezza.perBot[b.id]?.item?.items ?? []).flatMap((i: Grezzo) => i?.links ?? [])) {
+      const w = operaio.get(String(l?.latest ?? '')) ?? operaio.get(String(l?.ref ?? ''))
+      if (!w?.workspace || w.terminalState === 'released' || w.state === 'succeeded' || w.state === 'failed') continue
+      const i = idScheda.indexOf(String(w.workspace))
+      if (i < 0 || !regole[k].diQui(schede[i]) || regole.some((r) => r.suo(schede[i], i))) continue
+      const liberi = agentiGrezzi(i).filter((g) => !padrone.has(g))
+      const conCompito = liberi.filter((g) => g?.taskTitle)
+      const suo = liberi.find((g) => g?.address && g.address === w.terminal) ?? (conCompito.length === 1 ? conCompito[0] : undefined)
+      if (suo) padrone.set(suo, b.id)
+    }
+  })
+  // Uno spazio del bot è suo per intero, tranne gli agenti che ha avviato un altro bot; di uno spazio che non è suo (la cartella
+  // di un progetto che c'era già) si tengono solo gli agenti che ha avviato lui.
+  bot.forEach((b, k) => {
+    b.worker = schede.flatMap((s, i): Scheda[] => {
+      if (!regole[k].diQui(s)) return []
+      const grezzi = agentiGrezzi(i)
+      if (s.progetto !== 'Bots' && regole[k].suo(s, i)) {
+        const agenti = s.agenti.filter((_, j) => (padrone.get(grezzi[j]) ?? b.id) === b.id)
+        return [agenti.length === s.agenti.length ? s : { ...s, agenti }]
+      }
+      const agenti = s.agenti.filter((_, j) => padrone.get(grezzi[j]) === b.id)
+      return agenti.length ? [{ ...s, agenti }] : []
+    })
+  })
+  const nomeDelBot = new Map(bot.map((b) => [b.id, b.nome]))
+  const titoloSessione = new Map((grezza.schede ?? []).flatMap((w) => w?.agents ?? []).map((g: Grezzo) => [sessioneDiAgente(g), String(g?.taskTitle || g?.conversationName || '')]))
 
   // Messaggi: la posta registra solo terminali e sessioni, i nomi si ricavano.
   const carichi = (grezza.posta ?? []).map((m) => {
@@ -878,15 +1192,24 @@ export function normaCli(grezza: CliGrezza, casa = ''): ParteCli {
   const nomiRun = new Map<string, string>()
   ;(grezza.posta ?? []).forEach((m, i) => {
     const consegna = consegnaDi.get(String(carichi[i].dispatchId))
-    if (consegna?.bot && m.run_id) nomiRun.set(String(m.run_id), consegna.bot)
+    // Di una consegna che nessun item nomina: il bot che ha avviato la sessione da cui il messaggio è partito.
+    const da = consegna?.bot ?? nomeDelBot.get(padroneDi(genitore.get(sessioneDelRiquadro(m.sender_pane_key)) ?? '') ?? '')
+    if (da && m.run_id) nomiRun.set(String(m.run_id), da)
   })
+  // A chi era una domanda mandata a una sessione che Orca registra solo come `run:…`: a chi ha poi risposto.
+  const rispostaDa = new Map<string, string>()
+  for (const m of grezza.posta ?? []) {
+    const chi = /^orca_session_id:(.+)$/.exec(String(m.from_handle ?? m.from ?? ''))?.[1]
+    const nome = chi ? chatDi.get(chi) : undefined
+    if (nome && m.thread_id) rispostaDa.set(String(m.thread_id), nome)
+  }
   ;(grezza.posta ?? []).forEach((m, i) => {
     const corpo = String(m.body ?? '')
     const firma = firmaDi(m)
     if (m.run_id && !nomiRun.has(String(m.run_id)) && String(m.from_handle ?? '').startsWith('run:') && firma) nomiRun.set(String(m.run_id), firma)
     const compito = /for task "([^"]+)"/.exec(corpo)
     const id = carichi[i].dispatchId
-    if (compito && id && !consegnaDi.has(String(id))) consegnaDi.set(String(id), { bot: null, titolo: compito[1] })
+    if (compito && id && !consegnaDi.get(String(id))?.titolo) consegnaDi.set(String(id), { bot: consegnaDi.get(String(id))?.bot ?? null, titolo: compito[1] })
   })
   const chi = (maniglia: unknown, m: Grezzo, carico: Grezzo, mittente: boolean) => {
     const h = String(maniglia ?? '')
@@ -895,11 +1218,11 @@ export function normaCli(grezza: CliGrezza, casa = ''): ParteCli {
     if (h.startsWith('orca:')) return { nome: 'Orca', ruolo: 'sistema' }
     if (h.startsWith('orca_session_id:')) return { nome: chatDi.get(h.slice(16)) ?? 'session', ruolo: 'bot' }
     if (h.startsWith('run:')) {
-      const nome = nomiRun.get(h.slice(4))
+      const nome = nomiRun.get(h.slice(4)) ?? (mittente ? undefined : rispostaDa.get(String(m.id)))
       return { nome: nome ?? 'coordinator', ruolo: nome ? 'bot' : 'coordinatore' }
     }
     const consegna = consegnaDi.get(String(carico.dispatchId)) ?? consegnaDi.get(h.replace('dispatch:', ''))
-    return { nome: corto(consegna?.titolo || 'worker', 50), ruolo: 'worker' }
+    return { nome: corto(consegna?.titolo || (mittente && titoloSessione.get(sessioneDelRiquadro(m.sender_pane_key))) || 'worker', 50), ruolo: 'worker' }
   }
   const messaggi: Messaggio[] = (grezza.posta ?? []).map((m, i) => ({
     id: String(m.id),
@@ -911,7 +1234,7 @@ export function normaCli(grezza: CliGrezza, casa = ''): ParteCli {
     quando: ms(m.created_at)
   }))
 
-  return { bot, schede, automazioni, messaggi, operai: normaOperai(grezza.operai), ...(grezza.server ? { server: grezza.server } : {}), ...(grezza.parziale ? { parziale: grezza.parziale } : {}) }
+  return { bot, schede, automazioni, messaggi, ...(conversazioni.length ? { conversazioni } : {}), ...(ignote.length ? { automazioniIgnote: true as const } : {}), operai: normaOperai(grezza.operai), ...(grezza.server ? { server: grezza.server } : {}), ...(grezza.parziale ? { parziale: grezza.parziale } : {}), ...(grezza.ordine?.length ? { ordine: grezza.ordine } : {}) }
 }
 
 /**
@@ -1159,6 +1482,7 @@ export function ufficioDaSchede(schede: Scheda[]): Progetto[] {
         ...SENZA_MOTORE,
         // Modello e sforzo di un worker li dice anche la CLI (`orchestration worker-list` e `worker-show`).
         ...suCosaGira(g),
+        ...adessoDi(g),
         ruolo: g.worker ? 'worker' : '',
         inOrca: true,
         terminale: g.terminale,
@@ -1299,7 +1623,7 @@ export function ufficioFermo(motore: ParteMotore, schede: Scheda[] | null): Prog
       const vivo = trova(a)
       if (!vivo) return a.terminale ? [] : [{ ...invecchia(a), statoVecchio: true }]
       visti.add(vivo)
-      return [{ ...invecchia(a), stato: vivo.stato, dettaglio: vivo.dettaglio || a.dettaglio, da: vivo.da ?? null, agente: vivo.agente || a.agente, scheda: vivo.scheda, ruolo: vivo.ruolo || a.ruolo, ...conLaCli(a, vivo) }]
+      return [{ ...invecchia(a), stato: vivo.stato, dettaglio: vivo.dettaglio || a.dettaglio, da: vivo.da ?? null, agente: vivo.agente || a.agente, scheda: vivo.scheda, ruolo: vivo.ruolo || a.ruolo, ...conLaCli(a, vivo), ...adessoDi(vivo) }]
     })
   }))
   for (const p of vivi) {
@@ -1771,7 +2095,7 @@ export function componi(x: Ingressi): Quadro {
       agenti: p.agenti.map((a) => {
         const g = a.terminale ? perTerminale.get(a.terminale) : undefined
         // Il file di stato vale; la CLI riempie solo quello che manca.
-        return g ? { ...a, agente: nomeAgente(g.tipo) || a.agente, scheda: g.scheda, ...conLaCli(a, g) } : a
+        return g ? { ...a, agente: nomeAgente(g.tipo) || a.agente, scheda: g.scheda, ...conLaCli(a, g), ...adessoDi(g) } : a
       })
     }))
   }
@@ -1837,6 +2161,7 @@ export function componi(x: Ingressi): Quadro {
   return {
     quando: x.adesso,
     ...(completo?.quadro ?? {}),
+    ...(cli?.ordine?.length ? { ordineProgetti: cli.ordine } : {}),
     ...squadreDi(bot, cli?.messaggi ?? [], x.squadre),
     fermo: Boolean(x.fermo),
     ...(x.sandbox ? { sandbox: { prove: x.sandbox.prove } } : {}),
@@ -1859,6 +2184,8 @@ export function componi(x: Ingressi): Quadro {
     botInArrivo: x.botInArrivo.filter((n, i, tutti) => liscio(n) && !veri.has(liscio(n)) && tutti.findIndex((m) => liscio(m) === liscio(n)) === i),
     automazioni,
     messaggi: cli?.messaggi ?? [],
+    ...(cli?.conversazioni ? { conversazioni: cli.conversazioni } : {}),
+    ...(cli?.automazioniIgnote ? { automazioniIgnote: true } : {}),
     schede: cli?.schede ?? [],
     progetti: ufficio,
     incroci: motoreVivo ? (motore?.incroci ?? []) : [],

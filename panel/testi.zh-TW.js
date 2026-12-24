@@ -25,6 +25,7 @@
 // The hover box marks the line that says what a click does with this prefix (regia.js styles it).
 const CLICK = '點擊：'
 
+const WEEK = ['日', '一', '二', '三', '四', '五', '六']
 const due = (n) => [n, n]
 
 export const ZH_TW = {
@@ -143,7 +144,7 @@ export const ZH_TW = {
     goTo: (laCoda) => `前往${laCoda}`,
     working: (n) => `${n} 個工作中`
   },
-  schede: { overview: '總覽', queue: '佇列', flows: '流程', office: '辦公室', overlaps: '重疊', hierarchy: '階層' },
+  schede: { overview: '總覽', queue: '佇列', flows: '流程', office: '辦公室', overlaps: '重疊', automations: '自動化', hierarchy: '階層' },
 
   stat: {
     noData: '沒有資料：不會憑空編造',
@@ -237,9 +238,8 @@ export const ZH_TW = {
     pullRequests: 'PR',
     noneOpen: '沒有未合併的',
     moreWorkers: (_n) => '其他工作者',
-    ariaLabelQueueAll: '所有機器人的佇列',
     ariaLabelLead: (lead) => `${lead} 負責協調`,
-    ariaLabel: (centro, bot, worker) => `工作流程：你、${centro}、${bot}、${worker}、PR。節點可以點擊。`,
+    ariaLabel: (centro, bot, worker) => `工作流程：你、${centro ? `${centro}、` : ''}${bot}、${worker}、PR。節點可以點擊。`,
     legend: {
       waiting: '等你處理',
       active: '目前有活動',
@@ -249,6 +249,7 @@ export const ZH_TW = {
       agentStarted: '由機器人啟動的代理程式',
       subAgent: '子代理程式'
     },
+    helpDirect: '你直接跟機器人對話，所以連線從你直達每個機器人：機器人或它的工作者在工作時是藍色，有事等你處理時是琥珀色。兩側的「佇列」和「辦公室」只是進入該分頁的捷徑，工作不會經過它們。',
     help: (nota) => `點擊機器人會開啟它的聊天，點擊工作者會開啟它的終端機，點擊辦公室會進入該檢視。將滑鼠移到上面可查看數字：${nota}左上角的實心數字是它啟動且目前有活動（工作中、等待中或失敗）的代理程式數量。掛在機器人下方的小節點就是這些代理程式：工作時閃爍，完成後變淡。如果機器人有事等你處理，同時又在工作，兩種狀態都會顯示，琥珀色卡片會帶有藍色邊框。虛線流向接收工作的一方；在安靜的連線上，小方塊標出接收方。`,
     helpMsg: (lead) => `機器人右上角的「N 則」是今天與 ${lead} 之間的訊息數；`
   },
@@ -263,6 +264,14 @@ export const ZH_TW = {
   },
 
   coda: {
+    workingNow: '工作中',
+    nobodyWorking: '目前沒有人在工作。',
+    workingUnknown: '讀不到誰在工作：Orca CLI 沒有回應。',
+    inChat: (c) => `聊天「${c}」`,
+    asked: '要求',
+    itemNow: '項目',
+    doing: '目前',
+    lastSaid: '最近說',
     theQueue: '佇列',
     botQueue: (bot) => `${bot} 的佇列`,
     priority: ['今天或已逾期', '3 天內', '本週', '不急'],
@@ -382,6 +391,10 @@ export const ZH_TW = {
   },
 
   bot: {
+    collapse: (n) => `收合 ${n}`,
+    collapseShort: '收合',
+    expandAll: '全部展開',
+    collapseAll: '全部收合',
     tag: '機器人',
     openChat: '開啟聊天 ›',
     stateNotUpdated: '狀態檔沒有在更新',
@@ -417,15 +430,89 @@ export const ZH_TW = {
     between: (lead) => `在你、${lead.replace(/, $/, '、')}機器人和工作者之間`
   },
 
+  automazioni: {
+    title: '自動化',
+    on: '啟用中',
+    off: '已停用',
+    once: '一次性',
+    never: '還沒執行過',
+    ok: '成功',
+    failed: '失敗',
+    skipped: '已略過',
+    running: '執行中',
+    resultUnknown: '結果不明',
+    details: '查看細節：',
+    hidden: '自動化資料讀不到，暫不顯示內容',
+    unread: '目前讀不到自動化資料，無法得知有哪些東西會自動執行。Regia 會自動重試。',
+    stale: '目前讀不到自動化資料，這份清單可能不是最新的。',
+    today: (hm) => `今天 ${hm}`,
+    noNext: '沒有排定時間',
+    failedBefore: (n, quando) => `近 7 天失敗 ${n} 次，最近一次 ${quando}：`,
+    orBy: (quando) => `若一直沒發生，${quando} 也會執行`,
+    zone: (fuso) => `（${fuso}）`,
+    or: '，或 ',
+    atTime: '在指定時間',
+    onEvent: (fonte, evento) => `${fonte}：${evento}`,
+    events: { call: '被呼叫時', message: '收到新訊息時', mentioned: '被提及時', reaction: '有人回應表情時' },
+    rows: { trigger: '觸發', next: '下次執行', last: '上次執行', where: '執行位置' },
+    where: { nuova: '每次開新聊天', chat: '既有聊天', home: '機器人的 Home 聊天', stanza: '群組聊天室', spazio: '既有工作區', spazioNuovo: '每次開新工作區' },
+    why: { mancata: '到時間時 Orca 沒有在執行', controllo: '執行前的檢查未通過', nonDisponibile: '聊天、機器人或工作區無法使用', accesso: '代理程式需要你登入', tempo: '執行逾時', spedizione: 'Orca 無法啟動這次執行' },
+    sum: {
+      on: '啟用中',
+      ofAll: (n) => `共 ${n} 個`,
+      today: '今天還會跑',
+      times: (n) => `${n} 次`,
+      plusEvents: (n) => `另有 ${n} 個由事件觸發`,
+      next: '下一個',
+      nothingNext: '沒有排定的',
+      failures: '近 7 天',
+      noFailures: '沒有失敗',
+      failed: (n) => `失敗 ${n} 次`,
+      comma: '、'
+    },
+    filterLabel: '篩選自動化',
+    noBot: '沒有指定機器人',
+    goneBot: '找不到機器人',
+    none: '還沒有任何自動化，目前沒有東西會自動執行。',
+    noneHow: '在聊天中請機器人定時或在事件發生時做某件事，就會出現在這裡。',
+    noneHere: '沒有符合這個篩選的自動化。',
+    cliSilent: 'Orca CLI 沒有回應，無法讀取自動化。',
+    help: '這台 Orca 上所有的自動化，依機器人分組，只供查看；要修改請到 Orca，或直接請機器人處理。時間以這台電腦的時區顯示，排程後面括號裡是它指定的時區。事件觸發的次數無法預測，所以不算在「今天還會跑」。失敗次數只統計最近 100 次執行。自動化的指示全文與事件內容不會送到這個面板。',
+    regola: {
+      everyDay: '每天',
+      weekdays: '週一到週五',
+      weekend: '每週六、日',
+      days: (g) => `每週${g.map((x) => WEEK[x]).join('、')}`,
+      monthDays: (g) => `每月 ${g.join('、')} 日`,
+      months: (m) => `${m.join('、')} 月`,
+      either: (mese, settimana) => `${mese}或${settimana}`,
+      times: (ore) => ore.join('、'),
+      everyMinutes: (n) => (n === 1 ? '每分鐘' : `每 ${n} 分鐘`),
+      everyHours: (n, minuti) => `${n === 1 ? '每小時' : `每 ${n} 小時`}的第 ${minuti.map(Number).join('、')} 分`,
+      between: (da, a) => `（${da} 到 ${a}）`,
+      join: (mesi, giorni, ora) => [mesi, giorni, ora].filter(Boolean).join(' '),
+      custom: (r) => `自訂排程（${r}）`
+    }
+  },
+
   flussi: {
+    chat: '與機器人的聊天',
+    chats: '對話',
+    agents: '代理程式',
+    sourceLabel: '顯示哪些訊息',
+    typeLabel: '代理程式郵件類型',
+    colon: '：',
+    answering: (n) => `${n} 正在回答…`,
+    noneHere: '這裡沒有內容。',
+    from: { automation: '自動化', automationNamed: (n) => `自動化「${n}」`, bot: '另一個機器人', worker: '工作者', unknown: '來源不明' },
     type: { handoff: '交接', question: '提問', status: '狀態', worker_done: '工作完成', escalation: '受阻' },
     recent: '最近的訊息',
     all: '全部',
     showLast8: '只顯示最近 8 則',
     showAll: (n) => `顯示全部 ${n} 則`,
-    noMessages: '機器人、協調者和工作者之間沒有訊息。',
+    noMessages: '還沒有與機器人的對話，代理程式之間也沒有訊息。',
     cliSilent: '訊息來自 Orca CLI，它現在沒有回應。',
-    note: '訊息只顯示主旨和第一行。名稱是推斷出來的：Orca 的郵件只記錄終端機和工作階段。'
+    note: '「對話」列出機器人每個未關閉聊天室的最新一問一答，點擊即可開啟該聊天。只有 Orca 標明是真人提出的才寫「你」；已經沒在執行的聊天，Orca 不會記錄是誰問的。代理程式之間的郵件顯示主旨和第一行，名稱是推斷出來的：Orca 的郵件只記錄終端機和工作階段。'
   },
 
   ufficio: {

@@ -1151,3 +1151,65 @@ button.fin:hover { background: var(--pan2); }
 .nodo .ruolo.anche, .nodo.acceso .ruolo.anche { fill: var(--blu); font-weight: 600; }
 .avatar.anche-lavoro .schermo { fill: var(--blu); filter: drop-shadow(0 0 3px var(--blu)); }
 .pip-l.anche-l { box-shadow: -3px 0 0 var(--blu); margin-left: 3px; }
+
+/* In cima alla Queue: chi sta lavorando adesso, una riga per uno, dentro la pagina. */
+.vc-lavoro { margin-bottom: 24px; min-width: 0; }
+.lavorano { display: grid; gap: 8px; }
+.lav-r { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 10px; width: 100%; padding: 8px 10px; text-align: left; border: 1px solid var(--riga); border-left: 3px solid var(--c); background: var(--carta); }
+.lav-r:hover { background: var(--pan2); border-color: var(--c); }
+.lav-r .pfp { --lato: 34px; grid-column: 1; grid-row: 1 / span 2; align-self: start; }
+.lav-r > :not(.pfp) { grid-column: 2; }
+.lav-testa { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; min-width: 0; }
+.lav-nome { color: var(--testo); font-weight: 700; font-size: 12.5px; overflow-wrap: anywhere; min-width: 0; }
+.lav-da { color: var(--c); font-size: 11.5px; white-space: nowrap; }
+.lav-dove { color: var(--tenue); font-size: 11px; overflow-wrap: anywhere; }
+.lav-fa { display: flex; gap: 8px; font-size: 11.5px; min-width: 0; margin-top: 2px; }
+.lav-k { flex: none; min-width: 4.2em; color: var(--tenue); }
+.lav-t { min-width: 0; color: var(--testo2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nessuno { border: 1px dashed var(--riga); padding: 9px 12px; color: var(--tenue); font-size: 11.5px; }
+
+/* Le schede dei bot richiuse: una riga sola, tutta da premere. */
+.tutte-schede { margin-left: auto; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.bot.chiusa { padding: 0; }
+.bots:has(> .chiusa):not(:has(> .bot:not(.chiusa))) { row-gap: 9px; }
+.bot-breve { display: grid; grid-template-columns: 1ch auto minmax(0, 1fr) auto; grid-template-areas: "a f n s" "a f d d"; gap: 0 9px; align-items: center; width: 100%; padding: 7px 10px; text-align: left; }
+.bot-breve:hover { background: var(--pan2); }
+.bot-breve .apre { grid-area: a; color: var(--tenue); }
+.bot-breve:hover .apre { color: var(--menta); }
+.bot-breve .pfp { grid-area: f; --lato: 32px; }
+.bot-breve .bot-nome { grid-area: n; }
+.bot-breve .stati { grid-area: s; }
+.bot-breve .frase { grid-area: d; color: var(--testo2); font-size: 11.5px; }
+.bot-chiudi { position: absolute; right: 10px; top: -9px; padding: 0 6px; font-size: 10.5px; line-height: 16px; background: var(--sup); color: var(--tenue); border: 1px solid var(--riga); z-index: 1; }
+.bot-chiudi:hover { color: var(--menta); border-color: var(--menta2); }
+
+/* Senza un bot che tiene la coda: la coda e l'Office ai lati di chi usa il pannello, scorciatoie senza fili. */
+.nodo.scorciatoia:not(.acceso) > rect:first-child { stroke: var(--riga); stroke-width: 1; }
+.nodo.scorciatoia.acceso > rect:first-child { stroke-width: 1; filter: none; }
+
+/* Tra i messaggi recenti, una chat con un bot: la riga intera si preme e apre quella chat. */
+.posta li.conv { display: block; padding: 0; }
+.conv-r { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; width: 100%; padding: 5px 0; text-align: left; }
+.conv-r:hover { background: var(--pan2); }
+.conv-r .stanza-chat { font-weight: 400; color: var(--tenue); }
+.conv-r .testo.vivo { color: var(--c); }
+.posta li.conv.mia .chi { color: var(--testo); }
+.tipi-posta { font-size: 11px; }
+
+/* Le automazioni: il riassunto in cima, poi una carta per ognuna, sotto il suo bot */
+.auto-somma { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; margin: 0 0 12px; border: 1px solid var(--riga); background: var(--riga); }
+.auto-somma > div { background: var(--carta); padding: 8px 10px; min-width: 0; }
+.auto-somma dt { color: var(--tenue); font-size: 11px; }
+.auto-somma dd { margin: 2px 0 0; }
+.auto-somma dd b { display: block; color: var(--testo); font-weight: 700; overflow-wrap: anywhere; }
+.auto-somma .vivo dd b { color: var(--c); }
+.auto-somma dd span { display: block; font-size: 11.5px; overflow-wrap: anywhere; }
+.auto-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 10px; }
+.auto-testa { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-bottom: 4px; }
+.auto-nome { flex: 1 1 140px; min-width: 0; margin: 0; font-size: 13px; font-weight: 700; color: var(--testo); overflow-wrap: anywhere; }
+.auto .etichetta.vivo { color: var(--c); border-color: var(--c); }
+.auto td { overflow-wrap: anywhere; }
+.auto-perche { display: block; color: var(--tenue); font-size: 11.5px; }
+.auto.spenta .auto-nome, .auto.spenta td { color: var(--tenue); }
+.auto-esito { white-space: nowrap; }
+.auto-perche code { font: inherit; overflow-wrap: anywhere; user-select: all; }

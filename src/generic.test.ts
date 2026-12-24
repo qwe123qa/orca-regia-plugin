@@ -5,7 +5,7 @@ import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import { readFileSync } from 'node:fs'
 import { BOTS, HOME, demoCli, demoHomes, demoSandbox, demoState } from '../demo/demo.mjs'
 import { argomentiDi, argomentiSforzo, cliDiLinux, cliDiWindows, COMANDI, envPerLaCli, eseguibileBuono, eseguibiliCli, leggiCliAGiri, leggiMascotta, leggiPfp, leggiRegistro, leggiSandbox, mascotteOrca, memoriaCli, ORCA_APP, RIPROVA_BOT_MS, RIPROVA_SERVER_MS, MASSIMO_SFORZI, RIPROVA_SFORZO_MS, SCADENZA_SFORZO_MS, SFORZI_INSIEME, type Dipendenze, type Posto } from './fonti'
-import { componi, componiCoda, leggiTitolo, normaCli, normaMotore, normaSandbox, offertaCreaBot, orchestratoreTra, ordinaProgetti, proveFinite, serverDi, testoAvviso, voceBarra } from './norma'
+import { componi, componiCoda, leggiTitolo, normaCli, normaMotore, normaSandbox, normaSchede, offertaCreaBot, orchestratoreTra, ordinaProgetti, proveFinite, serverDi, testoAvviso, voceBarra, soloAutomazione, soloCorsa } from './norma'
 import { impostazioniDa, NEUTRE, NOME, type Opzioni } from './opzioni'
 import { avvia, deactivate, GIRO_A_RIPOSO_MS, GIRO_CLI_MS } from './worker'
 
@@ -1076,7 +1076,7 @@ test('paired servers are off until picked in the panel: nothing is asked of a se
   // The bots of the server are listed, and nothing is asked about them: not on this computer either.
   assert.equal(q.bot.length, 6)
   assert.ok(q.bot.every((b: any) => b.server.via === 'hub' && b.item.length === 0))
-  assert.deepEqual([...new Set(f.lanci.map(senzaJson))].sort(), ['automations list', 'bot list', 'orchestration inbox --limit 40 --full', 'orchestration worker-list', 'worktree ps --limit 300'])
+  assert.deepEqual([...new Set(f.lanci.map(senzaJson))].sort(), ['automations list', 'bot list', 'orchestration inbox --limit 40 --full', 'orchestration worker-list', 'repo list', 'worktree ps --limit 300'])
   // A server that is not read is not a server that is silent.
   const V = await import('../panel/viste.js')
   assert.ok(!V.fonti(q, NOW).includes('not answering'))
@@ -2005,7 +2005,7 @@ test('the sandbox, when it runs: a fenced room, a lock on who is inside, the cou
   // The scoreboard: two in the sandbox, three attempts blocked.
   const tab = V.tabellone(q, {})
   assert.ok(tab.includes('class="tab-sbx"') && /<b class="num">2<\/b><span>in sandbox<\/span>/.test(tab) && /<b class="num">3<\/b><span>blocked<\/span>/.test(tab))
-  // The Office: the fenced room first, with the agent of the terminal and the bot that ran one from its chat.
+  // The Office: the fenced room, with the agent of the terminal and the bot that ran one from its chat.
   const mappa = V.ufficio(q, NOW, {})
   assert.ok(mappa.includes('class="stanza-m recinto viva"') && mappa.includes('fenced room: running third-party code'))
   assert.equal((mappa.match(/class="lucch-m/g) || []).length, 4) // two runs, each drawn on the narrow and the wide map
@@ -3097,4 +3097,531 @@ test('the card lists the sub-agents under their count, a few at most, in English
   assert.equal(typeof (ZH as any).stat.subMore, 'function')
   assert.match((ZH as any).stat.subMore(3), /3/)
   assert.notEqual((ZH as any).stat.subMore(3), T.stat.subMore(3))
+})
+
+// ---------- the Queue says who works, the order of the rooms, the bot cards that fold, no Hierarchy ----------
+
+test('the queue lists who is working inside the page, in every state of the queue, and says when nobody is', async () => {
+  const V = await import('../panel/viste.js')
+  const q = quadro() as any
+  const lavoro = q.progetti.flatMap((p: any) => p.agenti).filter((a: any) => a.stato === 'al lavoro')
+  assert.ok(lavoro.length > 1)
+  const blocco = (html: string) => html.slice(html.indexOf('<section class="vc-lavoro"'), html.indexOf('</section>'))
+  const vuota = { ...q, coda: { ...q.coda, voci: [], decidi: [], progetti: [] } }
+  const senza = { ...q, coda: { ...q.coda, presente: false } }
+  for (const x of [q, vuota, senza]) {
+    const html = V.coda(x, NOW, {})
+    assert.ok(html.startsWith('<section class="vc-lavoro"'))
+    assert.equal((blocco(html).match(/<li>/g) ?? []).length, lavoro.length)
+    for (const a of lavoro) assert.ok(blocco(html).includes(`data-k="lavora:${V.chiaveAgente(a, q.progetti.find((p: any) => p.agenti.includes(a)).nome)}"`))
+    assert.ok(!html.includes('class="tab-chi'))
+  }
+  const fermi = (ufficioDa: string) => ({ ...q, fonti: { ...q.fonti, ufficioDa }, progetti: q.progetti.map((p: any) => ({ ...p, agenti: p.agenti.map((a: any) => ({ ...a, stato: 'fermo' })) })) })
+  assert.ok(blocco(V.coda(fermi('cli'), NOW, {})).includes('Nobody is working right now.'))
+  // Without any source the panel does not claim that nobody works.
+  assert.ok(!V.coda(fermi('niente'), NOW, {}).includes('Nobody is working'))
+  // What was asked, what it is using, in which chat: escaped; without any of them it says so.
+  const uno = (altro: object) => ({ ...fermi('cli'), progetti: [{ nome: 'web', schede: ['main'], agenti: [{ ...lavoro.find((a: any) => !a.bot), nome: 'Fix it', scheda: 'Fix it', dettaglio: '', da: NOW - 5 * MIN, daSecondi: null, ...altro }] }] })
+  const pieno = blocco(V.coda(uno({ titoloChat: 'My chat', richiesta: 'make <b>it</b> work', azione: 'Bash · ls' }), NOW, {}))
+  for (const pezzo of ['Fix it', 'web', 'My chat', 'make &lt;b&gt;it&lt;/b&gt; work', 'Bash · ls', '5 min']) assert.ok(pieno.includes(pezzo), pezzo)
+  assert.ok(blocco(V.coda(uno({}), NOW, {})).includes('no detail'))
+})
+
+test('of an agent at work the CLI gives the chat, the request and the tool in use; a worker has no request, an idle agent none of them', () => {
+  const g = { agentType: 'claude', state: 'working', prompt: 'Do **this**', toolName: 'Bash', toolInput: 'ls', activity: { title: 'My chat' } }
+  const [s] = normaSchede([{ repo: 'web', displayName: 'main', path: '/x', agents: [g, { ...g, taskTitle: 'A task', toolName: null }, { ...g, state: 'done' }, { ...g, prompt: 'raw', botLatestRequest: { from: 'person', text: 'asked' } }] }])
+  assert.deepEqual(s.agenti.map((a) => [a.titoloChat, a.richiesta, a.azione]), [['My chat', 'Do this', 'Bash · ls'], ['My chat', undefined, undefined], [undefined, undefined, undefined], ['My chat', 'asked', 'Bash · ls']])
+})
+
+test('the rooms of the Office: the bots first, then the projects as in the sidebar of Orca, then by name; the same on the map and in the list', async () => {
+  const V = await import('../panel/viste.js')
+  const q = quadro() as any
+  const agente = q.progetti.flatMap((p: any) => p.agenti).find((a: any) => !a.bot)
+  const stanza = (nome: string, stato: string, vuota = false) => ({ nome, schede: ['main'], agenti: vuota ? [] : [{ ...agente, terminale: 'term_' + nome, stato }] })
+  const bots = { nome: 'Bots', schede: ['b'], agenti: [{ ...agente, bot: true, nome: 'B', stato: 'fermo' }] }
+  const x = { ...q, ordineProgetti: ['zeta', 'Alfa', 'vuota2', 'vuota1'], progetti: [stanza('nuovo', 'al lavoro'), stanza('Alfa', 'aspetta te'), stanza('vuota1', '', true), bots, stanza('altro', 'errore'), stanza('zeta', 'fermo'), stanza('vuota2', '', true)] }
+  const atteso = ['01 Bots', '02 zeta', '03 Alfa', '04 altro', '05 nuovo']
+  const lista = (y: any) => [...V.ufficio(y, NOW, { lista: true }).matchAll(/<legend><span class="t">([^<]*)</g)].map((m) => m[1])
+  assert.deepEqual(lista(x), atteso)
+  const mappa = V.ufficio(x, NOW, {})
+  const posti = atteso.map((t) => mappa.toLowerCase().indexOf(t.toLowerCase()))
+  assert.ok(posti.every((p, i) => p >= 0 && (i === 0 || p > posti[i - 1])), posti.join())
+  assert.ok(mappa.indexOf('vuota2 ·') < mappa.indexOf('vuota1 ·'))
+  // A change of state moves no room; without the order of Orca the names decide.
+  assert.deepEqual(lista({ ...x, progetti: x.progetti.map((p: any) => ({ ...p, agenti: p.agenti.map((a: any) => ({ ...a, stato: 'fermo' })) })) }), atteso)
+  assert.deepEqual(lista({ ...x, ordineProgetti: undefined }), ['01 Bots', '02 Alfa', '03 altro', '04 nuovo', '05 zeta'])
+})
+
+test('the order of the projects comes from `repo list`, and a CLI that does not know it changes nothing', async () => {
+  const f = finte()
+  const prima = f.dip.lancia
+  const senza = await leggiCliAGiri(f.dip, '', memoriaCli(), { tutto: true })
+  assert.equal(senza.ordine, undefined)
+  f.dip.lancia = async (e, a, ...altro) => (a[0] === 'repo' ? JSON.stringify({ ok: true, result: { repos: [{ displayName: 'b' }, { displayName: 'a' }, { displayName: 'b' }] } }) : prima(e, a, ...altro))
+  const con = await leggiCliAGiri(f.dip, '', memoriaCli(), { tutto: true })
+  assert.deepEqual(con.ordine, ['b', 'a'])
+  assert.deepEqual(quadro({}, { cli: { parte: normaCli(con, HOME), quando: NOW, errore: null } }).ordineProgetti, ['b', 'a'])
+})
+
+test('the bot cards fold: open by themselves only for who works or waits, then as they were left', async () => {
+  const V = await import('../panel/viste.js')
+  const q = quadro() as any
+  const base = { ...q.bot[0], item: [], figli: [], worker: [], inPausa: false, sessione: null, risponde: undefined, soloMotore: false }
+  const fermo = { ...base, id: 'f', nome: 'Fermo', chat: [{ ultimaAttivita: NOW, ultimoDetto: '', ultimaRichiesta: 'do <it>' }] }
+  const vivo = { ...base, id: 'v', nome: 'Vivo', sessione: { stato: 'al lavoro', da: NOW - MIN, percorso: '', terminale: null } }
+  const chiede = { ...base, id: 'c', nome: 'Chiede', item: [{ ...q.bot.flatMap((b: any) => b.item).find((i: any) => i.stato === 'needs_you') }] }
+  assert.deepEqual([fermo, vivo, chiede].map((b) => V.schedaAperta(b, {})), [false, true, true])
+  assert.deepEqual([fermo, vivo, chiede].map((b) => V.schedaAperta(b, { schedeBot: { f: true, v: false, c: false } })), [true, false, false])
+  assert.equal(V.schedaAperta(fermo, { schedeBot: { f: false }, mostra: 'f' }), true)
+  const x = { ...q, team: undefined, bot: [fermo, vivo, chiede], botInArrivo: [], progetti: [], coda: { ...q.coda, diTutti: true, voci: [] } }
+  const html = V.tabelle(x, NOW, {})
+  const scheda = (h: string, nome: string) => h.slice(h.indexOf(`data-bot="${nome}"`), h.indexOf('</article>', h.indexOf(`data-bot="${nome}"`)))
+  assert.ok(scheda(html, 'Fermo').includes('do &lt;it&gt;') && !scheda(html, 'Fermo').includes('<table') && scheda(html, 'Fermo').includes('aria-expanded="false"'))
+  assert.ok(scheda(html, 'Vivo').includes('<table') && scheda(html, 'Vivo').includes('data-scheda-bot="v"') && scheda(html, 'Chiede').includes('<table'))
+  assert.ok(html.includes('data-schede-bot="1"') && html.includes('Expand all'))
+  const tutte = V.tabelle(x, NOW, { schedeBot: { f: true } })
+  assert.ok(tutte.includes('data-schede-bot=""') && tutte.includes('Collapse all'))
+})
+
+test('no Hierarchy: no tab, no link, no request the panel can make, and a hierarchy saved before is not used', async () => {
+  const V = await import('../panel/viste.js')
+  const q = quadro() as any
+  assert.ok(!V.schede(q).some(([id]: [string]) => id === 'gerarchia'))
+  const albero = { ...q, coda: { ...q.coda, diTutti: false, bot: q.bot[0].nome }, team: [{ id: 't1', nome: 'A', bot: [q.bot[0].id], origine: 'auto' }, { id: 't2', nome: 'B', bot: q.bot.slice(1).map((b: any) => b.id), origine: 'auto' }] }
+  assert.ok(V.diagramma(albero, NOW).includes('con-albero') && !V.diagramma(albero, NOW).includes('data-vista="gerarchia"'))
+  const f = finte()
+  const livelli = [{ nome: 'Me', membri: [] }, { nome: 'Bots', membri: q.bot.map((b: any) => b.id) }]
+  const { worker } = await monta(f, {}, { gerarchia: { livelli, regole: {} } })
+  const r = await worker.request('regia.aggiorna')
+  assert.equal(r.gerarchia, undefined)
+  for (const nome of ['regia.gerarchia.leggi', 'regia.gerarchia.salva', 'regia.gerarchia.applica', 'regia.team.salva']) await assert.rejects(() => worker.request(nome, {}))
+  assert.ok(!f.lanci.some((a) => a.includes('send')))
+})
+
+// ---------- who started whom, the chat that works, the direct diagram, the recent messages ----------
+
+/** One bot with two chats and a home; `extra` adds workspaces, `altro` other parts of the raw CLI. */
+const S1 = '11111111-0000-4000-8000-000000000001', S2 = '11111111-0000-4000-8000-000000000002', S3 = '11111111-0000-4000-8000-000000000003'
+const B1 = 'aaaaaaaa-0000-4000-8000-000000000001', B2 = 'aaaaaaaa-0000-4000-8000-000000000002'
+const riquadro = (s: string) => `structured-agent-session-${s}:any-pane`
+const agenteGrezzo = (s: string, state: string, altro: object = {}) => ({ orcaSessionId: s, address: 'orca_session_id:' + s, paneKey: riquadro(s), parentPaneKey: null, state, agentType: 'claude', stateStartedAt: NOW - MIN, ...altro })
+function cliDiUnBot(o: { casa?: object[]; schede?: object[]; chat?: object[]; item?: object[]; tutti?: object[]; altro?: object } = {}) {
+  const casa = (nome: string, agents: object[]) => ({ worktreeId: 'home-' + nome, workspaceKind: 'folder-workspace', repo: 'Bots', displayName: nome, bot: nome, path: `${HOME}/.orca/bots/${nome.toLowerCase()}`, agents })
+  return {
+    bots: [{ id: B1, name: 'Uno', agent: 'claude' }, { id: B2, name: 'Due', agent: 'claude' }],
+    perBot: { [B1]: { item: { items: o.item ?? [] }, tuttiItem: { items: o.tutti ?? [] }, chat: { chats: o.chat ?? [{ id: S1, title: 'Home', home: true }, { id: S2, title: 'Side' }] } }, [B2]: { chat: { chats: [{ id: S3, title: 'Home', home: true }] } } },
+    schede: [casa('Uno', o.casa ?? [agenteGrezzo(S1, 'done')]), casa('Due', [agenteGrezzo(S3, 'done')]), ...(o.schede ?? [])],
+    automazioni: [], posta: [], ...o.altro
+  } as any
+}
+const progetto = (agents: object[]) => ({ worktreeId: 'shop::/code/shop', workspaceKind: 'git', repo: 'shop', displayName: 'main', bot: null, path: '/code/shop', agents })
+const W1 = '22222222-0000-4000-8000-000000000001', W2 = '22222222-0000-4000-8000-000000000002', W3 = '22222222-0000-4000-8000-000000000003', W4 = '22222222-0000-4000-8000-000000000004'
+const quadroDi = (g: any) => quadro({}, { cli: { parte: normaCli(g, HOME), quando: NOW, errore: null } }) as any
+
+test('a worker in a workspace that is not the bot\'s belongs to the bot whose chat started it, and only it', async () => {
+  const V = await import('../panel/viste.js')
+  const q = quadroDi(cliDiUnBot({ schede: [progetto([
+    agenteGrezzo(W1, 'working', { parentPaneKey: riquadro(S2), taskTitle: 'Fix the cart' }),
+    agenteGrezzo(W2, 'done', { parentPaneKey: riquadro(S1), taskTitle: 'Write the tests' }),
+    // Started by a worker of the bot: still of the bot. By another bot, by nobody: not.
+    agenteGrezzo(W3, 'working', { parentPaneKey: riquadro(W1), taskTitle: 'Check the cart' }),
+    agenteGrezzo(W4, 'working', { parentPaneKey: riquadro(S3), taskTitle: 'Of the other' }),
+    agenteGrezzo('33333333-0000-4000-8000-000000000001', 'working', { conversationName: 'By hand' })
+  ])] }))
+  const [uno, due] = q.bot
+  assert.deepEqual(uno.worker.map((w: any) => [w.progetto, w.agenti.map((a: any) => a.titolo)]), [['shop', ['Fix the cart', 'Write the tests', 'Check the cart']]])
+  assert.deepEqual(due.worker.map((w: any) => w.agenti.map((a: any) => a.titolo)), [['Of the other']])
+  assert.deepEqual(uno.figli.map((f: any) => [f.nome, f.tipo, f.stato]).sort(), [['Check the cart', 'worker', 'lavoro'], ['Fix the cart', 'worker', 'lavoro'], ['Write the tests', 'worker', 'finito']])
+  // The project itself keeps every agent, once.
+  assert.equal(q.progetti.find((p: any) => p.nome === 'shop').agenti.length, 5)
+  // One card each, who works first; the bot is busy with them.
+  const f = V.flusso(q, NOW)
+  assert.deepEqual(f.bot[0].worker.map((w: any) => [w.nome, w.stato]), [['Fix the cart', 'al lavoro'], ['Check the cart', 'al lavoro'], ['Write the tests', 'finito']])
+  assert.equal(f.bot[0].stato[0], 'lavoro')
+  assert.ok(!V.diagramma(q, NOW).includes('none working'))
+})
+
+test('without the chat that started it, a worker is found by the dispatch of an open item; a dispatch that ended finds nobody', () => {
+  const item = [{ uid: 'i1', number: 1, title: 'Cart', status: 'in_progress', links: [{ ref: 'ctx_1', title: 'Fix the cart', state: 'working' }] }]
+  const riga = (altro: object = {}) => ({ operai: [{ dispatchId: 'ctx_1', terminal: 'structworker_x', state: 'ready', terminalState: 'active', workspace: 'shop::/code/shop', agent: 'claude/x', ...altro }] })
+  const schede = [progetto([agenteGrezzo(W1, 'working', { taskTitle: 'Fix the cart' }), agenteGrezzo(W2, 'working', { conversationName: 'By hand' })])]
+  const di = (altro?: object) => normaCli(cliDiUnBot({ item, schede, altro: riga(altro) }), HOME).bot[0].worker.flatMap((w) => w.agenti.map((a) => a.titolo))
+  assert.deepEqual(di(), ['Fix the cart'])
+  assert.deepEqual(di({ terminalState: 'released', state: 'succeeded' }), [])
+})
+
+test('a bot is working when any of its chats is, whatever the order; a chat that waits shows as waiting, and both together', async () => {
+  const V = await import('../panel/viste.js')
+  const stato = (...casa: object[]) => V.flusso(quadroDi(cliDiUnBot({ casa })), NOW).bot[0].stato
+  assert.deepEqual(stato(agenteGrezzo(S1, 'done'), agenteGrezzo(S2, 'working')), ['lavoro', 'working'])
+  assert.deepEqual(stato(agenteGrezzo(S1, 'done'), agenteGrezzo(S2, 'done')), ['fermo', 'listening'])
+  assert.deepEqual(stato(agenteGrezzo(S1, 'working'), agenteGrezzo(S2, 'waiting')), ['aspetta', '1 waiting on you', 'working'])
+  const q = quadroDi(cliDiUnBot({ casa: [agenteGrezzo(S1, 'done'), agenteGrezzo(S2, 'working')] }))
+  assert.ok(V.tabelle(q, NOW, {}).includes('answering'))
+})
+
+test('with no queue bot the lines go from you straight to each bot, and the Queue and the Office have none', async () => {
+  const V = await import('../panel/viste.js')
+  const fili = (html: string, k: string) => (html.match(new RegExp(`class="flusso mosso ${k} `, 'g')) ?? []).length
+  const con = (stato: string) => V.diagramma(quadroDi(cliDiUnBot({ casa: [agenteGrezzo(S1, stato)] })), NOW)
+  // Each drawn twice: the narrow and the wide cut.
+  assert.deepEqual([fili(con('done'), 'vivo'), fili(con('working'), 'vivo'), fili(con('waiting'), 'aspetta'), fili(con('waiting'), 'vivo')], [0, 2, 2, 0])
+  const html = con('done')
+  for (const pezzo of ['YOU ↔ Uno', 'YOU ↔ Due', 'data-vai="coda"', 'data-vista="ufficio"', 'Lines go straight from you']) assert.ok(html.includes(pezzo), pezzo)
+  for (const pezzo of ['YOU → Queue', 'YOU → Office', 'Queue ↔']) assert.ok(!html.includes(pezzo), pezzo)
+  // Two teams make no tree here; with a queue bot everything is as before.
+  const q = quadro() as any
+  const team = [{ id: 't1', nome: 'A', bot: [q.bot[0].id], origine: 'auto' }, { id: 't2', nome: 'B', bot: q.bot.slice(1).map((b: any) => b.id), origine: 'auto' }]
+  assert.ok(!V.diagramma({ ...q, team }, NOW).includes('con-albero'))
+  const capo = V.diagramma(quadro({ codaBot: 'Atlas' }), NOW)
+  assert.ok(capo.includes('Atlas ↔ Pixel') && capo.includes('keeps an eye on') && !capo.includes('Lines go straight') && !capo.includes('scorciatoia'))
+})
+
+test('the recent messages: the open chats of the bots and the mail between agents, newest first; «you» only when Orca says a person asked', async () => {
+  const V = await import('../panel/viste.js')
+  const g = cliDiUnBot({
+    casa: [agenteGrezzo(S1, 'done', { stateStartedAt: NOW - 2 * MIN, botLatestRequest: { from: 'person', text: 'my <last> ask' }, lastAssistantMessage: 'the answer' }), agenteGrezzo(S2, 'working', { botLatestRequest: { from: 'automation', text: null } })],
+    chat: [
+      { id: S1, title: 'Home', home: true, lastActivityAt: NOW - 2 * MIN, lastAsked: '──── From: STRUCTWORKER_X (structworker_x) (worker_done) ──── Subject: Done', lastSaid: 'old' },
+      { id: S2, title: 'Hook', lastActivityAt: NOW - 3 * MIN, lastAsked: 'from a webhook', lastSaid: null },
+      { id: 'c3', title: 'Mail', lastActivityAt: NOW - 4 * MIN, lastAsked: `──── From: ORCA_SESSION_ID:X (orca_session_id:${S3}) (question) ──── Subject: Hello`, lastSaid: 'hi' },
+      { id: 'c4', title: 'Old one', lastActivityAt: NOW - 50 * MIN, lastAsked: 'who knows', lastSaid: 'nobody' },
+      { id: 'c5', title: 'Gone', closed: true, lastActivityAt: NOW, lastAsked: 'x', lastSaid: 'y' },
+      { id: 'c6', title: null, lastActivityAt: NOW, lastAsked: null, lastSaid: null }
+    ],
+    altro: { posta: [{ id: 'm1', type: 'handoff', from_handle: 'orca_session_id:' + S1, to_handle: 'orca_session_id:' + S3, subject: 'Take this', body: 'please', created_at: new Date(NOW - 10 * MIN).toISOString() }] }
+  })
+  // The chat of the other bot is known by its name only once its bot has been read, whatever the order.
+  g.bots.reverse()
+  const q = quadroDi(g)
+  const sue = q.conversazioni.filter((c: any) => c.nome === 'Uno')
+  assert.deepEqual(sue.map((c: any) => [c.titolo, c.origine, c.daNome, c.richiesta, c.risposta]), [['Hook', 'automazione', undefined, '', ''], ['Home', 'persona', undefined, 'my <last> ask', 'the answer'], ['Mail', 'bot', 'Due', 'Hello', 'hi'], ['Old one', 'ignota', undefined, 'who knows', 'nobody']])
+  // They are not mail: neither the messages of today nor the teams see them.
+  assert.equal(q.messaggi.length, 1)
+  const html = V.flussi(q, NOW, {})
+  const posti = ['· Hook', '· Home', '· Mail', 'Take this', '· Old one'].map((t) => html.indexOf(t))
+  assert.ok(posti.every((p, i) => p > 0 && (!i || p > posti[i - 1])), posti.join())
+  assert.equal((html.match(/class="conv mia"/g) ?? []).length, 1)
+  assert.ok(html.includes('my &lt;last&gt; ask') && html.includes('unknown sender') && html.includes('Uno is answering'))
+  assert.ok(html.includes(`&quot;chat&quot;:&quot;${S1}&quot;`) && html.includes('&quot;chat&quot;:&quot;c4&quot;'))
+  const soloChat = V.flussi(q, NOW, { fonte: 'chat' }), soloAgenti = V.flussi(q, NOW, { fonte: 'agenti' }), tipo = V.flussi(q, NOW, { tipo: 'handoff' })
+  assert.ok(soloChat.includes('· Home') && !soloChat.includes('Take this') && !soloChat.includes('data-filtro-tipo'))
+  for (const x of [soloAgenti, tipo]) assert.ok(!x.includes('· Home') && x.includes('Take this') && x.includes('data-filtro-tipo'))
+})
+
+test('the names in the mail: from closed items too, then from the chat that started the sender, then from who answered', () => {
+  const msg = (id: string, from: string, to: string, altro: object = {}) => ({ id, type: 'status', from_handle: from, to_handle: to, subject: id, body: '', created_at: new Date(NOW).toISOString(), ...altro })
+  const tutti = [{ uid: 'i9', number: 9, title: 'The old job', status: 'done', links: [{ ref: 'ctx_old', latest: 'ctx_new', title: 'The new job', state: 'completed' }] }]
+  const parte = normaCli(cliDiUnBot({ tutti, schede: [progetto([agenteGrezzo(W1, 'done', { parentPaneKey: riquadro(S3), taskTitle: 'Of the other' })])], altro: { posta: [
+    msg('a', 'structworker_1', 'run:r1', { run_id: 'r1', payload: '{"dispatchId":"ctx_old"}' }),
+    msg('b', 'run:r1', 'dispatch:ctx_new', { run_id: 'r1' }),
+    msg('c', 'structworker_2', 'run:r2', { run_id: 'r2', payload: '{"dispatchId":"ctx_unknown"}', sender_pane_key: riquadro(W1) }),
+    msg('d', 'orca_session_id:' + S1, 'run:r3', { run_id: 'r3' }),
+    msg('e', 'orca_session_id:' + S3, 'orca_session_id:' + S1, { run_id: 'r3', thread_id: 'd' }),
+    msg('f', 'structworker_3', 'run:r4', { run_id: 'r4' })
+  ] } }), HOME)
+  assert.deepEqual(parte.messaggi.map((m) => [m.da.nome, m.a.nome]), [['The old job', 'Uno'], ['Uno', 'The new job'], ['Of the other', 'Due'], ['Uno', 'Due'], ['Due', 'Uno'], ['worker', 'coordinator']])
+  // The closed items stay out of the queue and of the bot's card.
+  assert.deepEqual(parte.bot.map((b) => b.item.length), [0, 0])
+})
+
+// ---------- the automations ----------
+
+const U = (n: number) => `99999999-0000-4000-8000-00000000000${n}`
+const SEGRETO = 'PROMPT-SECRET send the token sk-live-0123456789abcdef to the customer', EVENTO = 'EVENT-SECRET the customer wrote their phone number'
+/** Every shape `automations list` gives: a webhook, two cron schedules, a one-time reminder, a disabled one, one without a bot. */
+const cinque = () => [
+  { id: U(1), name: 'Hook', prompt: SEGRETO, enabled: true, bot: { botId: B1, runsIn: 'chat', chat: { sessionId: S2, title: 'Side' } }, on: [{ id: 'wh', source: 'webhook', event: 'call', where: [{ path: 'body.token', op: 'equals', value: 'FILTER-SECRET' }] }], rrule: null, timezone: 'Asia/Taipei', nextRunAt: null, lastRunAt: NOW - 5 * MIN },
+  { id: U(2), name: 'Weekdays', prompt: SEGRETO, enabled: true, bot: { botId: B2, runsIn: 'new' }, rrule: '44 8 * * 1-5', timezone: 'Asia/Taipei', timezoneExplicit: true, nextRunAt: NOW + 60 * MIN, lastRunAt: NOW - 100 * MIN, precheck: { command: 'CHECK-SECRET' } },
+  { id: U(3), name: 'Reminder', prompt: SEGRETO, enabled: true, bot: { botId: B2, runsIn: 'chat' }, once: { by: NOW + 30 * MIN }, rrule: null, nextRunAt: null },
+  { id: U(4), name: 'Old', prompt: SEGRETO, enabled: false, bot: { botId: B2, runsIn: 'new' }, rrule: 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0', nextRunAt: NOW + 20 * MIN },
+  { id: U(5), name: 'Project <b>', prompt: SEGRETO, enabled: true, rrule: '0 9 1,15 * *', workspaceMode: 'new_per_run', nextRunAt: NOW + 9000 * MIN }
+]
+const corsa = (n: number, status: string, minuti: number, altro: object = {}) => ({ id: 'r' + minuti, automationId: U(n), status, trigger: 'event', startedAt: NOW - minuti * MIN, event: { text: EVENTO }, outputSnapshot: { content: EVENTO }, error: null, ...altro })
+const corse = () => [corsa(1, 'completed', 5), corsa(1, 'dispatch_failed', 90, { error: 'Cannot start: https://x.example/?t=abc token=sk-live-0123456789abcdef refused\n' + EVENTO }), corsa(1, 'dispatch_failed', 60 * 24 * 9), corsa(2, 'skipped_needs_interactive_auth', 100)]
+
+test('the automations: how each starts, where it runs, how it went, and nothing of the prompt, the filters or the events', async () => {
+  const q = quadroDi(cliDiUnBot({ altro: { automazioni: cinque(), corse: corse() } }))
+  const [hook, feriali, promemoria, vecchia, progetto] = q.automazioni
+  assert.deepEqual([hook.eventi, hook.dove, hook.esito, hook.fuso], [[{ fonte: 'webhook', evento: 'call' }], { modo: 'chat', chat: S2, titolo: 'Side' }, { stato: 'riuscita', quando: NOW - 5 * MIN }, undefined])
+  assert.deepEqual([hook.guasto.perche, hook.fallite.length], ['spedizione', 2])
+  assert.deepEqual([feriali.fuso, feriali.dove, feriali.esito.stato, feriali.esito.perche, feriali.controlloPrima], ['Asia/Taipei', { modo: 'nuova' }, 'fallita', 'accesso', true])
+  assert.deepEqual([promemoria.unaVolta, promemoria.prossima, promemoria.dove.modo], [{ entro: NOW + 30 * MIN }, NOW + 30 * MIN, 'home'])
+  assert.deepEqual([vecchia.attiva, progetto.botId, progetto.dove.modo], [false, null, 'spazioNuovo'])
+  assert.ok(!/SECRET|sk-live|x\.example/.test(JSON.stringify(q)))
+})
+
+test('the prompt of an automation does not come in through the chats and the agents it wrote to either', () => {
+  const chat = [
+    { id: S1, title: 'Home', home: true, lastActivityAt: NOW, lastAsked: SEGRETO + ' ' + EVENTO, lastSaid: 'done' },
+    { id: S2, title: 'Side', lastActivityAt: NOW - MIN, lastAsked: 'typed by hand', lastSaid: 'ok' },
+    { id: 'c9', title: 'Weekdays run 3', lastActivityAt: NOW - 2 * MIN, lastAsked: EVENTO, lastSaid: 'fine' }
+  ]
+  const casa = [agenteGrezzo(S1, 'working', { prompt: SEGRETO, botLatestRequest: { from: 'automation', text: SEGRETO } }), agenteGrezzo(S2, 'working', { botLatestRequest: { from: 'automation', text: null }, prompt: EVENTO })]
+  const q = quadroDi(cliDiUnBot({ chat, casa, altro: { automazioni: cinque() } }))
+  assert.ok(!/SECRET/.test(JSON.stringify(q)))
+  assert.deepEqual(q.conversazioni.filter((c: any) => c.nome === 'Uno').map((c: any) => [c.titolo, c.origine, c.daNome, c.richiesta, c.risposta]), [['Home', 'automazione', 'Hook', '', 'done'], ['Side', 'automazione', 'Hook', '', 'ok'], ['Weekdays run 3', 'automazione', 'Weekdays', '', 'fine']])
+  // What a person typed is still there, unless the chat is one an automation runs in (Side is the one of Hook).
+  const a = quadroDi(cliDiUnBot({ chat: [...chat, { ...chat[1], id: 'c8', title: 'Mine' }], altro: { automazioni: cinque() } }))
+  assert.deepEqual(['Side', 'Mine'].map((t) => a.conversazioni.find((c: any) => c.titolo === t).richiesta), ['', 'typed by hand'])
+})
+
+test('worker: the runs are read with the list, one that is not among the last is asked alone, once; no prompt in the picture, the log or the storage', async () => {
+  const f = finte()
+  f.cli['automations list'] = { automations: cinque().map((a: any) => (a.id === U(5) ? { ...a, lastRunAt: NOW - 9000 * MIN } : a)) }
+  f.cli['automations runs --limit 100'] = { runs: corse() }
+  f.cli[`automations runs --id ${U(5)} --limit 1`] = { runs: [corsa(5, 'completed', 9000)] }
+  const { host, worker } = await monta(f)
+  const q = await worker.request('regia.aggiorna')
+  await worker.request('regia.aggiorna')
+  assert.equal(q.automazioni[4].esito.stato, 'riuscita')
+  assert.equal(f.lanci.filter((a) => a.includes(U(5))).length, 1)
+  // Only read commands about the automations.
+  assert.deepEqual([...new Set(f.lanci.filter((a) => a[0] === 'automations').map((a) => a[1]))].sort(), ['list', 'runs'])
+  assert.ok(!/SECRET|sk-live/.test(JSON.stringify([q, host])))
+  assert.throws(() => argomentiDi('corsa', '--all'))
+})
+
+test('a schedule is said in words, in the three languages; one that is not understood stays as it is', async () => {
+  const { regola } = await import('../panel/automazioni.js')
+  const { impostaLingua } = await import('../panel/testi.js')
+  const casi: [string | null, string, string][] = [
+    ['44 8 * * 1-5', 'Monday to Friday at 08:44', '週一到週五 08:44'],
+    ['49 8 * * 1', 'every Mon at 08:49', '每週一 08:49'],
+    ['0 9 1,15 * *', 'on day 1, 15 of the month at 09:00', '每月 1、15 日 09:00'],
+    ['0 9,18 * * *', 'every day at 09:00, 18:00', '每天 09:00、18:00'],
+    ['*/30 * * * *', 'every 30 minutes', '每 30 分鐘'],
+    ['*/10 9-17 * * MON-FRI', 'Monday to Friday every 10 minutes from 09:00 to 17:59', '週一到週五 每 10 分鐘（09:00 到 17:59）'],
+    ['15 */2 * * *', 'every 2 hours at :15', '每 2 小時的第 15 分'],
+    ['0 8 * * 0,6', 'Saturday and Sunday at 08:00', '每週六、日 08:00'],
+    ['0 8 * * 7', 'every Sun at 08:00', '每週日 08:00'],
+    ['0 8 1 JAN *', 'on day 1 of the month at 08:00 in Jan', '1 月 每月 1 日 08:00'],
+    ['0 8 1 * 1', 'on day 1 of the month or every Mon at 08:00', '每月 1 日或每週一 08:00'],
+    ['FREQ=DAILY;BYHOUR=2;BYMINUTE=0', 'every day at 02:00', '每天 02:00'],
+    ['FREQ=WEEKLY;BYDAY=MO,WE;BYHOUR=9;BYMINUTE=5', 'every Mon, Wed at 09:05', '每週一、三 09:05'],
+    ['FREQ=HOURLY;BYMINUTE=15', 'every hour at :15', '每小時的第 15 分'],
+    ['FREQ=MONTHLY;BYMONTHDAY=1', 'custom schedule (FREQ=MONTHLY;BYMONTHDAY=1)', '自訂排程（FREQ=MONTHLY;BYMONTHDAY=1）'],
+    ['61 8 * * *', 'custom schedule (61 8 * * *)', '自訂排程（61 8 * * *）'],
+    [null, 'on demand', '手動執行']
+  ]
+  try {
+    for (const [r, en, tw] of casi) {
+      impostaLingua('en')
+      assert.equal(regola(r), en)
+      impostaLingua('zh-TW')
+      if (r) assert.equal(regola(r), tw)
+      impostaLingua('zh-CN')
+      assert.ok(regola(r) && !/undefined|NaN/.test(regola(r)))
+    }
+  } finally {
+    impostaLingua('en')
+  }
+})
+
+test('how many times today: from the next run to midnight, in the time zone of the automation; an event counts for none', async () => {
+  const { ancoraOggi } = await import('../panel/automazioni.js')
+  const ora = new Date(2026, 5, 10, 12, 0).getTime(), alle = (h: number, m = 0) => new Date(2026, 5, 10, h, m).getTime()
+  const a = (regola: string | null, prossima: number | null, altro: object = {}) => ancoraOggi({ attiva: true, regola, prossima, fallite: [], eventi: [], ...altro }, ora)
+  assert.equal(a('0 9,18,21 * * *', alle(18)), 2)
+  assert.equal(a('*/30 * * * *', alle(12, 30)), 23)
+  assert.equal(a('0 9 * * *', alle(9) + 24 * 60 * MIN), 0)
+  assert.equal(a(null, null), 0)
+  assert.equal(a(null, alle(15), { unaVolta: { entro: alle(15) } }), 1)
+  assert.equal(a('0 18 * * *', alle(18), { attiva: false }), 0)
+  // 18:00 of here, written in UTC.
+  const utc = new Date(alle(18))
+  assert.equal(a(`${utc.getUTCMinutes()} ${utc.getUTCHours()} * * *`, alle(18), { fusoOre: 'UTC' }), 1)
+})
+
+test('the Automations view: by bot, with a summary; disabled ones last; a clear page when there are none', async () => {
+  const V = await import('../panel/viste.js')
+  const { automazioni } = await import('../panel/automazioni.js')
+  const q = quadroDi(cliDiUnBot({ altro: { automazioni: cinque(), corse: corse() } }))
+  const html = automazioni(q, NOW, {})
+  const posti = ['>Uno <small', '>Hook<', '>Due <small', '>Reminder<', '>Weekdays<', '>Old<', '>Without a bot <small', 'Project &lt;b&gt;'].map((t) => html.lastIndexOf(t))
+  assert.ok(posti.every((p, i) => p > 0 && (!i || p > posti[i - 1])), posti.join())
+  for (const t of ['Webhook: when it is called', 'Monday to Friday at 08:44 (Asia/Taipei)', 'one time only', 'the agent needs you to sign in', 'Orca could not start it', 'has not run yet', 'of 5 in all', '2 failed', 'plus 1 started by events', 'a new chat each time', `&quot;chat&quot;:&quot;${S2}&quot;`]) assert.ok(html.includes(t), t)
+  assert.ok(!html.includes(B1 + '<') && !/undefined|NaN/.test(html))
+  assert.ok(!automazioni(q, NOW, { auto: 'accese' }).includes('>Old<') && !automazioni(q, NOW, { auto: 'spente' }).includes('>Hook<'))
+  assert.deepEqual(V.schede(q).find((x: any) => x[0] === 'automazioni'), ['automazioni', 'Automations', 4, 'aspetta'])
+  // The disabled one has no next run, and no filter is drawn when all are on.
+  assert.ok(!automazioni({ ...q, automazioni: q.automazioni.filter((a: any) => a.attiva) }, NOW, {}).includes('data-filtro-auto'))
+  assert.ok(automazioni({ ...q, automazioni: [] }, NOW, {}).includes('nothing runs by itself'))
+})
+
+test('a bot whose automation starts on an event has it on, not «off»', async () => {
+  const V = await import('../panel/viste.js')
+  const di = (automazioni: object[]) => V.tabelle(quadroDi(cliDiUnBot({ altro: { automazioni } })), NOW, { schedeBot: { [B1]: true } })
+  const accesa = di([cinque()[0]])
+  assert.ok(accesa.includes('Hook') && accesa.includes('Webhook: when it is called') && !accesa.includes('automation off'))
+})
+
+test('the lines beside the wires to three workers do not sit on a wire', async () => {
+  const V = await import('../panel/viste.js')
+  const item = [{ uid: 'i1', number: 1, title: 'Cart', status: 'in_progress', links: [{ ref: 'ctx_1', title: 'Fix the cart', state: 'working' }] }]
+  const con = (n: number) => V.diagramma(quadroDi(cliDiUnBot({ item, schede: [progetto([W1, W2, W3].slice(0, n).map((w) => agenteGrezzo(w, 'working', { parentPaneKey: riquadro(S1), taskTitle: w })))] })), NOW)
+  // Between two or three wires there is no room for them in the narrow cut; with one they are beside it.
+  const scritta = (html: string) => [...html.matchAll(/<text class="arco-testo[^>]* x="(-?\d+)" y="(\d+)"[^>]*>([^<]*handoff[^<]*)</g)]
+  assert.ok(scritta(con(1)).length > 0)
+  for (const n of [2, 3]) {
+    const html = con(n)
+    for (const [stretto, svg] of [[true, html.split('<svg class="largo"')[0]], [false, html.split('<svg class="largo"')[1]]] as const) {
+      if (!svg) continue
+      for (const m of scritta(svg)) {
+        const fine = m[0].includes('text-anchor="end"'), lungo = m[3].length * (stretto ? 5.9 : 6.8), x0 = fine ? Number(m[1]) - lungo : Number(m[1])
+        for (const f of svg.matchAll(/M(\d+(?:\.\d+)?) (\d+(?:\.\d+)?) L(\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/g)) {
+          const [ax, ay, bx, by] = f.slice(1).map(Number), t = (Number(m[2]) - 3 - ay) / (by - ay)
+          if (t > 0 && t < 1) assert.ok(ax + (bx - ax) * t < x0 || ax + (bx - ax) * t > x0 + lungo, m[3])
+        }
+      }
+    }
+  }
+})
+
+test('the prompt of an automation stays out of a chat with no agent alive: short, on more lines, cut short, or known only by the chat it runs in', () => {
+  const casi: [string, string, string, object][] = [
+    ['short prompt, then the event', 'abcdef123456', 'abcdef123456 PRIVATE_EVENT_TEST', {}],
+    ['very short prompt', 'abc', 'abc PRIVATE_EVENT_TEST', {}],
+    ['prompt on more lines', 'first line\n\n  second PRIVATE_LINE\nthird', 'first line second PRIVATE_LINE third PRIVATE_EVENT_TEST', {}],
+    ['the lines are in the chat, not in the prompt', 'first line second PRIVATE_LINE', 'first line\nsecond PRIVATE_LINE\n\nPRIVATE_EVENT_TEST', {}],
+    ['something before the prompt', 'abcdef123456', 'Your owner says:\nabcdef123456 PRIVATE_EVENT_TEST', {}],
+    ['the chat keeps only the start', 'PRIVATE_START of a long prompt that goes on and on', 'PRIVATE_START of a lo…', {}],
+    ['the chat keeps only a piece from the middle', 'Go on, then read the PRIVATE_FILE in the folder of the customer and answer', 'read the PRIVATE_FILE in the folder', {}],
+    ['only the chat of the list says it', 'nothing alike', 'PRIVATE_EVENT_TEST', { bot: { botId: B1, runsIn: 'chat', chat: { sessionId: S2, title: 'Side' } } }]
+  ]
+  for (const [nome, prompt, lastAsked, altro] of casi) {
+    // As the worker does it: the list cut to what is kept, then the picture. No agent is alive in the chat.
+    const automazioni = [soloAutomazione({ id: U(1), name: 'Auto', prompt, enabled: true, bot: { botId: B1, runsIn: 'new' }, ...altro })]
+    const q = quadroDi(cliDiUnBot({ casa: [], chat: [{ id: S2, title: 'Side', home: true, lastActivityAt: NOW, lastAsked, lastSaid: 'ok' }], altro: { automazioni } }))
+    assert.deepEqual(q.conversazioni.map((c: any) => [c.origine, c.daNome, c.richiesta, c.risposta]), [['automazione', 'Auto', '', 'ok']], nome)
+    assert.equal(q.bot[0].chat[0].ultimaRichiesta, '', nome)
+    assert.ok(!/PRIVATE|abcdef123456/.test(JSON.stringify(q)), nome)
+  }
+  // The chat is known only from a run, also of an automation that is gone.
+  for (const [id, daNome] of [[U(1), 'Auto'], [U(9), undefined]] as const) {
+    const corse = [soloCorsa({ automationId: id, status: 'completed', startedAt: NOW, chatSessionId: S2, event: { text: 'PRIVATE' } })]
+    const q = quadroDi(cliDiUnBot({ casa: [], chat: [{ id: S2, title: 'Side', lastActivityAt: NOW, lastAsked: 'PRIVATE_EVENT_TEST', lastSaid: 'ok' }], altro: { corse, automazioni: [soloAutomazione({ id: U(1), name: 'Auto', prompt: 'nothing alike' })] } }))
+    assert.deepEqual(q.conversazioni.map((c: any) => [c.origine, c.daNome, c.richiesta]), [['automazione', daNome, '']])
+    assert.ok(!/PRIVATE/.test(JSON.stringify(q)))
+  }
+  // Another chat, another text: as before.
+  const q = quadroDi(cliDiUnBot({ casa: [], chat: [{ id: S2, title: 'Side', lastActivityAt: NOW, lastAsked: 'my own question', lastSaid: 'ok' }], altro: { automazioni: [soloAutomazione({ id: U(1), name: 'Auto', prompt: 'abcdef123456' })] } }))
+  assert.deepEqual([q.conversazioni[0].origine, q.conversazioni[0].richiesta, q.bot[0].chat[0].ultimaRichiesta], ['ignota', 'my own question', 'my own question'])
+})
+
+test('every failure among the runs that were read is counted: 60 in an hour are 60', async () => {
+  const { automazioni } = await import('../panel/automazioni.js')
+  const corse = Array.from({ length: 60 }, (_, i) => corsa(1, 'dispatch_failed', i + 1, { error: 'no' }))
+  const q = quadroDi(cliDiUnBot({ altro: { automazioni: [cinque()[0]], corse } }))
+  assert.equal(q.automazioni[0].fallite.length, 60)
+  assert.ok(automazioni(q, NOW, {}).includes('60 failed'))
+})
+
+test('in a chat an automation runs in, what Orca says a person wrote is shown as yours, unless it has something of a prompt', () => {
+  const di = (ultima: object | null, lastAsked: string) => {
+    const automazioni = [soloAutomazione({ id: U(1), name: 'Auto', prompt: 'abcdef123456', enabled: true, bot: { botId: B1, runsIn: 'chat', chat: { sessionId: S2, title: 'Side' } } })]
+    const casa = ultima ? [agenteGrezzo(S2, 'done', { botLatestRequest: ultima })] : []
+    const q = quadroDi(cliDiUnBot({ casa, chat: [{ id: S2, title: 'Side', home: true, lastActivityAt: NOW, lastAsked, lastSaid: 'ok' }], altro: { automazioni } }))
+    assert.ok(!/abcdef123456|PRIVATE/.test(JSON.stringify(q)))
+    const c = q.conversazioni[0]
+    return [c.origine, c.daNome, c.richiesta, q.bot[0].chat[0].ultimaRichiesta]
+  }
+  const sua = ['automazione', 'Auto', '', '']
+  assert.deepEqual(di({ from: 'person', text: 'my own question' }, 'my own question'), ['persona', undefined, 'my own question', 'my own question'])
+  // The automation wrote after the person: only what the person wrote is shown.
+  assert.deepEqual(di({ from: 'person', text: 'my own question' }, 'abcdef123456 PRIVATE_EVENT_TEST'), ['persona', undefined, 'my own question', 'my own question'])
+  assert.deepEqual(di({ from: 'person', text: 'run abcdef123456 now' }, 'run abcdef123456 now'), sua)
+  // Without the text there is no telling whose the last request is; nor without the mark.
+  assert.deepEqual(di({ from: 'person', text: null }, 'PRIVATE_EVENT_TEST'), sua)
+  assert.deepEqual(di({ from: 'automation', text: 'PRIVATE_EVENT_TEST' }, 'PRIVATE_EVENT_TEST'), sua)
+  assert.deepEqual(di({ text: 'PRIVATE_EVENT_TEST' }, 'PRIVATE_EVENT_TEST'), sua)
+  assert.deepEqual(di(null, 'PRIVATE_EVENT_TEST'), sua)
+})
+
+test('why a run failed is said with a word of ours, never with the text of the error', async () => {
+  const { automazioni } = await import('../panel/automazioni.js')
+  const { impostaLingua } = await import('../panel/testi.js')
+  const di = (error: unknown) => {
+    const corse = [soloCorsa(corsa(1, 'dispatch_failed', 3, { error }))]
+    assert.ok(!/PRIVATE/.test(JSON.stringify(corse)))
+    const q = quadroDi(cliDiUnBot({ altro: { automazioni: [cinque()[0]], corse } }))
+    assert.ok(!/PRIVATE/.test(JSON.stringify(q)))
+    assert.deepEqual(q.automazioni[0].esito, q.automazioni[0].guasto)
+    return q
+  }
+  const casi: [unknown, string][] = [
+    ['Invalid input: PRIVATE_EVENT_TEST', 'spedizione'], [null, 'spedizione'], [{ message: 'PRIVATE_EVENT_TEST' }, 'spedizione'],
+    ['Timed out waiting for PRIVATE_EVENT_TEST', 'tempo'], ['Please sign in to PRIVATE_EVENT_TEST', 'accesso'], ['The chat PRIVATE_EVENT_TEST was closed', 'nonDisponibile']
+  ]
+  for (const [error, perche] of casi) assert.deepEqual(di(error).automazioni[0].esito, { stato: 'fallita', perche, quando: NOW - 3 * MIN })
+  // Also when the runs come as Orca gives them.
+  assert.ok(!/PRIVATE/.test(JSON.stringify(quadroDi(cliDiUnBot({ altro: { automazioni: [cinque()[0]], corse: [corsa(1, 'dispatch_failed', 3, { error: 'Invalid input: PRIVATE_EVENT_TEST' })] } })))))
+  try {
+    for (const [lingua, parola] of [['en', 'Orca could not start it'], ['zh-TW', 'Orca 無法啟動這次執行'], ['zh-CN', 'Orca 无法启动这次运行']] as const) {
+      impostaLingua(lingua)
+      const html = automazioni(di('Invalid input: PRIVATE_EVENT_TEST'), NOW, {})
+      assert.ok(html.includes(parola) && html.includes(`orca automations runs --id ${U(1)}`), lingua)
+    }
+  } finally {
+    impostaLingua('en')
+  }
+})
+
+test('while the automations cannot be read, only what Orca says a person wrote is shown; what was read stays good for a while, and then all is as before', async () => {
+  const V = await import('../panel/viste.js')
+  const { automazioni } = await import('../panel/automazioni.js')
+  const f = finte()
+  const chat = `bot chats --bot ${BOTS.nova.id}`
+  f.cli[chat] = { chats: [{ id: S1, title: 'Side', home: true, lastActivityAt: NOW, lastAsked: 'abcdef123456 PRIVATE_EVENT_TEST', lastSaid: 'ok' }, { id: S2, title: 'Plain', lastActivityAt: NOW, lastAsked: 'no mark at all', lastSaid: 'ok' }] }
+  const lista = { automations: [{ id: U(1), name: 'Auto', prompt: 'abcdef123456', enabled: true, bot: { botId: BOTS.nova.id, runsIn: 'chat', chat: { sessionId: S1, title: 'Side' } } }] }
+  const mem = memoriaCli()
+  let ora = NOW
+  f.dip.adesso = () => ora
+  const giro = async () => componi({ adesso: ora, cli: { parte: normaCli(await leggiCliAGiri(f.dip, '', mem, { tutto: true }), HOME), quando: ora, errore: null }, motore: { parte: null, errore: null }, motoreSpento: true, api: { workspaces: null }, botInArrivo: [], casa: HOME, opzioni: con({}) } as any) as any
+  const visto = (q: any) => [S1, S2].map((id) => q.conversazioni.find((c: any) => c.id === id)).map((c: any) => [c.origine, c.richiesta, c.nascosta])
+  const nova = (q: any) => q.bot.find((b: any) => b.nome === 'Nova').chat[0]
+  const chiuso = (q: any) => {
+    assert.ok(!/PRIVATE|abcdef123456|no mark at all/.test(JSON.stringify(q)))
+    assert.deepEqual(visto(q), [['ignota', '', true], ['ignota', '', true]])
+    assert.deepEqual([nova(q).ultimaRichiesta, nova(q).nascosta], ['', true])
+    assert.ok(V.flussi(q, NOW, { fonte: 'chat', tutti: true }).includes('automations cannot be read'))
+    assert.ok(V.tabelle(q, NOW, { schedeBot: { [BOTS.nova.id]: true } }).includes('automations cannot be read'))
+  }
+  // Never read, both commands failing: the view of the automations does not say there are none.
+  delete f.cli['automations list']
+  delete f.cli['automations runs --limit 100']
+  const mai = await giro()
+  chiuso(mai)
+  assert.ok(!automazioni(mai, NOW, {}).includes('nothing runs by itself'))
+  // An answer without its list, and a list without its runs, are not good either.
+  f.cli['automations list'] = {}
+  chiuso(await giro())
+  f.cli['automations list'] = lista
+  const senzaCorse = await giro()
+  assert.deepEqual(visto(senzaCorse), [['automazione', '', undefined], ['ignota', '', true]])
+  // Back: the usual rules.
+  f.cli['automations runs --limit 100'] = { runs: [] }
+  const normale = [['automazione', '', undefined], ['ignota', 'no mark at all', undefined]]
+  assert.deepEqual(visto(await giro()), normale)
+  // Gone again: what was read is still good, until it is too old.
+  delete f.cli['automations list']
+  delete f.cli['automations runs --limit 100']
+  ora = NOW + 9 * MIN
+  assert.deepEqual(visto(await giro()), normale)
+  ora = NOW + 11 * MIN
+  assert.deepEqual(visto(await giro()), [['automazione', '', undefined], ['ignota', '', true]])
+})
+
+test('while the automations cannot be read, what a person wrote is shown, in the chats and in the agents; the rest is not', () => {
+  const di = (ultima: object | undefined) => {
+    const g = cliDiUnBot({ casa: [agenteGrezzo(S1, 'working', { prompt: 'PRIVATE_EVENT_TEST', ...(ultima ? { botLatestRequest: ultima } : {}) })], chat: [{ id: S1, title: 'Home', home: true, lastActivityAt: NOW, lastAsked: 'PRIVATE_EVENT_TEST', lastSaid: 'ok' }] })
+    delete g.automazioni
+    const q = quadroDi(g)
+    assert.ok(!/PRIVATE/.test(JSON.stringify(q)))
+    const c = q.conversazioni[0]
+    return [c.origine, c.richiesta, c.nascosta, q.bot[0].chat[0].ultimaRichiesta]
+  }
+  assert.deepEqual(di({ from: 'person', text: 'my own question' }), ['persona', 'my own question', undefined, 'my own question'])
+  assert.deepEqual(di({ from: 'person', text: null }), ['ignota', '', true, ''])
+  assert.deepEqual(di(undefined), ['ignota', '', true, ''])
 })

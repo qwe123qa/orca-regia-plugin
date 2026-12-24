@@ -24,6 +24,7 @@
 // The hover box marks the line that says what a click does with this prefix (regia.js styles it).
 const CLICK = '点击：'
 
+const WEEK = ['日', '一', '二', '三', '四', '五', '六']
 const due = (n) => [n, n]
 
 export const ZH = {
@@ -141,7 +142,7 @@ export const ZH = {
     goTo: (laCoda) => `前往${laCoda}`,
     working: (n) => `${n} 个工作中`
   },
-  schede: { overview: '总览', queue: '队列', flows: '流转', office: '办公室', overlaps: '重叠', hierarchy: '层级结构' },
+  schede: { overview: '总览', queue: '队列', flows: '流转', office: '办公室', overlaps: '重叠', automations: '自动化', hierarchy: '层级结构' },
 
   stat: {
     noData: '没有数据：不会凭空编造',
@@ -235,9 +236,8 @@ export const ZH = {
     pullRequests: 'Pull Request',
     noneOpen: '没有未合并的',
     moreWorkers: (_n) => '其他 Worker',
-    ariaLabelQueueAll: '所有 Bot 的队列',
     ariaLabelLead: (lead) => `${lead} 负责编排`,
-    ariaLabel: (centro, bot, worker) => `工作流：你、${centro}、${bot}、${worker}、Pull Request。节点可以点击。`,
+    ariaLabel: (centro, bot, worker) => `工作流：你、${centro ? `${centro}、` : ''}${bot}、${worker}、Pull Request。节点可以点击。`,
     legend: {
       waiting: '等你处理',
       active: '当前活跃',
@@ -247,6 +247,7 @@ export const ZH = {
       agentStarted: '由 Bot 启动的智能体',
       subAgent: '子智能体'
     },
+    helpDirect: '你直接和 Bot 对话，所以连线从你直达每个 Bot：Bot 或它的 Worker 在工作时为蓝色，有事等你处理时为琥珀色。两侧的「队列」和「办公室」只是进入对应视图的快捷方式，工作不经过它们。',
     help: (nota) => `点击 Bot 打开它的聊天，点击 Worker 打开它的终端，点击办公室进入该视图。悬停可看数字：${nota}左上角的实心数字是它启动且当前活跃（工作中、等待中或失败）的智能体数量。挂在 Bot 下面的小节点就是这些智能体：工作时闪动，完成后变淡。如果一个 Bot 既有事等你处理、同时又在工作，两种状态都会显示，琥珀色卡片带蓝色边。虚线流向接收工作的一方；在安静的连线上，小方块标出接收方。`,
     helpMsg: (lead) => `Bot 右上角的“N 条”是今天与 ${lead} 之间的消息数；`
   },
@@ -261,6 +262,14 @@ export const ZH = {
   },
 
   coda: {
+    workingNow: '正在工作',
+    nobodyWorking: '目前没有智能体在工作。',
+    workingUnknown: '无法读取谁在工作：Orca CLI 没有响应。',
+    inChat: (c) => `聊天「${c}」`,
+    asked: '要求',
+    itemNow: '项目',
+    doing: '正在',
+    lastSaid: '最近说',
     theQueue: '队列',
     botQueue: (bot) => `${bot} 的队列`,
     priority: ['今天或已逾期', '3 天内', '本周', '不急'],
@@ -379,6 +388,10 @@ export const ZH = {
   },
 
   bot: {
+    collapse: (n) => `收起 ${n}`,
+    collapseShort: '收起',
+    expandAll: '全部展开',
+    collapseAll: '全部收起',
     tag: 'Bot',
     openChat: '打开聊天 ›',
     stateNotUpdated: '状态文件没有在更新',
@@ -414,15 +427,89 @@ export const ZH = {
     between: (lead) => `在你、${lead}Bot 和 Worker 之间`
   },
 
+  automazioni: {
+    title: '自动化',
+    on: '已启用',
+    off: '已停用',
+    once: '一次性',
+    never: '还没有运行过',
+    ok: '成功',
+    failed: '失败',
+    skipped: '已跳过',
+    running: '运行中',
+    resultUnknown: '结果未知',
+    details: '查看详情：',
+    hidden: '无法读取自动化数据，暂不显示内容',
+    unread: '目前无法读取自动化数据，无法得知有哪些东西会自动运行。Regia 会自动重试。',
+    stale: '目前无法读取自动化数据，这份列表可能不是最新的。',
+    today: (hm) => `今天 ${hm}`,
+    noNext: '没有安排时间',
+    failedBefore: (n, quando) => `近 7 天失败 ${n} 次，最近一次 ${quando}：`,
+    orBy: (quando) => `如果一直没有发生，${quando} 也会运行`,
+    zone: (fuso) => `（${fuso}）`,
+    or: '，或 ',
+    atTime: '在指定时间',
+    onEvent: (fonte, evento) => `${fonte}：${evento}`,
+    events: { call: '被调用时', message: '收到新消息时', mentioned: '被提及时', reaction: '有人回应表情时' },
+    rows: { trigger: '触发', next: '下次运行', last: '上次运行', where: '运行位置' },
+    where: { nuova: '每次新建聊天', chat: '已有聊天', home: 'Bot 的 Home 聊天', stanza: '群聊', spazio: '已有工作区', spazioNuovo: '每次新建工作区' },
+    why: { mancata: '到时间时 Orca 没有在运行', controllo: '运行前的检查未通过', nonDisponibile: '聊天、Bot 或工作区不可用', accesso: '智能体需要你登录', tempo: '运行超时', spedizione: 'Orca 无法启动这次运行' },
+    sum: {
+      on: '已启用',
+      ofAll: (n) => `共 ${n} 个`,
+      today: '今天还会运行',
+      times: (n) => `${n} 次`,
+      plusEvents: (n) => `另有 ${n} 个由事件触发`,
+      next: '下一个',
+      nothingNext: '没有安排',
+      failures: '近 7 天',
+      noFailures: '没有失败',
+      failed: (n) => `失败 ${n} 次`,
+      comma: '、'
+    },
+    filterLabel: '筛选自动化',
+    noBot: '没有指定 Bot',
+    goneBot: '找不到 Bot',
+    none: '还没有任何自动化，目前没有东西会自动运行。',
+    noneHow: '在聊天中让 Bot 定时或在事件发生时做某件事，就会出现在这里。',
+    noneHere: '没有符合这个筛选的自动化。',
+    cliSilent: 'Orca CLI 没有响应，无法读取自动化。',
+    help: '这台 Orca 上所有的自动化，按 Bot 分组，只供查看；要修改请到 Orca，或直接让 Bot 处理。时间以这台电脑的时区显示，计划后面括号里是它指定的时区。事件触发的次数无法预测，所以不算在“今天还会运行”里。失败次数只统计最近 100 次运行。自动化的指令全文和事件内容不会发送到这个面板。',
+    regola: {
+      everyDay: '每天',
+      weekdays: '周一到周五',
+      weekend: '每周六、日',
+      days: (g) => `每周${g.map((x) => WEEK[x]).join('、')}`,
+      monthDays: (g) => `每月 ${g.join('、')} 日`,
+      months: (m) => `${m.join('、')} 月`,
+      either: (mese, settimana) => `${mese}或${settimana}`,
+      times: (ore) => ore.join('、'),
+      everyMinutes: (n) => (n === 1 ? '每分钟' : `每 ${n} 分钟`),
+      everyHours: (n, minuti) => `${n === 1 ? '每小时' : `每 ${n} 小时`}的第 ${minuti.map(Number).join('、')} 分`,
+      between: (da, a) => `（${da} 到 ${a}）`,
+      join: (mesi, giorni, ora) => [mesi, giorni, ora].filter(Boolean).join(' '),
+      custom: (r) => `自定义计划（${r}）`
+    }
+  },
+
   flussi: {
+    chat: '与 Bot 的聊天',
+    chats: '对话',
+    agents: '智能体',
+    sourceLabel: '显示哪些消息',
+    typeLabel: '智能体邮件类型',
+    colon: '：',
+    answering: (n) => `${n} 正在回答…`,
+    noneHere: '这里没有内容。',
+    from: { automation: '自动化', automationNamed: (n) => `自动化「${n}」`, bot: '另一个 Bot', worker: 'Worker', unknown: '来源不明' },
     type: { handoff: '交接', question: '提问', status: '状态', worker_done: '工作完成', escalation: '受阻' },
     recent: '最近的消息',
     all: '全部',
     showLast8: '只显示最近 8 条',
     showAll: (n) => `显示全部 ${n} 条`,
-    noMessages: 'Bot、协调者和 Worker 之间没有消息。',
+    noMessages: '还没有与 Bot 的对话，智能体之间也没有消息。',
     cliSilent: '消息来自 Orca CLI，它现在没有响应。',
-    note: '消息只显示主题和第一行。名字是推断出来的：Orca 的邮件只记录终端和会话。'
+    note: '「对话」列出 Bot 每个未关闭聊天的最新一问一答，点击即可打开该聊天。只有 Orca 标明由真人提出的才写「你」；已不在运行的聊天，Orca 不会记录是谁问的。智能体之间的邮件显示主题和第一行，名称是推断的：Orca 的邮件只记录终端和会话。'
   },
 
   ufficio: {

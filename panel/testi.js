@@ -10,6 +10,7 @@ import { EDIZIONE } from './edizione.js'
 import { ZH } from './testi.zh.js'
 import { ZH_TW } from './testi.zh-TW.js'
 
+const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 // The hover box marks the line that says what a click does with this prefix (regia.js styles it).
@@ -140,7 +141,7 @@ const TESTI = {
     goTo: (laCoda) => `Go to ${laCoda}`,
     working: (n) => `${n} working`
   },
-  schede: { overview: 'Overview', queue: 'Queue', flows: 'Flows', office: 'Office', overlaps: 'Overlaps', hierarchy: 'Hierarchy' },
+  schede: { overview: 'Overview', queue: 'Queue', flows: 'Flows', office: 'Office', overlaps: 'Overlaps', automations: 'Automations', hierarchy: 'Hierarchy' },
 
   // Agent statistics (model, effort, context, cache, sub-agents).
   stat: {
@@ -238,9 +239,8 @@ const TESTI = {
     pullRequests: 'Pull requests',
     noneOpen: 'none open',
     moreWorkers: (n) => (n === 1 ? 'more worker' : 'more workers'),
-    ariaLabelQueueAll: 'the queue of every bot',
     ariaLabelLead: (lead) => `${lead} orchestrating`,
-    ariaLabel: (centro, bot, worker) => `Workflow: you, ${centro}, ${bot}, ${worker}, the pull requests. Nodes can be clicked.`,
+    ariaLabel: (centro, bot, worker) => `Workflow: you, ${centro ? `${centro}, ` : ''}${bot}, ${worker}, the pull requests. Nodes can be clicked.`,
     legend: {
       waiting: 'waiting on you',
       active: 'active now',
@@ -250,6 +250,7 @@ const TESTI = {
       agentStarted: 'agent started by a bot',
       subAgent: 'sub-agent'
     },
+    helpDirect: 'Lines go straight from you to each bot, because you talk to them directly: blue while the bot or its workers are at work, amber when something of that bot waits on you. The Queue and the Office at the sides are shortcuts to their views: no work passes through them.',
     help: (nota) => `Click a bot for its chat, a worker for its terminal, the Office for its view. Hover for the numbers: ${nota}the filled number at its top left counts the agents it started that are active now (working, waiting or failed). The small nodes hanging under a bot are those agents: they pulse while working and fade when done. A bot that has something waiting on you and is working meanwhile says both, with a blue edge on its amber card. Dashes flow toward whoever receives the work; on a quiet wire the small square marks the receiver.`,
     helpMsg: (lead) => `«N msg» at a bot's top right counts today's messages with ${lead}; `
   },
@@ -266,6 +267,14 @@ const TESTI = {
 
   // The queue.
   coda: {
+    workingNow: 'Working now',
+    nobodyWorking: 'Nobody is working right now.',
+    workingUnknown: "Cannot read who is working: Orca's CLI is not answering.",
+    inChat: (c) => `in «${c}»`,
+    asked: 'request',
+    itemNow: 'item',
+    doing: 'now',
+    lastSaid: 'last said',
     theQueue: 'the queue',
     botQueue: (bot) => `${bot}'s queue`,
     priority: ['today or overdue', 'within 3 days', 'this week', 'whenever'],
@@ -398,6 +407,10 @@ const TESTI = {
 
   // The bot cards (Overview).
   bot: {
+    collapse: (n) => `Collapse ${n}`,
+    collapseShort: 'collapse',
+    expandAll: 'Expand all',
+    collapseAll: 'Collapse all',
     tag: 'bot',
     openChat: 'open chat ›',
     stateNotUpdated: 'The state file is not being updated',
@@ -436,14 +449,89 @@ const TESTI = {
 
   // Flows.
   flussi: {
+    chat: 'chat with a bot',
+    chats: 'conversations',
+    agents: 'agents',
+    sourceLabel: 'Which messages',
+    typeLabel: 'Type of agent mail',
+    colon: ': ',
+    answering: (n) => `${n} is answering…`,
+    noneHere: 'Nothing here.',
+    from: { automation: 'Automation', automationNamed: (n) => `Automation «${n}»`, bot: 'another bot', worker: 'a worker', unknown: 'unknown sender' },
     type: { handoff: 'handoff', question: 'question', status: 'status', worker_done: 'work done', escalation: 'blocker' },
     recent: 'Recent messages',
     all: 'all',
     showLast8: 'Show only the last 8',
     showAll: (n) => `Show all ${n}`,
-    noMessages: 'No messages between bots, coordinators and workers.',
+    noMessages: 'No conversations with the bots, and no messages between agents.',
     cliSilent: 'Messages come from the Orca CLI, which is not answering right now.',
-    note: 'Messages show subject and first line. Names are inferred: Orca\'s mail only records terminals and sessions.'
+    note: 'Conversations show, for each open chat of a bot, the last request and the last answer; a click opens that chat. “You” is written only when Orca says a person asked; for a chat Orca no longer runs, it does not say who did. Mail between agents shows subject and first line, and its names are inferred: Orca\'s mail only records terminals and sessions.'
+  },
+
+  automazioni: {
+    title: 'Automations',
+    on: 'enabled',
+    off: 'disabled',
+    once: 'one time only',
+    never: 'has not run yet',
+    ok: 'succeeded',
+    failed: 'failed',
+    skipped: 'skipped',
+    running: 'running',
+    resultUnknown: 'result unknown',
+    details: 'Details:',
+    hidden: 'not shown for now: the automations cannot be read',
+    unread: 'The automations cannot be read right now, so there is no telling what runs by itself. Regia tries again by itself.',
+    stale: 'The automations cannot be read right now: this list may be old.',
+    today: (hm) => `today ${hm}`,
+    noNext: 'nothing scheduled',
+    failedBefore: (n, quando) => `${n} failed in the last 7 days, the latest ${quando}:`,
+    orBy: (quando) => `or at ${quando} if nothing happens first`,
+    zone: (fuso) => ` (${fuso})`,
+    or: ', or ',
+    atTime: 'at a set time',
+    onEvent: (fonte, evento) => `${fonte}: ${evento}`,
+    events: { call: 'when it is called', message: 'on a new message', mentioned: 'when mentioned', reaction: 'on a reaction' },
+    rows: { trigger: 'starts', next: 'next run', last: 'last run', where: 'runs in' },
+    where: { nuova: 'a new chat each time', chat: 'an existing chat', home: 'the bot\'s Home chat', stanza: 'a group room', spazio: 'an existing workspace', spazioNuovo: 'a new workspace each time' },
+    why: { mancata: 'its time passed while Orca was not running', controllo: 'the check before the run said no', nonDisponibile: 'its chat, bot or workspace was not available', accesso: 'the agent needs you to sign in', tempo: 'it timed out', spedizione: 'Orca could not start it' },
+    sum: {
+      on: 'Enabled',
+      ofAll: (n) => `of ${n} in all`,
+      today: 'Still to run today',
+      times: (n) => `${n} ${n === 1 ? 'time' : 'times'}`,
+      plusEvents: (n) => `plus ${n} started by events`,
+      next: 'Next',
+      nothingNext: 'nothing scheduled',
+      failures: 'Last 7 days',
+      noFailures: 'no failures',
+      failed: (n) => `${n} failed`,
+      comma: ', '
+    },
+    filterLabel: 'Filter the automations',
+    noBot: 'Without a bot',
+    goneBot: 'Bot not found',
+    none: 'No automations yet: nothing runs by itself.',
+    noneHow: 'Ask a bot in its chat to do something at a set time or on an event, and it appears here.',
+    noneHere: 'Nothing matches this filter.',
+    cliSilent: 'The Orca CLI does not answer: the automations cannot be read.',
+    help: 'Every automation of this Orca, by bot, read only: change them in Orca or by asking the bot. Times are in the time zone of this computer; a zone after a schedule is the one chosen for it. Runs started by an event cannot be foreseen, so they are not in “still to run today”. Failures are counted among the last 100 runs. The instructions of an automation and the content of events never reach this panel.',
+    // A schedule in words. `days` counts from Sunday (0), `months` from January (1).
+    regola: {
+      everyDay: 'every day',
+      weekdays: 'Monday to Friday',
+      weekend: 'Saturday and Sunday',
+      days: (g) => `every ${g.map((x) => WEEK[x]).join(', ')}`,
+      monthDays: (g) => `on day ${g.join(', ')} of the month`,
+      months: (m) => `in ${m.map((x) => MONTHS[x - 1]).join(', ')}`,
+      either: (mese, settimana) => `${mese} or ${settimana}`,
+      times: (ore) => `at ${ore.join(', ')}`,
+      everyMinutes: (n) => (n === 1 ? 'every minute' : `every ${n} minutes`),
+      everyHours: (n, minuti) => `${n === 1 ? 'every hour' : `every ${n} hours`} at :${minuti.join(', :')}`,
+      between: (da, a) => ` from ${da} to ${a}`,
+      join: (mesi, giorni, ora) => [giorni, ora, mesi].filter(Boolean).join(' '),
+      custom: (r) => `custom schedule (${r})`
+    }
   },
 
   // Office.

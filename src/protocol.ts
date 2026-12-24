@@ -10,6 +10,10 @@ export type AgenteScheda = {
   da: number | null
   worker: boolean
   terminale: string | null
+  /** Di chi lavora: il titolo della chat, l'ultima richiesta, lo strumento che sta usando. Assenti: non si sa. */
+  titoloChat?: string
+  richiesta?: string
+  azione?: string
   /** Il modello, com'è in `orchestration worker-list` (`claude-opus-5-5`). Assente: non si sa. */
   modello?: string
   /** Lo sforzo con cui Orca l'ha avviato, da `orchestration worker-show` (`xhigh`). Assente: non si sa. */
@@ -127,6 +131,8 @@ export type Bot = {
   specialita: string
   /** La sessione del bot nella sua casa, se Orca la elenca: dice se sta lavorando adesso. */
   sessione: { stato: string; da: number | null; percorso: string; terminale: string | null } | null
+  /** Una sua chat, qualunque, sta rispondendo adesso, e da quando: `sessione` può essere un'altra, che aspetta una risposta. Assente: nessuna. */
+  risponde?: { da: number | null }
   /**
    * La Home Chat del bot come la dà `bot chats`: il suo id; se è ancora vuota (né una richiesta né una risposta); la sua
    * ultima attività (ms; null se la CLI non la dà); e quando la si è letta (manca: non si sa). Manca del tutto se la CLI
@@ -137,7 +143,7 @@ export type Bot = {
   casaPercorso?: string
   /** I titoli delle chat di gruppo in cui sta (`bot chats`, id «bot-group-member-…»): due bot nello stesso gruppo sono un team. Assente: nessuna. */
   gruppi?: string[]
-  chat: { ultimaAttivita: number | null; ultimoDetto: string; ultimaRichiesta: string }[]
+  chat: { ultimaAttivita: number | null; ultimoDetto: string; ultimaRichiesta: string; /** Come in `Conversazione`. */ nascosta?: true }[]
   item: {
     uid: string
     numero: number
@@ -242,6 +248,10 @@ export type Agente = {
   vecchio?: number
   /** Anche lo stato è l'ultimo del file di stato: nessun'altra fonte vede questo agente (non ha un terminale di Orca). */
   statoVecchio?: boolean
+  /** Di chi lavora, dalla CLI: come si chiama la sua chat in Orca, l'ultima cosa che gli è stata chiesta e cosa sta usando adesso. Assenti: non si sa. */
+  titoloChat?: string
+  richiesta?: string
+  azione?: string
   /** La chat è stata letta da quel server abbinato. Senza: questo computer. */
   server?: string
   /** Di una sessione di un bot, come la chiama il file di stato: è così che si riconosce la Home. L'avatar dell'Office non la porta. */
@@ -260,6 +270,32 @@ export type AltraChat = Pick<Agente, 'stato' | 'daSecondi' | 'da' | 'contesto' |
 }
 
 export type Progetto = { nome: string; schede: string[]; agenti: Agente[] }
+
+/**
+ * Una chat aperta di un bot, con l'ultima cosa chiesta e l'ultima risposta. Non è posta tra agenti: sta a parte da
+ * `messaggi`, da cui si contano i messaggi di oggi e si propongono i team.
+ */
+export type Conversazione = {
+  /** L'id della chat: è quella che un clic apre. */
+  id: string
+  /** L'id del bot e il suo nome. */
+  bot: string
+  nome: string
+  titolo: string
+  quando: number | null
+  /**
+   * Di chi è l'ultima richiesta. `persona` solo quando lo dice Orca (`botLatestRequest.from`); `ignota`: la chat non ha più
+   * una sessione, e chi ha scritto non si sa. `daNome`: il bot che ha scritto, o l'automazione, se si sa.
+   */
+  origine: 'persona' | 'automazione' | 'orca' | 'bot' | 'worker' | 'ignota'
+  daNome?: string
+  richiesta: string
+  /** La richiesta c'è ma non si mostra: le automazioni non si riescono a leggere, e potrebbe essere di una di loro. */
+  nascosta?: true
+  risposta: string
+  /** Sta rispondendo adesso. */
+  inCorso?: true
+}
 
 export type Messaggio = {
   id: string
@@ -480,6 +516,9 @@ export type EsitoRegola = { bot: string; nome: string; stato: 'inviata' | 'gia' 
 /** Quello che il pannello sa delle regole da mandare: una per bot, e l'impronta dell'insieme (la conferma deve portarla uguale). */
 export type AnteprimaRegole = { impronta: string; regole: RegolaPerBot[] }
 
+/** Un giro di un'automazione. `perche`: il motivo di un giro saltato o fallito, tra questi: il testo dell'errore di Orca non c'è mai, può ripetere l'evento. */
+export type EsitoAutomazione = { stato: 'riuscita' | 'fallita' | 'saltata' | 'inCorso'; quando: number | null; perche?: 'mancata' | 'controllo' | 'nonDisponibile' | 'accesso' | 'tempo' | 'spedizione' }
+
 export type Quadro = {
   /** Quando è cominciato il giro che ha fatto questo quadro. */
   quando: number
@@ -512,6 +551,8 @@ export type Quadro = {
   serverScelto?: ServerScelto
   /** La lingua scelta per il pannello, se qualcuno l'ha scelta: il pannello la segue quando è più recente della sua. */
   linguaScelta?: LinguaScelta
+  /** I progetti di Orca, per nome, nell'ordine della sua barra laterale (`repo list`): l'ordine delle stanze dell'Office. Assente: non si sa. */
+  ordineProgetti?: string[]
   /**
    * I team dei bot: la proposta della Regia con sopra le correzioni fatte a mano (salvate nello storage del plugin).
    * Ogni bot è in un team solo. Manca solo in un quadro senza bot.
@@ -540,7 +581,26 @@ export type Quadro = {
     prossima: number | null
     ultima: number | null
     controlloPrima: boolean
+    /** Il fuso delle sue ore, solo se è stato scelto a mano. */
+    fuso?: string
+    /** Il fuso in cui Orca calcola le sue ore, scelto o no: serve a contare i giri di oggi. */
+    fusoOre?: string
+    /** Gira una volta sola e poi sparisce. `entro`: gira comunque a quell'ora (ms), anche se l'evento non arriva. */
+    unaVolta?: { entro: number | null }
+    /** Gli eventi che la fanno partire: da dove e quale, mai i filtri né il contenuto. */
+    eventi: { fonte: string; evento: string }[]
+    /** Dove gira: una chat nuova ogni volta, una chat che c'è già, la chat Home, una stanza di gruppo; senza bot, uno spazio di lavoro. */
+    dove: { modo: 'nuova' | 'chat' | 'home' | 'stanza' | 'spazio' | 'spazioNuovo'; chat?: string; titolo?: string }
+    /** Com'è andato l'ultimo giro. Assente: non ha mai girato, o Orca non lo dice. */
+    esito?: EsitoAutomazione
+    /** L'ultimo giro non riuscito tra quelli letti, e quando sono stati gli altri (ms, dal più nuovo). */
+    guasto?: EsitoAutomazione
+    fallite: number[]
   }[]
+  /** Le chat aperte dei bot, ognuna con l'ultima domanda e l'ultima risposta. Assente: la CLI non le ha date. */
+  conversazioni?: Conversazione[]
+  /** Le automazioni non si riescono a leggere (tutte, o quelle di un server): l'elenco può essere vecchio o vuoto senza esserlo. */
+  automazioniIgnote?: true
   messaggi: Messaggio[]
   schede: Scheda[]
   progetti: Progetto[]

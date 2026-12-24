@@ -25,17 +25,25 @@ import { lstat, open, readdir, readFile, realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { posix, win32 } from 'node:path'
 import { botDeiServer, INIZIO_CHIAVI, soloBotDeiServer, vociDelRegistro, vociDellaTabella, type BotDiServer, type Voce } from './deposito'
-import { avatarDi, botUnici, ID_CHAT, leggiAgente, leggiSforzo, NOME_SERVER, OGGETTO_REGOLA, oggettoScelta, serverDi, serverLetto, serverNoti, type CliGrezza, type FotoBot, type FotoSua, type ServerNoto, type SforzoWorker, type StatoLetto } from './norma'
+import { avatarDi, botUnici, ID_CHAT, leggiAgente, leggiSforzo, NOME_SERVER, OGGETTO_REGOLA, oggettoScelta, serverDi, serverLetto, serverNoti, soloAutomazione, soloCorsa, type CliGrezza, type FotoBot, type FotoSua, type ServerNoto, type SforzoWorker, type StatoLetto } from './norma'
 import type { SceltaInviata } from './protocol'
 
 /** Gli unici comandi che il plugin lancia. `{bot}` è l'id di un bot preso da `bot list`: il nome può cambiare e portare un'emoji, l'id no. */
 export const COMANDI = {
   bot: ['bot', 'list'],
   item: ['bot', 'item', 'list', '--bot', '{bot}'],
+  // Anche gli item chiusi, solo per i nomi: di chi era una consegna di cui parla un messaggio. Nella coda non entrano mai.
+  tuttiItem: ['bot', 'item', 'list', '--bot', '{bot}', '--all', '--limit', '50'],
   lavori: ['bot', 'work', 'list', '--bot', '{bot}'],
   chat: ['bot', 'chats', '--bot', '{bot}'],
   schede: ['worktree', 'ps', '--limit', '300'],
+  // I progetti nell'ordine della barra laterale di Orca: solo i nomi, per ordinare le stanze dell'Office.
+  progetti: ['repo', 'list'],
   automazioni: ['automations', 'list'],
+  // Com'è andato ogni giro delle automazioni: gli ultimi di tutte, e l'ultimo di una sola (`{automazione}`, un id di
+  // `automations list`) quando tra quelli non c'è. Se ne tiene solo l'esito (`soloCorsa`).
+  corse: ['automations', 'runs', '--limit', '100'],
+  corsa: ['automations', 'runs', '--id', '{automazione}', '--limit', '1'],
   posta: ['orchestration', 'inbox', '--limit', '40', '--full'],
   // I worker di orchestrazione con lo stato della loro consegna: dice quali agenti sono stati avviati, e com'è finita.
   operai: ['orchestration', 'worker-list'],
@@ -341,6 +349,11 @@ export function argomentiDi(comando: NomeComando, bot?: string, server?: string)
   if (comando === 'regola') throw new Error('regola needs argomentiRegola')
   if (modello.includes('{consegna}')) throw new Error(`${comando} needs argomentiSforzo`)
   if (modello.includes('{chat}')) throw new Error(`${comando} needs argomentiChat`)
+  if (modello.includes('{automazione}')) {
+    // Anche l'id di un'automazione è un UUID.
+    if (!bot || !ID_BOT.test(bot)) throw new Error(`invalid automation id for ${comando}`)
+    return [...modello.map((a) => (a === '{automazione}' ? bot : a)), ...aServer(comando, server), '--json']
+  }
   if (modello.includes('{bot}')) {
     if (!bot || !ID_BOT.test(bot)) throw new Error(`invalid bot id for ${comando}`)
     return [...modello.map((a) => (a === '{bot}' ? bot : a)), ...aServer(comando, server), '--json']
@@ -538,8 +551,8 @@ async function chiama(dip: Dipendenze, eseguibili: string[], argomenti: string[]
 }
 
 /** Quello che un posto (questo computer o un server abbinato) dà di suo: le schede, la posta, i worker di orchestrazione e le automazioni. */
-type DiPosto = { schede: any[]; posta: any[]; operai: any[]; automazioni: any[] }
-const CAMPO = { schede: 'worktrees', posta: 'messages', operai: 'workers', automazioni: 'automations' } as const
+type DiPosto = { schede: any[]; posta: any[]; operai: any[]; automazioni: any[]; corse: any[] }
+const CAMPO = { schede: 'worktrees', posta: 'messages', operai: 'workers', automazioni: 'automations', corse: 'runs' } as const
 /** Questo computer, tra i posti: i server abbinati hanno il loro nome. */
 const QUI = ''
 
@@ -564,6 +577,8 @@ export type MemoriaCli = {
   lenti: Record<string, number>
   /** Per posto (questo computer e ogni server abbinato letto), l'ultima risposta buona: un server che tace resta a schermo com'era. */
   posti: Record<string, DiPosto>
+  /** Per posto, quando si sono lette bene l'ultima volta le automazioni (`lista`) e i loro giri (`corse`), e quando ci si è provato. */
+  automazioni: Record<string, { lista?: number; corse?: number; prova?: number }>
   /** I server abbinati che non hanno risposto, e quando: per un minuto non gli si chiede niente. «refresh» li richiede comunque. */
   muti: Record<string, number>
   /**
@@ -573,6 +588,8 @@ export type MemoriaCli = {
   zitti: Record<string, number>
   /** I server abbinati che hanno risposto almeno una volta. */
   sentiti: Record<string, true>
+  /** I nomi dei progetti nell'ordine di `repo list`, dall'ultima risposta buona. */
+  ordine?: string[]
   /** I server abbinati che Orca ha nominato: servono quando per un giro questo computer non risponde. */
   noti: ServerNoto[]
   /** I bot dei server abbinati come `bot list` li ha dati l'ultima volta: restano finché il loro server è lasciato fuori. */
@@ -591,7 +608,9 @@ export type MemoriaCli = {
   /** Le consegne la cui `worker-show` non ha risposto (scadenza, CLI che non c'è, risposta guasta), e quando: si riprovano dopo `RIPROVA_SFORZO_MS`. */
   sforziFalliti: Map<string, number>
 }
-export const memoriaCli = (): MemoriaCli => ({ buono: null, grezza: null, turno: 0, ultima: null, lista: null, sonda: null, lenti: {}, posti: {}, muti: {}, zitti: {}, sentiti: {}, noti: [], deiServer: [], assenti: [], sforzi: new Map(), sforziInFila: [], sforziInVolo: new Set(), sforziFalliti: new Map() })
+/** Per quanto valgono le automazioni già lette, quando non si riescono a rileggere: poi non si sa più di chi è una richiesta. */
+export const VALIDE_AUTOMAZIONI_MS = 10 * 60_000
+export const memoriaCli = (): MemoriaCli => ({ buono: null, grezza: null, turno: 0, ultima: null, lista: null, sonda: null, lenti: {}, posti: {}, automazioni: {}, muti: {}, zitti: {}, sentiti: {}, noti: [], deiServer: [], assenti: [], sforzi: new Map(), sforziInFila: [], sforziInVolo: new Set(), sforziFalliti: new Map() })
 
 /** Quante `worker-show` insieme, al massimo: ognuna costa più di mezzo secondo, e non deve pesare sui giri. */
 export const SFORZI_INSIEME = 2
@@ -845,12 +864,31 @@ export async function leggiCliAGiri(dip: Dipendenze, percorsoOrca: string, mem: 
   // Quello che ogni posto dà di suo. Una scheda di un server porta il suo nome: serve ad aprire quella giusta
   // quando due computer hanno lo stesso percorso, e a non dare a un bot le schede di un altro computer.
   const posti: Record<string, DiPosto> = {}
-  const tieni = (posto: string): DiPosto => (posti[posto] ??= mem.posti[posto] ?? { schede: [], posta: [], operai: [], automazioni: [] })
+  const tieni = (posto: string): DiPosto => (posti[posto] ??= mem.posti[posto] ?? { schede: [], posta: [], operai: [], automazioni: [], corse: [] })
   const diPosto = async (posto: string, cosa: keyof DiPosto): Promise<any> => {
     const r = await prova(cosa, undefined, false, posto)
     const p = tieni(posto)
-    if (r) posti[posto] = { ...p, [cosa]: (r[CAMPO[cosa]] ?? []).map((x: any) => (cosa === 'schede' && x && typeof x === 'object' ? { ...x, _server: posto || undefined } : x)) }
+    // Una risposta senza l'elenco delle automazioni non vuol dire che non ce ne sono: resta quello di prima.
+    if (r && (cosa !== 'automazioni' || Array.isArray(r.automations))) posti[posto] = { ...p, [cosa]: (r[CAMPO[cosa]] ?? []).map((x: any) => (cosa === 'schede' && x && typeof x === 'object' ? { ...x, _server: posto || undefined } : cosa === 'automazioni' ? soloAutomazione(x) : x)) }
     return r
+  }
+  /**
+   * Com'è andata l'ultima volta ogni automazione. Gli ultimi giri di tutte arrivano insieme; una che gira di rado può
+   * restarne fuori, e allora il suo si chiede da solo, una volta. `storia` tiene una lettura lenta fuori dal conto dei server muti.
+   */
+  const leggiCorse = async (posto: string): Promise<void> => {
+    const r = await prova('corse', 'storia', false, posto)
+    if (!Array.isArray(r?.runs)) return
+    const p = tieni(posto), nuove = r.runs.map(soloCorsa)
+    const ci = new Set(nuove.map((x: any) => x.automationId))
+    const vecchie = p.corse.filter((x: any) => !ci.has(x.automationId) && p.automazioni.some((a: any) => a.id === x.automationId))
+    for (const x of vecchie) ci.add(x.automationId)
+    for (const a of p.automazioni.filter((x: any) => x.lastRunAt && !ci.has(x.id) && ID_BOT.test(String(x.id))).slice(0, 5)) {
+      const una = await prova('corsa', a.id, false, posto)
+      if (Array.isArray(una?.runs)) vecchie.push(...una.runs.slice(0, 1).map(soloCorsa))
+    }
+    posti[posto] = { ...p, corse: [...nuove, ...vecchie] }
+    mem.automazioni[posto] = { ...mem.automazioni[posto], corse: dip.adesso() }
   }
   // Con i server accesi le schede di questo computer si leggono per prime: la loro risposta dice quali server ha
   // lasciato fuori. Spenti, restano al loro posto, e nessun comando va a un server.
@@ -889,7 +927,7 @@ export async function leggiCliAGiri(dip: Dipendenze, percorsoOrca: string, mem: 
   type Passo = { posto: string; fai: () => Promise<void>; lista?: true }
   // I bot di cui in questo giro si sono letti davvero gli item.
   const conItem: string[] = []
-  const diBot = (id: string, cosa: 'item' | 'lavori' | 'chat'): Passo => {
+  const diBot = (id: string, cosa: 'item' | 'lavori' | 'chat' | 'tuttiItem'): Passo => {
     const posto = dove.get(id) || QUI
     return {
       posto,
@@ -903,16 +941,37 @@ export async function leggiCliAGiri(dip: Dipendenze, percorsoOrca: string, mem: 
       }
     }
   }
-  const passo = (posto: string, cosa: keyof DiPosto): Passo => ({ posto, lista: true, fai: async () => void (await diPosto(posto, cosa)) })
+  const passo = (posto: string, cosa: keyof DiPosto): Passo => ({ posto, lista: true, fai: async () => {
+    if (cosa === 'automazioni') mem.automazioni[posto] = { ...mem.automazioni[posto], prova: dip.adesso() }
+    const r = await diPosto(posto, cosa)
+    if (cosa !== 'automazioni' || !Array.isArray(r?.automations)) return
+    mem.automazioni[posto] = { ...mem.automazioni[posto], lista: dip.adesso() }
+    if (r.automations.length) await leggiCorse(posto)
+  } })
+  // L'ordine dei progetti cambia di rado: si rilegge a turno, e se la CLI non lo dà resta quello di prima.
+  const ordine: Passo = {
+    posto: QUI,
+    fai: async () => {
+      const r = await prova('progetti')
+      if (Array.isArray(r?.repos)) mem.ordine = [...new Set<string>(r.repos.map((x: any) => String(x?.displayName ?? '')).filter(Boolean))].slice(0, 300)
+    }
+  }
   const nuovi = ids.filter((id) => !perBot[id])
+  // Le automazioni servono a riconoscere le loro richieste: quando stanno per scadere non aspettano il loro turno, ma si
+  // chiedono al massimo una volta al minuto. Senza automazioni i giri non servono.
+  const eta = (posto: string): number => {
+    const l = mem.automazioni[posto], t = tieni(posto).automazioni.length ? Math.min(l?.lista ?? 0, l?.corse ?? 0) : (l?.lista ?? 0)
+    return t ? dip.adesso() - t : Infinity
+  }
+  const urgenti = tutto ? [] : luoghi.filter((l) => eta(l) > VALIDE_AUTOMAZIONI_MS / 2 && dip.adesso() - (mem.automazioni[l]?.prova ?? 0) >= RIPROVA_BOT_MS).map((l) => passo(l, 'automazioni'))
   // Sempre: la coda, gli stati, i flussi. Un bot nuovo si legge subito tutto.
-  const subito: Passo[] = [...ids.filter((id) => inCoda(id) && !nuovi.includes(id)).map((id) => diBot(id, 'item')), ...nuovi.flatMap((id) => [diBot(id, 'item'), diBot(id, 'lavori'), diBot(id, 'chat')])]
-  const resto: Passo[] = [...ids.filter((id) => !nuovi.includes(id)).flatMap((id) => [...(inCoda(id) ? [] : [diBot(id, 'item')]), diBot(id, 'lavori'), diBot(id, 'chat')]), ...luoghi.map((l) => passo(l, 'automazioni'))]
+  const subito: Passo[] = [...ids.filter((id) => inCoda(id) && !nuovi.includes(id)).map((id) => diBot(id, 'item')), ...nuovi.flatMap((id) => [diBot(id, 'item'), diBot(id, 'lavori'), diBot(id, 'chat'), diBot(id, 'tuttiItem')])]
+  const resto: Passo[] = [...ids.filter((id) => !nuovi.includes(id)).flatMap((id) => [...(inCoda(id) ? [] : [diBot(id, 'item')]), diBot(id, 'lavori'), diBot(id, 'chat'), diBot(id, 'tuttiItem')]), ...luoghi.map((l) => passo(l, 'automazioni')), ordine]
   const quanti = tutto ? resto.length : Math.min(resto.length, Math.max(1, Math.floor(opzioni.quanti ?? 1)))
   const aTurno = Array.from({ length: quanti }, (_, i) => resto[(mem.turno + i) % resto.length])
   mem.turno = tutto ? 0 : (mem.turno + quanti) % Math.max(1, resto.length)
   const schede: Passo[] = scelta ? [...letti].map((l) => passo(l, 'schede')) : [{ posto: QUI, fai: async () => void (qui = await diPosto(QUI, 'schede')) }]
-  const passi = [...subito, ...aTurno, ...schede, ...luoghi.map((l) => passo(l, 'posta')), ...luoghi.map((l) => passo(l, 'operai'))]
+  const passi = [...subito, ...urgenti, ...aTurno, ...schede, ...luoghi.map((l) => passo(l, 'posta')), ...luoghi.map((l) => passo(l, 'operai'))]
   const per = (remoti: boolean) => passi.filter((p) => Boolean(p.posto) === remoti)
   // Verso i server prima le loro liste: sono quelle che dicono se un server c'è. Uno che non risponde tace dal primo gruppo
   // di comandi, e il resto del giro non lo prova; una lettura lenta di un suo bot, da sola, non lo fa tacere.
@@ -945,15 +1004,19 @@ export async function leggiCliAGiri(dip: Dipendenze, percorsoOrca: string, mem: 
     // `zittoDa`: da quando tace senza una risposta in mezzo. Una lettura mancata non è un server fermo: il pannello lo dice se dura.
     return { ...s, letto, ok, intero, ...(letto && !ok && mem.zitti[s.via] !== undefined ? { zittoDa: mem.zitti[s.via] } : {}) }
   })
+  const ignote = luoghi.filter((l) => eta(l) > VALIDE_AUTOMAZIONI_MS)
   const grezza: CliGrezza = {
     bots,
     perBot,
     schede: insieme('schede'),
     automazioni: insieme('automazioni'),
+    corse: insieme('corse'),
+    ...(ignote.length ? { automazioniIgnote: ignote } : {}),
     posta: luoghi.filter((l) => tieni(l).posta.length).length > 1 ? [...posta].sort((x, y) => quando(y) - quando(x)).slice(0, 40) : posta,
     operai: insieme('operai'),
     ...(Object.keys(sforzi).length ? { sforzi } : {}),
     letti: conItem,
+    ...(mem.ordine?.length ? { ordine: mem.ordine } : {}),
     ...(server.length ? { server } : {}),
     ...(parziale ? { parziale } : {})
   }
@@ -989,7 +1052,7 @@ export async function leggiSchedeDi(dip: Dipendenze, percorsoOrca: string, mem: 
 }
 
 /** Quanti comandi ha la rotazione, con questi bot e questi posti (questa macchina più i server): serve a spartirli tra i giri. */
-export const comandiARotazione = (bot: number, posti = 1): number => Math.max(1, bot * 3 - 1 + Math.max(1, posti))
+export const comandiARotazione = (bot: number, posti = 1): number => Math.max(1, bot * 4 + Math.max(1, posti))
 
 /** Un giro completo sulla CLI, senza memoria: tutti i comandi, uno dopo l'altro. */
 export const leggiCli = (dip: Dipendenze, percorsoOrca = ''): Promise<CliGrezza> => leggiCliAGiri(dip, percorsoOrca, memoriaCli(), { tutto: true })
