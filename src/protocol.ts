@@ -56,11 +56,13 @@ export type ServerDiBot = { nome: string; via: string | null; vecchio?: boolean 
  * `zittoDa`: non risponde da allora, senza una risposta in mezzo (solo con `ok` falso): il pannello lo segnala se dura più di un minuto.
  */
 export type ServerNelQuadro = { via: string; nome: string; letto: boolean; ok: boolean; zittoDa?: number }
+/** Le lingue del pannello: inglese, cinese semplificato, cinese tradizionale (Taiwan). */
+export type LinguaPannello = 'en' | 'zh-CN' | 'zh-TW'
 /**
- * La lingua del pannello scelta con l'interruttore «EN / 中文», e quando: la più recente vale per ogni pannello aperto
+ * La lingua del pannello scelta con l'interruttore «EN / 简 / 繁», e quando: la più recente vale per ogni pannello aperto
  * (in Orca e fuori). Senza: nessuno ha scelto, e ogni pannello parte dalla lingua del sistema.
  */
-export type LinguaScelta = { lingua: 'en' | 'zh-CN'; quando: number }
+export type LinguaScelta = { lingua: LinguaPannello; quando: number }
 
 /** La scelta del menu «Paired servers», com'è nello storage del plugin: `*` (tutti) o un server. Senza: spento. */
 export type ServerScelto = { via: string; nome: string }
@@ -563,9 +565,10 @@ declare module 'orca' {
     'regia.registro': { input: { prova: string }; output: { stato: 'pronto' | 'manca' | 'sconosciuta'; nome: string; testo: string } }
     /**
      * La lingua del pannello. Senza `lingua`: quella scelta finora (null: nessuno ha scelto). Con `lingua`: la salva
-     * nello storage del plugin, e dove c'è nel file condiviso con la regia fuori da Orca. Non manda niente a nessun bot.
+     * nello storage del plugin, e dove c'è nel file condiviso con la regia fuori da Orca. Con `sistema`: la lingua di
+     * Orca, che solo il pannello sa; vale per la barra di stato e gli avvisi finché nessuno sceglie. Non manda niente a nessun bot.
      */
-    'regia.lingua': { input: { lingua?: 'en' | 'zh-CN' }; output: { linguaScelta: LinguaScelta | null } | { errore: string } }
+    'regia.lingua': { input: { lingua?: LinguaPannello; sistema?: LinguaPannello }; output: { linguaScelta: LinguaScelta | null } | { errore: string } }
     /** I team e la gerarchia di adesso, come nel quadro. Non scrive niente. */
     'regia.gerarchia.leggi': { output: { team: Team[]; gerarchia: Gerarchia | null; violazioni: Violazione[] } }
     /** Salva la gerarchia del costruttore nello storage del plugin (`null`: la toglie). Non manda niente a nessun bot. */

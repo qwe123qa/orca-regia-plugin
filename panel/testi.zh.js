@@ -698,7 +698,7 @@ export const ZH = {
   },
   lingua: {
     label: '语言',
-    names: { en: 'English（英文）', 'zh-CN': '简体中文' },
+    names: { en: 'English（英文）', 'zh-CN': '简体中文', 'zh-TW': '繁體中文（台湾繁体）' },
     failed: (reason) => `语言没有保存：${reason}`
   },
   daWorker: {

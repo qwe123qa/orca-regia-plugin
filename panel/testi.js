@@ -1,13 +1,14 @@
 // The text table of the panel: every sentence, label, tooltip and status word a person reads lives
 // here, in English, the base language. The views (viste.js) and the glue (regia.js) take all their text from `T`.
 // A language is another object with the same keys (strings, or functions that return strings when the text holds
-// values): Simplified Chinese is in testi.zh.js. A key a language does not have falls back to English.
+// values): Simplified Chinese is in testi.zh.js, Traditional Chinese (Taiwan) in testi.zh-TW.js. A key a language does not have falls back to English.
 // `T` is one object for the whole panel and `impostaLingua` refills it in place, so a module that keeps `T` or one of
 // its sections (`const G = T.gerarchia`) reads the new language at its next use, with no reload. A module must not
 // keep a single string of it in a constant, though: a string does not change by itself.
 // Plural pairs are `[one, many]`, used as `plurale(n, ...T.n.agent)`.
 import { EDIZIONE } from './edizione.js'
 import { ZH } from './testi.zh.js'
+import { ZH_TW } from './testi.zh-TW.js'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -390,7 +391,9 @@ const TESTI = {
     num: (n) => `PR #${n}`,
     checks: (x) => `checks: ${x}`,
     none: 'none',
-    state: { errore: 'failing', finito: 'passed', lavoro: 'running', fermo: 'none' }
+    state: { errore: 'failing', finito: 'passed', lavoro: 'running', fermo: 'none' },
+    // What GitHub calls the state of a PR and of its checks: a language that has a word here shows it.
+    parole: {}
   },
 
   // The bot cards (Overview).
@@ -727,10 +730,10 @@ const TESTI = {
     button: '[ prefs ]',
     title: 'Panel preferences'
   },
-  // The language of the panel: the «EN / 中文» switch in the top bar (lingua.js).
+  // The language of the panel: the «EN / 简 / 繁» switch in the top bar (lingua.js).
   lingua: {
     label: 'Language',
-    names: { en: 'English', 'zh-CN': '简体中文 (Simplified Chinese)' },
+    names: { en: 'English', 'zh-CN': '简体中文 (Simplified Chinese)', 'zh-TW': '繁體中文（台灣） (Traditional Chinese, Taiwan)' },
     failed: (reason) => `The language was not saved: ${reason}`
   },
   // The few fixed phrases the worker writes into the data when it has nothing better (a permission request with no
@@ -741,9 +744,16 @@ const TESTI = {
     allBots: 'All bots',
     otherBots: 'Other bots',
     ownQueue: 'its own queue',
+    chosenBot: 'the chosen bot',
+    coordinator: 'coordinator',
+    session: 'session',
+    worker: 'worker',
     workerNamed: (titolo, altri) => `worker «${titolo}»${altri ? ` and ${altri} more` : ''}`,
     projectSummary: (nome, agenti, lavorano) => `project ${nome}: ${agenti} ${agenti === 1 ? 'agent' : 'agents'}, ${lavorano ? `${lavorano} working` : 'idle'}`,
-    teamOf: (nome) => `Team ${nome}`
+    teamOf: (nome) => `Team ${nome}`,
+    // The reasons the worker gives when something does not go through, as `[pattern, (...groups) => text]`: the worker
+    // writes them in English, and a language that has the list shows its own (`motivo` in viste.js).
+    motivi: []
   },
   modelli: {
     effort: (x) => `effort ${x}`,
@@ -759,12 +769,12 @@ const TESTI = {
 }
 
 /** The languages of the panel, in the order of the switch. The first one is the base, complete language. */
-export const LINGUE = ['en', 'zh-CN']
+export const LINGUE = ['en', 'zh-CN', 'zh-TW']
 /** What the switch shows for each one. */
-export const SIGLE = { en: 'EN', 'zh-CN': '中文' }
+export const SIGLE = { en: 'EN', 'zh-CN': '简', 'zh-TW': '繁' }
 export const linguaValida = (l) => typeof l === 'string' && LINGUE.includes(l)
 /** The tables as they are written, before the fallback and the overrides: the tests compare them. */
-export const TABELLE = { en: TESTI, 'zh-CN': ZH }
+export const TABELLE = { en: TESTI, 'zh-CN': ZH, 'zh-TW': ZH_TW }
 
 const aRami = (x) => typeof x === 'object' && x !== null && !Array.isArray(x)
 /** The table, with the words of edizione.js over it: only the keys named there change. */
@@ -811,10 +821,14 @@ export function impostaLingua(nuova) {
 }
 
 /**
- * The language to start from when nobody chose one: Chinese if the first language of the system is Chinese,
- * otherwise English. `lingue` is `navigator.languages` (most wanted first).
+ * The language to start from when nobody chose one: Chinese if the first language of the list is Chinese, otherwise
+ * English. Which Chinese: the script when the tag says it (`zh-Hant`, `zh-Hans`), otherwise the region: Taiwan, Hong
+ * Kong and Macau read the traditional one. `lingue` is the language of Orca's interface, or `navigator.languages`
+ * (most wanted first).
  */
 export function linguaDiSistema(lingue = globalThis.navigator?.languages ?? [globalThis.navigator?.language]) {
-  const prima = String((Array.isArray(lingue) ? lingue[0] : lingue) ?? '').toLowerCase()
-  return prima === 'zh' || prima.startsWith('zh-') || prima.startsWith('zh_') ? 'zh-CN' : 'en'
+  const [prima, ...parti] = String((Array.isArray(lingue) ? lingue[0] : lingue) ?? '').toLowerCase().split(/[-_]/)
+  if (prima !== 'zh') return 'en'
+  if (parti.includes('hans')) return 'zh-CN'
+  return parti.some((p) => ['hant', 'tw', 'hk', 'mo'].includes(p)) ? 'zh-TW' : 'zh-CN'
 }

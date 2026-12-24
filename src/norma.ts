@@ -5,7 +5,8 @@
 // messaggio o di un prompt.
 import { EDIZIONE } from './edizione'
 import { NOME, opzioniPredefinite, type Opzioni } from './opzioni'
-import type { Agente, AltraChat, Attesa, Bot, Coda, Domanda, Figlio, Fonti, Gerarchia, Livello, Messaggio, OffertaBot, Progetto, Prova, Quadro, RegolaPerBot, RegoleGerarchia, Scheda, SubAgente, Team, Violazione, VoceCoda } from './protocol'
+import { parole } from './testi'
+import type { Agente, AltraChat, Attesa, Bot, Coda, Domanda, Figlio, Fonti, Gerarchia, Livello, Messaggio, LinguaPannello, OffertaBot, Progetto, Prova, Quadro, RegolaPerBot, RegoleGerarchia, Scheda, SubAgente, Team, Violazione, VoceCoda } from './protocol'
 
 type Grezzo = any
 
@@ -452,7 +453,8 @@ export function serverNoti(bots: Grezzo[], risposta: Grezzo, prima: ServerNoto[]
 }
 
 /** Le lingue del pannello: le stesse di `LINGUE` in panel/testi.js. */
-export const LINGUE_PANNELLO = ['en', 'zh-CN'] as const
+export const LINGUE_PANNELLO = ['en', 'zh-CN', 'zh-TW'] as const
+export const linguaPannello = (x: unknown): x is import('./protocol').LinguaPannello => (LINGUE_PANNELLO as readonly unknown[]).includes(x)
 /**
  * La lingua scelta per il pannello, com'è nello storage del plugin o nel file condiviso, controllata: una delle
  * lingue del pannello e un istante vero. Qualsiasi altra cosa vale «nessuno ha scelto».
@@ -461,7 +463,7 @@ export function linguaSceltaDa(x: unknown): import('./protocol').LinguaScelta | 
   if (!x || typeof x !== 'object') return null
   const { lingua, quando } = x as { lingua?: unknown; quando?: unknown }
   if (typeof quando !== 'number' || !Number.isFinite(quando) || quando <= 0) return null
-  return lingua === 'en' || lingua === 'zh-CN' ? { lingua, quando } : null
+  return linguaPannello(lingua) ? { lingua, quando } : null
 }
 
 /** La scelta del menu «Paired servers», com'è nello storage: `*` (tutti), un server, o niente (spento, il default). */
@@ -1866,59 +1868,59 @@ export function componi(x: Ingressi): Quadro {
 
 // ---------- barra di stato e avvisi ----------
 
-/** Come si chiama, nella voce di stato, la fonte che si è fermata. */
-const TESTI_FERMA = EDIZIONE.testi ?? { ferma: 'State file stopped', fermaBreve: 'state file stopped', nonAggiornati: 'sub-agents, context and overlaps are not updated', riavvia: 'Restart the program that writes it.' }
-
 /**
  * La voce nella barra di stato conta, nella coda e solo lì, le cose di «Decidi adesso» (al massimo
- * cinque) e quelle di oggi: «Regia · 3 to decide · 1 today». Una parte a zero non si scrive.
+ * cinque) e quelle di oggi: «Regia · 3 to decide · 1 today». Una parte a zero non si scrive. Le parole sono in testi.ts.
  */
-export function voceBarra(q: Quadro, nome = NOME): VoceBarra {
-  const v = voceDi(q, nome)
+export function voceBarra(q: Quadro, nome = NOME, lingua: LinguaPannello = 'en'): VoceBarra {
+  const v = voceDi(q, nome, lingua)
   // Non risponde più niente.
   return EDIZIONE.testi && !q.fonti.cli.ok && !q.fonti.motore.ok ? { ...v, tooltip: EDIZIONE.testi.nessuna } : v
 }
 type VoceBarra = { text: string; tone: 'warning' | 'neutral' | 'danger'; tooltip: string }
-function voceDi(q: Quadro, nome: string): VoceBarra {
+function voceDi(q: Quadro, nome: string, lingua: LinguaPannello): VoceBarra {
+  const P = parole(lingua)
+  // Come si chiama la fonte che si è fermata.
+  const ferma = EDIZIONE.testi ?? P.ferma
   const n = q.coda.decidi.length, oggi = q.coda.oggi
-  const testo = [nome, n ? `${n} to decide` : '', oggi ? `${oggi} today` : ''].filter(Boolean).join(' · ')
+  const testo = [nome, n ? P.daDecidere(n) : '', oggi ? P.oggi(oggi) : ''].filter(Boolean).join(' · ')
   // Di chi è la coda, quando è di un bot solo.
   const di = q.coda.diTutti ? '' : corto(q.coda.bot, 24)
   // Senza la CLI, senza un file di stato (non chiesto: uno chiesto e fermo resta un guasto, in rosso) ma con l'API dei
   // plugin (le schede, dalla finestra di Orca): manca solo una parte dei dati, e non si dice «stalled».
   if (!q.fonti.cli.ok && q.fonti.motore.spento && q.fonti.ufficioDa === 'api') {
-    return { text: n || oggi ? testo : nome, tone: 'warning', tooltip: 'The Orca CLI is not answering: the queue may be stale. Agent states come from the Orca window.' }
+    return { text: n || oggi ? testo : nome, tone: 'warning', tooltip: P.cliMutaConApi }
   }
   if (!q.fonti.cli.ok && !q.fonti.motore.ok) {
-    return { text: n || oggi ? testo : `${nome} · data stalled`, tone: 'danger', tooltip: q.fonti.motore.spento ? 'The Orca CLI is not answering: the data may be stale.' : 'Neither the Orca CLI nor the state file is answering: the data may be stale.' }
+    return { text: n || oggi ? testo : `${nome} · ${P.datiFermi}`, tone: 'danger', tooltip: q.fonti.motore.spento ? P.cliMuta : P.tuttoMuto }
   }
   // Il file di stato è stato chiesto e non viene più aggiornato: la voce lo dice per prima cosa e diventa
   // rossa, qualunque cosa ci sia in coda. L'ora è quella dell'ultimo stato (non «da N minuti»), così la voce
   // non va riscritta a ogni giro. Chi non ha impostato un file di stato (`spento`) non lo vede mai.
   if (!q.fonti.motore.ok && !q.fonti.motore.spento) {
-    const da = q.fonti.motore.aggiornato ? ` since ${oraDi(q.fonti.motore.aggiornato)}` : ''
-    const avviso = `${TESTI_FERMA.ferma}${da}: ${TESTI_FERMA.nonAggiornati}.\n${TESTI_FERMA.riavvia}`
-    const resto = voceBarra({ ...q, fonti: { ...q.fonti, motore: { ...q.fonti.motore, ok: true } } }, nome)
+    const da = q.fonti.motore.aggiornato ? oraDi(q.fonti.motore.aggiornato) : ''
+    const avviso = `${P.fermaDa(ferma, da)}\n${ferma.riavvia}`
+    const resto = voceBarra({ ...q, fonti: { ...q.fonti, motore: { ...q.fonti.motore, ok: true } } }, nome, lingua)
     const coda = n || oggi ? resto.tooltip.split('\n') : []
     while (coda.length && [avviso, ...coda].join('\n').length > MASSIMO_RIQUADRO) coda.pop()
-    return { text: [nome, TESTI_FERMA.fermaBreve, n ? `${n} to decide` : '', oggi ? `${oggi} today` : ''].filter(Boolean).join(' · '), tone: 'danger', tooltip: [avviso, ...coda].join('\n').slice(0, MASSIMO_RIQUADRO) }
+    return { text: [nome, ferma.fermaBreve, n ? P.daDecidere(n) : '', oggi ? P.oggi(oggi) : ''].filter(Boolean).join(' · '), tone: 'danger', tooltip: [avviso, ...coda].join('\n').slice(0, MASSIMO_RIQUADRO) }
   }
   if (n || oggi) {
     // Orca accetta un riquadro di 256 caratteri al massimo (oltre, rifiuta tutta la voce): righe corte,
     // e se ancora non ci sta si tolgono le ultime decisioni, che restano contate nella riga in fondo.
     const prime = q.coda.decidi.map((uid) => q.coda.voci.find((v) => v.uid === uid)).filter((v): v is VoceCoda => Boolean(v))
     const riga = (v: VoceCoda): string => `${SEGNO_PRIORITA[v.priorita]} ${corto(`${v.progetto ? v.progetto + ' · ' : ''}${v.testo}`, 32)}`
-    const testa = [n ? 'Decide now' : 'Nothing to decide', di].filter(Boolean).join(' · ')
+    const testa = [n ? P.decidiAdesso : P.nienteDaDecidere, di].filter(Boolean).join(' · ')
     const componi = (mostrate: number): string => {
       const altre = q.coda.aspettano - mostrate
-      const coda = [altre > 0 ? `+${altre} more in lanes` : '', oggi ? `${oggi} due today or overdue` : ''].filter(Boolean).join(' · ')
+      const coda = [altre > 0 ? P.altreInCorsia(altre) : '', oggi ? P.scadutiOggi(oggi) : ''].filter(Boolean).join(' · ')
       return [testa, ...prime.slice(0, mostrate).map(riga), coda].filter(Boolean).join('\n')
     }
     let mostrate = prime.length
     while (mostrate > 0 && componi(mostrate).length > MASSIMO_RIQUADRO) mostrate--
     return { text: testo, tone: 'warning', tooltip: componi(mostrate).slice(0, MASSIMO_RIQUADRO) }
   }
-  return { text: nome, tone: 'neutral', tooltip: `Nothing to decide in ${di ? `${di}'s queue` : 'the queue'}. ${q.conteggi.lavoro} of ${q.conteggi.agenti} agents working.` }
+  return { text: nome, tone: 'neutral', tooltip: P.riposo(di, q.conteggi.lavoro, q.conteggi.agenti) }
 }
 const SEGNO_PRIORITA = ['🔴', '🟠', '🟡', '⚪']
 /** Quanto può essere lungo il riquadro della voce di stato: il limite è di Orca. */
@@ -1951,11 +1953,12 @@ export function attesaNuove(prima: readonly string[] | null, q: Quadro, server: 
   return { nuove: q.attese.filter((a) => !gia.has(a.chiave)), viste: [...ora, ...tenute] }
 }
 
-export function testoAvviso(nuove: Attesa[], nome = NOME): { title: string; body: string } {
-  const title = nuove.length === 1 ? `${nome}: something new is waiting on you` : `${nome}: ${nuove.length} new things are waiting on you`
+export function testoAvviso(nuove: Attesa[], nome = NOME, lingua: LinguaPannello = 'en'): { title: string; body: string } {
+  const P = parole(lingua)
+  const title = P.nuove(nome, nuove.length)
   const body = nuove
     .slice(0, 3)
-    .map((a) => `${a.chi}: ${corto(a.domanda?.chiede || a.titolo, 90)}`)
+    .map((a) => P.riga(a.chi, corto(a.domanda?.chiede || (Object.hasOwn(P.frasi, a.titolo) ? P.frasi[a.titolo] : a.titolo), 90)))
     .join('\n')
   return { title, body }
 }
@@ -2306,7 +2309,7 @@ export function improntaDi(testo: string): string {
   return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0')
 }
 
-const elencoNomi = (nomi: string[]): string => (nomi.length <= 1 ? (nomi[0] ?? '') : `${nomi.slice(0, -1).join(', ')} and ${nomi[nomi.length - 1]}`)
+const elencoNomi = parole('en').elenco
 
 /**
  * La regola di ogni bot che ha un posto nella gerarchia, in parole, come gliela manda «Apply to bots»: il suo team e
@@ -2368,11 +2371,12 @@ export function violazioniNuove(prima: readonly string[] | null, adesso: Violazi
   return { nuove: adesso.filter((v) => !gia.has(v.chiave)), viste }
 }
 
-export function testoAvvisoViolazioni(nuove: Violazione[], nome = NOME): { title: string; body: string } {
-  const title = nuove.length === 1 ? `${nome}: something is outside the hierarchy` : `${nome}: ${nuove.length} things are outside the hierarchy`
+export function testoAvvisoViolazioni(nuove: Violazione[], nome = NOME, lingua: LinguaPannello = 'en'): { title: string; body: string } {
+  const P = parole(lingua)
+  const title = P.fuori(nome, nuove.length)
   const body = nuove
     .slice(0, 3)
-    .map((v) => (v.tipo === 'salto' ? `${v.da} asked you directly${v.via.length ? `, not ${elencoNomi(v.via)}` : ''}: ${corto(v.cosa, 70)}` : `${v.da} wrote to ${v.a}${v.via.length ? `, not through ${elencoNomi(v.via)}` : ''}`))
+    .map((v) => (v.tipo === 'salto' ? P.salto(v.da, P.elenco(v.via), corto(v.cosa, 70)) : P.scritto(v.da, v.a, P.elenco(v.via))))
     .join('\n')
   return { title, body }
 }

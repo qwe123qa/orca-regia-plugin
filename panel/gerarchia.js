@@ -5,7 +5,7 @@
 // Qui c'è solo HTML e conti: dal quadro (e da quello che si sta facendo nel pannello) alla pagina, e da una modifica
 // al valore da salvare. A salvare e a mandare ci pensa il worker, su richiesta di regia.js; niente parte da qui.
 import { T } from './testi.js'
-import { chiaveIcona, comeSiLegge, e, nomeBreve, oraDi, plurale, postiDi, ritratto, suaDi } from './viste.js'
+import { chiaveIcona, comeSiLegge, e, motivo, nomeBreve, oraDi, plurale, postiDi, ritratto, suaDi } from './viste.js'
 
 const G = T.gerarchia
 export const MASSIMO_LIVELLI = 8
@@ -203,14 +203,14 @@ function sezioneApplica(q, ger) {
   if (ger.esiti) {
     sotto = `<div class="esiti box c-quieto"><span class="tag">${G.resultTag}</span><ul class="righe">${ger.esiti.map((x) => {
       const [k, t] = STATO_ESITO[x.stato] || STATO_ESITO.errore
-      return `<li class="c-${k}"><span class="m" aria-hidden="true">${x.stato === 'inviata' ? '✓' : x.stato === 'errore' ? '✗' : '·'}</span><span><b>${e(x.nome)}</b> <span class="vivo">${t}${x.quando ? ` ${G.at(oraDi(x.quando))}` : ''}</span>${x.motivo ? ` <span class="muto">${e(x.motivo)}</span>` : ''}</span></li>`
+      return `<li class="c-${k}"><span class="m" aria-hidden="true">${x.stato === 'inviata' ? '✓' : x.stato === 'errore' ? '✗' : '·'}</span><span><b>${e(x.nome)}</b> <span class="vivo">${t}${x.quando ? ` ${G.at(oraDi(x.quando))}` : ''}</span>${x.motivo ? ` <span class="muto">${e(motivo(x.motivo))}</span>` : ''}</span></li>`
     }).join('')}</ul></div>`
   } else if (ger.anteprima) {
     const a = ger.anteprima
     const daMandare = a.regole.filter((x) => !x.motivo && x.gia === undefined)
     sotto = `<div class="anteprima box c-aspetta acceso" id="ger-anteprima"><span class="tag">${G.previewTag}</span>
       <p>${daMandare.length ? G.previewLead(plurale(daMandare.length, ...T.n.message)) : G.previewNothing}</p>
-      ${a.regole.map((x) => `<details class="regola-bot"${x.motivo || x.gia !== undefined ? '' : ' open'}><summary><b>${e(x.nome)}</b> <span class="${x.motivo ? 'c-errore vivo' : x.gia !== undefined ? 'muto' : 'c-aspetta vivo'}">${x.motivo ? e(G.cannot(x.motivo)) : x.gia !== undefined ? G.alreadyAt(oraDi(x.gia)) : G.willSend}</span></summary><p class="muto oggetto">${e(x.oggetto)}</p><pre>${e(x.corpo)}</pre></details>`).join('')}
+      ${a.regole.map((x) => `<details class="regola-bot"${x.motivo || x.gia !== undefined ? '' : ' open'}><summary><b>${e(x.nome)}</b> <span class="${x.motivo ? 'c-errore vivo' : x.gia !== undefined ? 'muto' : 'c-aspetta vivo'}">${x.motivo ? e(G.cannot(motivo(x.motivo))) : x.gia !== undefined ? G.alreadyAt(oraDi(x.gia)) : G.willSend}</span></summary><p class="muto oggetto">${e(x.oggetto)}</p><pre>${e(x.corpo)}</pre></details>`).join('')}
       <p class="ger-azioni"><button type="button" class="tasto conferma" data-ger="conferma" data-id="${e(a.impronta)}" data-k="ger-conferma"${daMandare.length && !ger.invio ? '' : ' disabled'}>${ger.invio ? G.sending : G.confirm(plurale(daMandare.length, ...T.n.message))}</button><button type="button" class="collega" data-ger="annulla" data-k="ger-annulla"${ger.invio ? ' disabled' : ''}>${G.cancel}</button></p></div>`
   }
   return `<h2>${G.applyTitle} <small>${quanti}</small></h2>

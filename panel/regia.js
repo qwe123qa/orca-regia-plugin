@@ -408,12 +408,12 @@ async function apriInOrca(d) {
     esito = { aperto: false }
   }
   if (esito.aperto) {
-    if (esito.motivo) avviso(esito.motivo)
+    if (esito.motivo) avviso(V.motivo(esito.motivo))
     return
   }
   // Orca non lo trova: se l'elemento ha un ripiego (la scheda del bot qui nel pannello) si va lì.
   if (d.ripiego && vai(d.ripiego)) avviso(T.pannello.openChatFallback)
-  else avviso(esito.motivo || T.pannello.cannotOpen)
+  else avviso(V.motivo(esito.motivo) || T.pannello.cannotOpen)
 }
 
 /**
@@ -513,7 +513,7 @@ async function chiedeGerarchia(nome, dati, sbagliato) {
   } catch (errore) {
     r = { errore: errore?.code || errore?.message || T.pannello.errorWord }
   }
-  if (!r || 'errore' in r) avviso(sbagliato(r?.errore || T.pannello.errorWord))
+  if (!r || 'errore' in r) avviso(sbagliato(V.motivo(r?.errore) || T.pannello.errorWord))
   else if (quadro) {
     const { team: _t, gerarchia: _g, violazioni: _v, ...resto } = quadro
     quadro = { ...resto, team: r.team ?? quadro.team ?? [], ...((r.gerarchia === undefined ? quadro.gerarchia : r.gerarchia) ? { gerarchia: r.gerarchia === undefined ? quadro.gerarchia : r.gerarchia, violazioni: r.violazioni ?? [] } : {}) }
@@ -550,7 +550,7 @@ async function gestoGerarchia(d) {
     } catch (errore) {
       r = { errore: errore?.code || errore?.message || T.pannello.errorWord }
     }
-    scelte.ger = r && Array.isArray(r.regole) && typeof r.impronta === 'string' ? { anteprima: r } : { errore: T.gerarchia.applyFailed(r?.errore || T.pannello.errorWord) }
+    scelte.ger = r && Array.isArray(r.regole) && typeof r.impronta === 'string' ? { anteprima: r } : { errore: T.gerarchia.applyFailed(V.motivo(r?.errore) || T.pannello.errorWord) }
     disegna()
     $('ger-anteprima')?.scrollIntoView({ block: 'nearest', behavior: fermo ? 'auto' : 'smooth' })
     return
@@ -566,7 +566,7 @@ async function gestoGerarchia(d) {
     } catch (errore) {
       r = { errore: errore?.code === 'timeout' ? T.pannello.workerSlow : errore?.code || errore?.message || T.pannello.errorWord }
     }
-    scelte.ger = r && Array.isArray(r.esiti) ? { esiti: r.esiti } : { errore: T.gerarchia.applyFailed(r?.errore || T.pannello.errorWord) }
+    scelte.ger = r && Array.isArray(r.esiti) ? { esiti: r.esiti } : { errore: T.gerarchia.applyFailed(V.motivo(r?.errore) || T.pannello.errorWord) }
     disegna()
     void carica()
   }
@@ -754,7 +754,7 @@ document.addEventListener('change', async (evento) => {
     r = { errore: errore?.code || errore?.message || T.pannello.errorWord }
   }
   if (r && 'invioScelte' in r) quadro = { ...quadro, invioScelte: r.invioScelte }
-  else avviso(T.coda.menuFailed(r?.errore || T.pannello.errorWord))
+  else avviso(T.coda.menuFailed(V.motivo(r?.errore) || T.pannello.errorWord))
   // Il menu si ridisegna sempre: col bot nuovo, o con quello di prima se non è cambiato.
   ultimo.vista = ''
   disegna()
@@ -782,7 +782,7 @@ document.addEventListener('change', async (evento) => {
   if (r && 'serverScelto' in r) {
     const { serverScelto: _, ...senza } = quadro
     quadro = r.serverScelto ? { ...senza, serverScelto: r.serverScelto } : senza
-  } else avviso(T.server.failed(r?.errore || T.pannello.errorWord))
+  } else avviso(T.server.failed(V.motivo(r?.errore) || T.pannello.errorWord))
   // Il menu si ridisegna sempre: con la scelta nuova, o con quella di prima se non è cambiata.
   ultimo.vista = ''
   disegna()
@@ -928,7 +928,7 @@ orologio()
 if (!nascosta) avviaTimer()
 document.documentElement.classList.toggle('nascosta', nascosta)
 
-// ---------- la lingua: l'interruttore «EN / 中文» della barra ----------
+// ---------- la lingua: l'interruttore «EN / 简 / 繁» della barra ----------
 // Le parole fisse della pagina (index.html le ha in inglese) e l'interruttore si riscrivono a ogni cambio di lingua; il
 // resto lo ridisegna `disegna`, che prende tutto da `T`.
 function vestiPagina() {
@@ -968,7 +968,7 @@ async function cambiaLingua(scelta) {
   const salva = lingue.scegli(scelta)
   linguaCambiata()
   const r = await salva
-  if (!r.ok) avviso(T.lingua.failed(r.errore || T.pannello.errorWord))
+  if (!r.ok) avviso(T.lingua.failed(V.motivo(r.errore) || T.pannello.errorWord))
 }
 
 // Il template di colore: si legge prima del primo disegno, così il pannello parte coi colori giusti. Una scelta fatta

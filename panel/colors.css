@@ -119,3 +119,7 @@
   --sem1: #ff8a8a; --sem2: #ffc233; --sem3: #5cff8a;
   color-scheme: dark;
 }
+
+/* I caratteri del cinese tradizionale (Taiwan), per i template che hanno il loro --mono: vedi regia.css. */
+:root[data-colori="orca"]:lang(zh-TW) { --mono: var(--orca-font-mono, ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas), "PingFang TC", "Heiti TC", "Microsoft JhengHei", "Noto Sans TC", "Noto Sans CJK TC", "Source Han Sans TC", monospace; }
+:root[data-colori="terminal"]:lang(zh-TW) { --mono: "Cascadia Mono", "Cascadia Code", ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "PingFang TC", "Heiti TC", "Microsoft JhengHei", "Noto Sans TC", "Noto Sans CJK TC", "Source Han Sans TC", monospace; }

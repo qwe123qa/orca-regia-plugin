@@ -1,5 +1,6 @@
-// La lingua del pannello: l'interruttore «EN / 中文» nella barra in alto, e dove resta la scelta. Le parole stanno in
-// testi.js (inglese, la lingua di base) e testi.zh.js (cinese semplificato); qui si decide quale delle due mostrare.
+// La lingua del pannello: l'interruttore «EN / 简 / 繁» nella barra in alto, e dove resta la scelta. Le parole stanno in
+// testi.js (inglese, la lingua di base), testi.zh.js (cinese semplificato) e testi.zh-TW.js (cinese tradizionale, Taiwan);
+// qui si decide quale mostrare.
 //
 // Da dove si parte: dall'ultima scelta, se qualcuno ha scelto; se no dalla lingua del sistema, cinese se è cinese e
 // inglese in ogni altro caso (`linguaDiSistema`).
@@ -28,7 +29,7 @@ export function sceltaValida(x) {
 }
 
 /**
- * L'interruttore: un tasto per lingua, col suo nome corto («EN», «中文»), e quello della lingua in uso premuto.
+ * L'interruttore: un tasto per lingua, col suo nome corto («EN», «繁»), e quello della lingua in uso premuto.
  * `t` è il blocco `lingua` di testi.js. Ogni tasto ha `data-lingua`: il clic lo prende regia.js.
  */
 export function interruttore(attuale, t) {
@@ -69,7 +70,7 @@ const depositoDelBrowser = () => {
  * all'avvio, o una scelta fatta in un altro pannello.
  * Restituisce `{ pronto, attuale, scegli, segui }`: `pronto` si risolve quando il worker ha risposto (o non risponde).
  */
-export function avviaLingua(api, { radice = globalThis.document?.documentElement, cambiata = () => {}, sistema = linguaDiSistema(), deposito = depositoDelBrowser(), adesso = Date.now } = {}) {
+export function avviaLingua(api, { radice = globalThis.document?.documentElement, cambiata = () => {}, sistema = () => linguaDiSistema(api?.locale ? [api.locale] : undefined), deposito = depositoDelBrowser(), adesso = Date.now } = {}) {
   const copia = copiaDelBrowser(deposito ?? { getItem: () => null, setItem: () => {} })
   // L'istante della scelta che si sta seguendo: 0 finché non se ne conosce una.
   let quando = 0
@@ -80,7 +81,8 @@ export function avviaLingua(api, { radice = globalThis.document?.documentElement
   }
   const salvata = copia.leggi()
   if (salvata) quando = salvata.quando
-  metti(salvata ? salvata.lingua : linguaValida(sistema) ? sistema : LINGUE[0])
+  const diPartenza = () => (linguaValida(sistema()) ? sistema() : LINGUE[0])
+  metti(salvata ? salvata.lingua : diPartenza())
 
   /**
    * Una scelta arrivata dal worker (in un quadro, o in una sua risposta): si segue solo se è più recente di quella
@@ -100,6 +102,11 @@ export function avviaLingua(api, { radice = globalThis.document?.documentElement
     try {
       const r = await api?.plugin?.request?.('regia.lingua', {})
       segui(r?.linguaScelta)
+      // Orca dice la sua lingua (`orca.locale`) col suo saluto, che può arrivare dopo la partenza di questo modulo ma
+      // sempre prima di una risposta: da qui è quella vera. Vale se nessuno ha scelto, e il worker, che non ha un modo
+      // suo di saperla, la usa per la barra di stato e gli avvisi.
+      if (!quando && metti(diPartenza())) cambiata(lingua())
+      void Promise.resolve(api.plugin.request('regia.lingua', { sistema: diPartenza() })).catch(() => {})
     } catch {
       // Il worker non risponde: resta la lingua di partenza, e quella scelta arriva col primo quadro.
     }

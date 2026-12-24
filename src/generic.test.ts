@@ -134,6 +134,23 @@ test('the status bar and the notifications carry the plugin\'s name and no one e
   assert.equal(testoAvviso(quadro().attese.slice(0, 1)).title, `${NOME}: something new is waiting on you`)
 })
 
+test('the status bar speaks the language of Orca once a panel says it, and the chosen one after a choice', async () => {
+  const { host, worker } = await monta(finte())
+  await worker.request('regia.quadro')
+  const barra = (): any => host.callsOf('statusBar.update').at(-1)
+  assert.match(barra().text, /to decide/)
+  // The language of Orca is not a choice: every panel still starts from its own.
+  assert.deepEqual(await worker.request('regia.lingua', { sistema: 'zh-TW' }), { linguaScelta: null })
+  assert.match(barra().text, /項待決定/)
+  assert.match(barra().tooltip, /^現在決定/)
+  assert.deepEqual(host.callsOf('storage.set').at(-1), { key: 'lingua.orca', value: 'zh-TW' })
+  assert.equal(((await worker.request('regia.lingua', { lingua: 'en' })) as any).linguaScelta.lingua, 'en')
+  assert.match(barra().text, /to decide/)
+  assert.equal(((await worker.request('regia.lingua', { lingua: 'zh-TW' })) as any).linguaScelta.lingua, 'zh-TW')
+  assert.match(barra().text, /項待決定/)
+  assert.deepEqual(await worker.request('regia.lingua', { lingua: 'zh-XX' }), { errore: 'The panel sent an invalid language: nothing changed.' })
+})
+
 test('settings: the defaults assume nothing, and odd values fall back to them', () => {
   const d = impostazioniDa({})
   assert.deepEqual(d, { codaBot: '', leggiTitoli: true, corsie: [], alias: {}, secondi: 20, avvisi: true, botAttesi: [], fileStato: '', orca: '', animazioni: true })

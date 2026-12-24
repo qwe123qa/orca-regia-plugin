@@ -91,9 +91,23 @@ export const plurale = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`
 // Il worker scrive in inglese le poche frasi che mette nei dati quando non ha di meglio (una richiesta di permesso
 // senza testo, un team a cui nessuno ha dato un nome). In un'altra lingua il pannello le riconosce, uguali lettera per
 // lettera, e mostra le sue (`T.daWorker`). Quello che scrivono agenti e bot non si tocca mai.
-const FRASI_WORKER = { 'Asking for a permission': 'askingPermission', 'Waiting for your answer': 'waitingAnswer', 'its own queue': 'ownQueue' }
+const FRASI_WORKER = { 'Asking for a permission': 'askingPermission', 'Waiting for your answer': 'waitingAnswer', 'its own queue': 'ownQueue', 'the chosen bot': 'chosenBot' }
 const NOMI_TEAM = { 'All bots': 'allBots', 'Other bots': 'otherBots' }
 const fraseWorker = (t) => (Object.hasOwn(FRASI_WORKER, t) ? T.daWorker[FRASI_WORKER[t]] : t)
+/**
+ * Il motivo per cui qualcosa non è andato, com'è scritto dal worker, nella lingua scelta (`T.daWorker.motivi`): anche i
+ * pezzi che ha dentro, se sono frasi sue. Quello che non si riconosce (un errore di Orca o del sistema) resta com'è.
+ */
+export function motivo(t) {
+  for (const [forma, dice] of T.daWorker.motivi) {
+    const m = typeof t === 'string' ? forma.exec(t) : null
+    if (m) return dice(...m.slice(1).map(motivo))
+  }
+  return t
+}
+/** Chi scrive un messaggio quando il worker non ne sa il nome: una parola sua, col ruolo che le spetta. */
+const SENZA_NOME = { coordinatore: 'coordinator', bot: 'session', worker: 'worker' }
+const chiScrive = (x) => (x && SENZA_NOME[x.ruolo] === x.nome ? { ...x, nome: T.daWorker[x.nome] } : x)
 /** Il nome di un team proposto dalla Regia; uno a cui si è messo mano resta com'è. */
 const nomeTeam = (t) => (t.origine !== 'auto' ? t.nome : Object.hasOwn(NOMI_TEAM, t.nome) ? T.daWorker[NOMI_TEAM[t.nome]] : /^Team \S/.test(t.nome) ? T.daWorker.teamOf(t.nome.slice(5)) : t.nome)
 /** Chi sta lavorando a una voce della coda, come lo scrive il worker: un worker col suo titolo, o un progetto coi suoi agenti. */
@@ -110,7 +124,9 @@ export function nellaLingua(q) {
     ...q,
     ...(Array.isArray(q.progetti) ? { progetti: q.progetti.map((p) => ({ ...p, agenti: p.agenti.map((a) => (Object.hasOwn(FRASI_WORKER, a.dettaglio) ? { ...a, dettaglio: fraseWorker(a.dettaglio) } : a)) })) } : {}),
     ...(Array.isArray(q.attese) ? { attese: q.attese.map((a) => (Object.hasOwn(FRASI_WORKER, a.titolo) || Object.hasOwn(FRASI_WORKER, a.dove) ? { ...a, titolo: fraseWorker(a.titolo), dove: fraseWorker(a.dove) } : a)) } : {}),
-    ...(Array.isArray(q.coda?.voci) ? { coda: { ...q.coda, voci: q.coda.voci.map((v) => (typeof v.chi === 'string' && v.chi ? { ...v, chi: chiLavora(v.chi) } : v)) } } : {}),
+    ...(q.invioScelte?.manca ? { invioScelte: { ...q.invioScelte, manca: fraseWorker(q.invioScelte.manca) } } : {}),
+    ...(Array.isArray(q.coda?.voci) ? { coda: { ...q.coda, bot: fraseWorker(q.coda.bot), voci: q.coda.voci.map((v) => (typeof v.chi === 'string' && v.chi ? { ...v, chi: chiLavora(v.chi) } : v)) } } : {}),
+    ...(Array.isArray(q.messaggi) ? { messaggi: q.messaggi.map((m) => ({ ...m, da: chiScrive(m.da), a: chiScrive(m.a) })) } : {}),
     ...(Array.isArray(q.team) ? { team: q.team.map((t) => ({ ...t, nome: nomeTeam(t) })) } : {})
   }
 }
@@ -753,6 +769,8 @@ export const conAlbero = (q) => teamDelQuadro(q).length > 1 || Boolean(q.gerarch
 
 // ---------- il diagramma dei flussi ----------
 const RECENTE_MS = 15 * 60_000
+/** Lo stato di una PR o dei suoi controlli, nella lingua scelta se ne ha la parola. */
+const parolaPr = (t) => (Object.hasOwn(T.pr.parole, String(t).toLowerCase()) ? T.pr.parole[String(t).toLowerCase()] : t)
 const controlli = (pr) => (!pr ? '' : /fail|error|red/i.test(pr.controlli) ? 'errore' : /pass|success|green/i.test(pr.controlli) ? 'finito' : pr.controlli ? 'lavoro' : 'fermo')
 
 /** I numeri del diagramma, ricavati dal quadro: chi passa lavoro a chi, e quanti messaggi oggi. */
@@ -1504,10 +1522,10 @@ function esitoScelta(esito, opzione, bot, chi) {
   if (esito.stato === 'aperta') return `<p class="dopo-scelta c-aspetta" role="status">${T.coda.answerThere(scelta, e(chi))}${esito.copiata ? T.coda.copied : ''}</p>`
   if (esito.stato === 'invio') return `<p class="dopo-scelta c-lavoro" role="status">${T.coda.sending(scelta, e(bot))}</p>`
   if (esito.stato === 'inviata') return `<p class="dopo-scelta c-finito" role="status">${T.coda.sent(e(bot), esito.quando ? oraDi(esito.quando) : '', scelta)}</p>`
-  if (esito.stato === 'cambiata') return `<p class="dopo-scelta c-aspetta" role="status">${e(esito.motivo || T.coda.changed)}</p>`
+  if (esito.stato === 'cambiata') return `<p class="dopo-scelta c-aspetta" role="status">${e(motivo(esito.motivo) || T.coda.changed)}</p>`
   // «Forse è partita» (il comando è stato fermato a metà, o l'attesa è scaduta): niente «riprova», prima si guarda la chat.
-  const motivo = esito.motivo || T.coda.unknownError
-  return `<p class="dopo-scelta c-errore" role="alert">${/may have reached/i.test(motivo) ? T.coda.notConfirmed(e(motivo)) : T.coda.notSent(e(motivo), e(chi))}</p>`
+  const perche = esito.motivo || T.coda.unknownError
+  return `<p class="dopo-scelta c-errore" role="alert">${/may have reached/i.test(perche) ? T.coda.notConfirmed(e(motivo(perche))) : T.coda.notSent(e(motivo(perche)), e(chi))}</p>`
 }
 
 /**
@@ -1782,7 +1800,7 @@ function tabellaBot(b, ora, n, q, vista) {
     const nome = f.apri ? `<button type="button" class="collega nome"${apri(f.apri)}>${e(f.nome)}</button>` : `<span class="nome-figlio">${e(f.nome)}</span>`
     if (f.vecchio) return `<li class="c-fermo vecchio">${segno('fermo')}<span>${nome} ${nonAggiornato(0)}<span class="etichette"><span class="etichetta">${TIPO_FIGLIO[f.tipo] || TIPO_FIGLIO.agente}</span></span></span></li>`
     return `<li class="c-${kk}">${segno(kk)}<span>${nome} <span class="vivo">${STATO_FIGLIO[f.stato] || e(f.stato)}${f.da ? T.tempo.forDur(durata((ora - f.da) / 1000)) : ''}</span>
-      <span class="etichette"><span class="etichetta">${TIPO_FIGLIO[f.tipo] || TIPO_FIGLIO.agente}</span>${f.tipo === 'sub' ? '' : suCosa(f, q, 'etichetta')}${w && w.pr ? `<span class="etichetta">${T.pr.num(e(w.pr.numero))} ${e(w.pr.stato)}</span><span class="etichetta${ctl && ctl !== 'fermo' ? ` c-${ctl} vivo` : ''}">${T.pr.checks(e(w.pr.controlli || T.pr.none))}</span>` : ''}</span></span></li>`
+      <span class="etichette"><span class="etichetta">${TIPO_FIGLIO[f.tipo] || TIPO_FIGLIO.agente}</span>${f.tipo === 'sub' ? '' : suCosa(f, q, 'etichetta')}${w && w.pr ? `<span class="etichetta">${T.pr.num(e(w.pr.numero))} ${e(parolaPr(w.pr.stato))}</span><span class="etichetta${ctl && ctl !== 'fermo' ? ` c-${ctl} vivo` : ''}">${T.pr.checks(e(parolaPr(w.pr.controlli) || T.pr.none))}</span>` : ''}</span></span></li>`
   }).join('')
   const subFatti = b.subConclusi ? ` <span class="muto">· ${T.bot.subFinished(plurale(b.subConclusi, ...T.n.subAgent))}</span>` : ''
   const lavori = figli.length
@@ -1917,7 +1935,7 @@ function scrivania(a, ora, n = 0, fotoBot = new Map(), q = null, prove = null) {
   const altro = [a.scheda && a.scheda !== a.nome ? T.ufficio.tab(a.scheda) : '', a.inSfondo ? T.ufficio.inBackground : '', !a.inOrca && !a.bot ? T.ufficio.outsideOrca : ''].filter(Boolean)
   const fa = a.stato === 'aspetta te' && a.domanda ? a.domanda : a.dettaglio
   return `<li><button type="button" class="scrivania carta c-${k} ${k}${viva ? ' viva' : ' ferma'}${a.insieme ? ' anche-lavoro' : ''}${a.statoVecchio ? ' stato-vecchio' : ''}"${apri({ percorso: a.cartella, terminale: a.terminale, server: a.server })}>
-    <span class="tag">${nn(n)} ${e(tipo)}${a.ruolo ? ` · ${e(a.ruolo)}` : ''}</span>
+    <span class="tag">${nn(n)} ${e(tipo)}${a.ruolo ? ` · ${e(a.ruolo === 'worker' ? T.daWorker.worker : a.ruolo)}` : ''}</span>
     <span class="chi">${ritratto({ nome: a.nome, bot: a.bot, ...fotoBot.get(a.nome.toLowerCase()), ...cartDi(a, q), sbx: prove, ctx: ctxDi(a) })}
       <span class="nome taglia">${suServer(a)}${e(nomeBreve(a))}</span>${numeroCtx(a)}
       ${a.insieme ? `<span class="s taglia">${dueSegni(a.insieme)}</span>` : `<span class="s taglia">${segno(k)} <span class="da">${e(da)}</span></span>`}${suCosa(a, q)}
@@ -2198,7 +2216,7 @@ function schedaAgente(a, stanza, dati) {
 export function incroci(q) {
   if (!q.fonti.incrociDisponibili) {
     return `<div class="esito box acceso c-errore"><div><h3 class="t">${segno('errore')} ${T.incroci.unavailable}</h3>
-      <p class="muto">${q.fonti.motore.spento ? T.incroci.needFile : T.incroci.notUpdated(q.fonti.motore.errore ? e(q.fonti.motore.errore) : '')}</p></div></div>`
+      <p class="muto">${q.fonti.motore.spento ? T.incroci.needFile : T.incroci.notUpdated(q.fonti.motore.errore ? e(motivo(q.fonti.motore.errore)) : '')}</p></div></div>`
   }
   const gettone = (a) => `<span class="gettone c-${chiave(a.stato)}"><i class="pallino"></i>${e(a.agente)}<span class="muto">${e(a.progetto)}</span></span>`
   const zona = (z) => `<div class="zona"><span class="mono">${e(z.percorso)}</span><div class="chi">${z.agenti.map(gettone).join('')}</div></div>`

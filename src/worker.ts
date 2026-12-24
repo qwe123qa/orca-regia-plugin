@@ -15,10 +15,11 @@
 // che riguarda un bot di un server (la domanda riletta, la scelta mandata, la scheda aperta) va a quel server, o niente.
 import type { OrcaWorkerApi } from 'orca/worker'
 import { apriChat, CASE_BOT, comandiARotazione, dipendenzeVere, dividiPercorso, eseguibileBuono, espandi, FILE_DI_CASA, ID_BOT, ID_CHAT, leggiCliAGiri, leggiFoto, leggiFotoDeiServer, leggiItem, leggiMotore, leggiRegistro, leggiSandbox, leggiSchedeDi, mandaRegola, mandaScelta, memoriaCli, memoriaDeposito, SANDBOX, FORSE, type Dipendenze, type Presa } from './fonti'
-import { attesaNuove, botScelteDa, chatDiGruppo, chiaveScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, legamiDa, legamiTra, linguaSceltaDa, messaggioScelta, regolePerBot, squadreDi, teamDa, testoAvvisoViolazioni, unisciLegami, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, testoAvviso, voceBarra, type FotoBot, type Legame, type ParteCli, type Squadre } from './norma'
+import { attesaNuove, botScelteDa, chatDiGruppo, chiaveScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, legamiDa, legamiTra, linguaPannello, linguaSceltaDa, messaggioScelta, regolePerBot, squadreDi, teamDa, testoAvvisoViolazioni, unisciLegami, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, testoAvviso, voceBarra, type FotoBot, type Legame, type ParteCli, type Squadre } from './norma'
 import { EDIZIONE } from './edizione'
 import { impostazioniDa, NOME, type Impostazioni } from './opzioni'
-import type { AnteprimaRegole, Bersaglio, BotScelte, EsitoRegola, EsitoScelta, Gerarchia, LinguaScelta, Prova, Quadro, SceltaInviata, ServerDiBot, ServerScelto, Team } from './protocol'
+import { parole } from './testi'
+import type { AnteprimaRegole, Bersaglio, BotScelte, EsitoRegola, EsitoScelta, Gerarchia, LinguaPannello, LinguaScelta, Prova, Quadro, SceltaInviata, ServerDiBot, ServerScelto, Team } from './protocol'
 
 /** L'id della voce nella barra di stato e quello del comando, come nel manifest. */
 const VOCE = EDIZIONE.voce ?? 'status'
@@ -61,10 +62,15 @@ const CHIAVE_BOT = 'scelte.bot'
  */
 const CHIAVE_SERVER = 'server.scelto'
 /**
- * La lingua del pannello scelta con l'interruttore «EN / 中文», nello storage del plugin: `{ lingua, quando }`. Non è
+ * La lingua del pannello scelta con l'interruttore «EN / 简 / 繁», nello storage del plugin: `{ lingua, quando }`. Non è
  * un'impostazione del manifest: una in più sarebbe un accesso nuovo da far approvare a chi aggiorna.
  */
 const CHIAVE_LINGUA = 'lingua'
+/**
+ * La lingua di Orca, nello storage del plugin: un worker non ha un modo di chiederla, e la dice il pannello quando si
+ * apre. Vale per la barra di stato e gli avvisi finché nessuno sceglie una lingua; finché non si sa, inglese.
+ */
+const CHIAVE_LINGUA_ORCA = 'lingua.orca'
 /**
  * Le preferenze di «platform and model» del riquadro «[ prefs ]», nello storage del plugin: le scrive il pannello
  * (panel/models.js, `CHIAVE_MODELLI`). Il worker ci legge solo se le etichette sono nascoste.
@@ -140,6 +146,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   let applicaInVolo: Promise<{ esiti: EsitoRegola[] } | { errore: string }> | null = null
   // La lingua scelta per il pannello: undefined finché non si è letto lo storage, null se nessuno ha scelto.
   let linguaScelta: LinguaScelta | null | undefined
+  let linguaOrca: LinguaPannello | null | undefined
   // La stessa, nel file condiviso con chi mostra il pannello fuori da Orca, se c'è.
   const linguaCondivisa = dip.lingua?.(dip.casa)
   // Il registro delle scelte condiviso con altri processi che le mandano, se c'è.
@@ -330,19 +337,23 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
 
     // La barra di stato si tocca solo quando cambia; il pannello viene avvisato a ogni giro, così sa
     // sempre quanto sono freschi i dati.
-    const voce = voceBarra(nuovo)
-    if (JSON.stringify(voce) !== barra) {
-      try {
-        await orca.host.call('statusBar.update', { id: VOCE, ...voce })
-        barra = JSON.stringify(voce)
-      } catch (e) {
-        orca.log('barra di stato: ' + messaggio(e))
-      }
-    }
+    await aggiornaBarra(nuovo)
     await avvisa(nuovo, imp.avvisi)
     await avvisaViolazioni(nuovo, imp.avvisi)
     orca.panels.post('regia.cambiato', { quando: nuovo.quando })
     return nuovo
+  }
+
+  /** La voce nella barra di stato, nella lingua di `linguaWorker`: si riscrive solo se è cambiata. */
+  async function aggiornaBarra(q: Quadro): Promise<void> {
+    const voce = voceBarra(q, NOME, await linguaWorker())
+    if (JSON.stringify(voce) === barra) return
+    try {
+      await orca.host.call('statusBar.update', { id: VOCE, ...voce })
+      barra = JSON.stringify(voce)
+    } catch (e) {
+      orca.log('barra di stato: ' + messaggio(e))
+    }
   }
 
   /** I server abbinati ascoltati nell'ultimo giro sulla CLI. */
@@ -361,7 +372,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
       const prima = Array.isArray(salvate) ? (salvate as string[]) : null
       const { nuove, viste } = attesaNuove(prima, q, server)
       if (prima === null || viste.join('\n') !== prima.join('\n')) await orca.storage.set('avvisate', viste)
-      if (nuove.length && attivi) await orca.host.call('notifications.show', testoAvviso(nuove))
+      if (nuove.length && attivi) await orca.host.call('notifications.show', testoAvviso(nuove, NOME, await linguaWorker()))
       chiaviAttese = chiavi
     } catch (e) {
       orca.log('avviso: ' + messaggio(e))
@@ -461,13 +472,39 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     return linguaScelta
   }
 
+  /** La lingua di quello che il worker scrive fuori dal pannello: quella scelta, se no quella di Orca, se no inglese. */
+  async function linguaWorker(): Promise<LinguaPannello> {
+    const scelta = await caricaLingua()
+    if (scelta) return scelta.lingua
+    if (linguaOrca === undefined) {
+      try {
+        const salvata = await orca.storage.get(CHIAVE_LINGUA_ORCA)
+        linguaOrca = linguaPannello(salvata) ? salvata : null
+      } catch {
+        linguaOrca = null
+      }
+    }
+    return linguaOrca ?? 'en'
+  }
+
+  /** Il pannello dice in che lingua è Orca: si ricorda, e la barra di stato la segue subito. */
+  async function segnaLinguaOrca(sistema: LinguaPannello): Promise<void> {
+    await linguaWorker()
+    if (sistema === linguaOrca) return
+    linguaOrca = sistema
+    await orca.storage.set(CHIAVE_LINGUA_ORCA, sistema).catch((e) => orca.log('lingua: ' + messaggio(e)))
+    if (quadro) await aggiornaBarra(quadro)
+  }
+
   /**
-   * L'interruttore «EN / 中文» del pannello. Senza `lingua` dice solo quella scelta finora. Con `lingua` la salva (nello
+   * L'interruttore «EN / 简 / 繁» del pannello. Senza `lingua` dice solo quella scelta finora. Con `lingua` la salva (nello
    * storage del plugin e, dove c'è, nel file condiviso: basta che uno dei due la tenga) e vale da subito per ogni
    * pannello aperto, che la trova nel quadro. Non manda niente a nessun bot.
    */
   async function sceglieLingua(chiesta: unknown): Promise<{ linguaScelta: LinguaScelta | null } | { errore: string }> {
     const voluta = chiesta && typeof chiesta === 'object' ? (chiesta as { lingua?: unknown }).lingua : undefined
+    const sistema = chiesta && typeof chiesta === 'object' ? (chiesta as { sistema?: unknown }).sistema : undefined
+    if (linguaPannello(sistema)) await segnaLinguaOrca(sistema)
     const prima = await caricaLingua()
     if (voluta === undefined) return { linguaScelta: prima }
     // Sempre dopo quella di prima, anche con un orologio che non avanza: «la più recente» resta questa.
@@ -494,6 +531,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     linguaScelta = nuova
     if (quadro) quadro.linguaScelta = nuova
     orca.log(`panel language: ${nuova.lingua}`)
+    if (quadro) await aggiornaBarra(quadro)
     orca.panels.post('regia.cambiato', { quando: quadro?.quando ?? nuova.quando })
     return { linguaScelta: nuova }
   }
@@ -837,7 +875,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
       const prima = Array.isArray(salvate) ? (salvate as string[]) : null
       const { nuove, viste } = violazioniNuove(prima, q.violazioni ?? [])
       if (prima === null || viste.join('\n') !== prima.join('\n')) await orca.storage.set(CHIAVE_VIOLAZIONI, viste)
-      if (nuove.length && attivi) await orca.host.call('notifications.show', testoAvvisoViolazioni(nuove))
+      if (nuove.length && attivi) await orca.host.call('notifications.show', testoAvvisoViolazioni(nuove, NOME, await linguaWorker()))
       violazioniViste = chiavi
     } catch (e) {
       orca.log('avviso: ' + messaggio(e))
@@ -1187,7 +1225,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   orca.panels.handle('regia.scelta', (chiesta) => scegli(chiesta))
   // Il menu «Send choices to» della Queue: quale bot riceve le scelte. Non manda niente.
   if (!EDIZIONE.scelteAllaCoda) orca.panels.handle('regia.botScelte', (chiesta) => sceglieBot(chiesta))
-  // L'interruttore «EN / 中文»: la lingua del pannello. Non manda niente.
+  // L'interruttore «EN / 简 / 繁»: la lingua del pannello. Non manda niente.
   orca.panels.handle('regia.lingua', (chiesta) => sceglieLingua(chiesta))
   // Il menu «Paired servers»: quali server abbinati leggere. Non manda niente.
   if (!EDIZIONE.tuttiIServer) orca.panels.handle('regia.server', (chiesta) => sceglieServer(chiesta))
@@ -1224,9 +1262,9 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   orca.commands.register(COMANDO, async () => {
     try {
       await orca.host.call('commands.run', { action: 'sidebar.right.toggle' })
-      return `${EDIZIONE.plugin ?? NOME} is in the right sidebar.`
+      return parole(await linguaWorker()).nellaBarraDestra(EDIZIONE.plugin ?? NOME)
     } catch (e) {
-      return 'Cannot open the sidebar: ' + messaggio(e)
+      return parole(await linguaWorker()).barraNonSiApre(messaggio(e))
     }
   })
 
