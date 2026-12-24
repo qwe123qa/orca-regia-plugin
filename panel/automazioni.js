@@ -132,10 +132,10 @@ const perche = (x) => T.automazioni.why[x.perche] || T.automazioni.why.spedizion
 /** Il testo dell'errore non arriva qui: si dice dove leggerlo. */
 const dettagli = (a) => `<span class="auto-perche">${T.automazioni.details} <code>orca automations runs --id ${e(a.id)}</code></span>`
 
-/** Il numero sulla scheda: quante sono accese; in ambra se l'ultimo giro di una accesa è fallito. */
+/** Il numero sulla scheda: quante sono accese; in rosso quanti giri sono falliti da quando la si è guardata, se ce ne sono. */
 export const scheda = (q) => {
   const accese = (q.automazioni || []).filter((a) => a.attiva)
-  return ['automazioni', T.schede.automations, accese.length, accese.some((a) => a.esito?.stato === 'fallita') ? 'aspetta' : '']
+  return q.falliteNuove ? ['automazioni', T.schede.automations, `✗ ${q.falliteNuove}`, 'guasto'] : ['automazioni', T.schede.automations, accese.length, '']
 }
 
 /**

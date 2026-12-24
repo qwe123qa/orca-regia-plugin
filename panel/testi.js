@@ -33,8 +33,12 @@ const TESTI = {
     message: ['message', 'messages'],
     messageToday: ['message today', 'messages today'],
     openItem: ['open item', 'open items'],
-    idleTab: ['idle tab', 'idle tabs'],
-    tab: ['tab', 'tabs'],
+    // What `worktree ps` lists: a branch of a git project; a workspace when it is a folder, or some of each.
+    idleBranch: ['idle branch', 'idle branches'],
+    branch: ['branch', 'branches'],
+    idleWorkspace: ['idle workspace', 'idle workspaces'],
+    workspace: ['workspace', 'workspaces'],
+    error: ['error', 'errors'],
     subAgent: ['sub-agent', 'sub-agents'],
     otherBot: ['other bot', 'other bots'],
     worker: ['worker', 'workers'],
@@ -128,7 +132,9 @@ const TESTI = {
     today: (n) => `${n} today`,
     nothing: 'nothing to decide',
     goTo: (laCoda) => `Go to ${laCoda}`,
-    working: (n) => `${n} working`
+    working: (n) => `${n} working`,
+    // How long the oldest one has waited, past the time of the preferences.
+    waiting: (d) => `waiting ${d}`
   },
   schede: { overview: 'Overview', queue: 'Queue', flows: 'Flows', office: 'Office', overlaps: 'Overlaps', automations: 'Automations', hierarchy: 'Hierarchy' },
 
@@ -232,14 +238,15 @@ const TESTI = {
     ariaLabel: (centro, bot, worker) => `Workflow: you, ${centro ? `${centro}, ` : ''}${bot}, ${worker}, the pull requests. Nodes can be clicked.`,
     legend: {
       waiting: 'waiting on you',
+      error: 'error',
       active: 'active now',
       done: 'done',
       quiet: 'quiet channel',
       soon: 'coming soon',
       subAgent: 'sub-agent'
     },
-    helpDirect: 'Lines go straight from you to each bot, because you talk to them directly: blue while the bot or its workers are at work, amber when something of that bot waits on you. The Queue and the Office at the sides are shortcuts to their views: no work passes through them.',
-    help: (nota) => `Click a bot for the chat that waits on you (the one waiting longest), else the one it is working in, else its Home chat; a worker for its terminal, the Office for its view. Hover for the numbers: ${nota}the filled number at its top left counts the agents it started that are active now (working, waiting or failed). Each worker has its own card, on a line from its bot; the small dots hanging under a card are its sub-agents: they pulse while working and fade when done. A bot that has something waiting on you and is working meanwhile says both, with a blue edge on its amber card. Dashes flow toward whoever receives the work; on a quiet wire the small square marks the receiver.`,
+    helpDirect: 'Lines go straight from you to each bot, because you talk to them directly: blue while the bot or its workers are at work, amber when something of that bot waits on you, red when something failed. The Queue and the Office at the sides are shortcuts to their views: no work passes through them.',
+    help: (nota) => `Click a bot for the chat that waits on you (the one waiting longest), else the one that started a failed worker, else the one it is working in, else its Home chat; a worker for its terminal, the Office for its view. Hover for the numbers: ${nota}the filled number at its top left counts the agents it started that are active now (working, waiting or failed). Each worker has its own card, on a line from its bot; the small dots hanging under a card are its sub-agents: they pulse while working and fade when done. A bot that has something waiting on you and is working meanwhile says both, with a blue edge on its amber card. Dashes flow toward whoever receives the work; on a quiet wire the small square marks the receiver.`,
     helpMsg: (lead) => `«N msg» at a bot's top right counts today's messages with ${lead}; `
   },
 
@@ -407,6 +414,7 @@ const TESTI = {
     cannotRead: (perche) => `${perche}: model, effort, context and cache cannot be read.`,
     cliDown: 'The Orca CLI is not answering: only this bot\'s session shows, as the state file reports it. Items, workers and automations come back as soon as the CLI answers.',
     rows: { now: 'now', items: 'items', spawned: 'spawned', next: 'next', said: 'said' },
+    failedWorker: (nome) => `${nome} ended with an error`,
     followingWorker: (titolo, dur) => `following worker «${titolo}»${dur ? `, for ${dur}` : ''}`,
     inProgressTitle: (titolo) => `in progress: ${titolo}`,
     lastRequest: (ago) => `<span class="muto">last request${ago ? ` (${ago})` : ''}:</span>`,
@@ -524,6 +532,17 @@ const TESTI = {
   },
 
   // Office.
+  // The faces of the office map: too long a wait sleeps, a finished one raises a hand, an error smokes.
+  espressioni: {
+    asleep: 'dozed off',
+    asleepFor: (d) => `dozed off, waiting on you for ${d}`,
+    handUp: 'hand up, just finished',
+    smoking: 'smoking',
+    legend: { asleep: 'Zzz: waiting on you for too long', handUp: 'hand up: just finished', smoking: 'smoke: error' },
+    help: (n) => `Who has waited on you for more than ${n} minutes dozes off; who has just finished keeps a hand up for a minute; who has an error smokes until it is gone.`,
+    prefsHead: 'Office',
+    show: 'Office expressions and gestures'
+  },
   ufficio: {
     workingFor: (d) => `working · ${d}`,
     waitingFor: (d) => `waiting for ${d}`,
@@ -556,14 +575,14 @@ const TESTI = {
     notes: {
       cliOff: {
         cli: 'States come from the Orca CLI. An agent’s face is derived from its name.',
-        api: 'The Orca CLI is not answering: only tabs with something in progress show, as Orca reports them.',
+        api: 'The Orca CLI is not answering: only workspaces with something in progress show, as Orca reports them.',
         niente: 'No source is answering.'
       },
       cliWithLast: 'The state file is not being updated: states come from the Orca CLI. Model, effort, context, cache and sub-agents are the last ones it carried, marked “not updated”; an agent the CLI cannot see keeps its last state, faded.',
       full: {
         motore: 'The bar is the context used out of the model window; it turns amber at 60% and red at 80%. Cache is the time left before it expires. The state file carries model, effort, context and cache only for Claude Code sessions: for other agents they are missing. An agent’s face is derived from its name.',
         cli: 'The state file is not being updated: states come from the Orca CLI, with the model of orchestration workers; effort, context, cache and sub-agents are missing.',
-        api: 'Neither the state file nor the CLI is answering: only tabs with something in progress show, as Orca reports them.',
+        api: 'Neither the state file nor the CLI is answering: only workspaces with something in progress show, as Orca reports them.',
         niente: 'No source is answering.'
       }
     }
@@ -745,7 +764,7 @@ const TESTI = {
     askedYou: (bot) => `${bot} asked you directly`,
     wroteTo: (da, a) => `${da} wrote to ${a}`,
     through: (nomi) => `instead of going through ${nomi}`,
-    help: 'Teams are proposed from what Regia already reads, strongest first: bots in the same group chat, bots that wrote to each other, bots with a tab in the same project, bots on the same computer. The bots are split only on strong evidence (a group chat, or two sets of bots that write among themselves); otherwise there is one team with everyone. A team you rename, or move a bot into or out of, is yours from then on and the proposal no longer changes it. In the hierarchy the first level is you; a bot reports to the bots of its own team on the level above. “Outside the rules” lists a bot that has an open question for you while it should go through its lead, and a message between two bots that may not write to each other (only messages after the hierarchy was last saved). Everything here is saved in the plugin’s storage; nothing reaches a bot until you confirm “Apply to bots”.',
+    help: 'Teams are proposed from what Regia already reads, strongest first: bots in the same group chat, bots that wrote to each other, bots with a workspace in the same project, bots on the same computer. The bots are split only on strong evidence (a group chat, or two sets of bots that write among themselves); otherwise there is one team with everyone. A team you rename, or move a bot into or out of, is yours from then on and the proposal no longer changes it. In the hierarchy the first level is you; a bot reports to the bots of its own team on the level above. “Outside the rules” lists a bot that has an open question for you while it should go through its lead, and a message between two bots that may not write to each other (only messages after the hierarchy was last saved). Everything here is saved in the plugin’s storage; nothing reaches a bot until you confirm “Apply to bots”.',
     // The tree in the diagram.
     treeTeam: (nome, n) => `Team ${nome}: ${n}`,
     treeNoLevel: 'no level',
@@ -791,6 +810,14 @@ const TESTI = {
   prefs: {
     button: '[ prefs ]',
     title: 'Panel preferences'
+  },
+  // How long something can wait before a reminder: a section of the «[ prefs ]» box.
+  sollecito: {
+    label: 'Remind me of what has waited on me for',
+    minutes: (n) => `${n} minutes`,
+    off: 'Off',
+    hint: 'Past this time the status bars change colour and one desktop notification is sent (only the colour, when notifications are off in the plugin settings).',
+    failed: (reason) => `The reminder was not saved: ${reason}`
   },
   // The language of the panel: a section of the «[ prefs ]» box (lingua.js).
   lingua: {

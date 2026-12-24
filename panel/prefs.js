@@ -31,6 +31,11 @@ export function riquadroPrefs(sezioni) {
     .join('')
 }
 
+/** Dopo quanti minuti ricordare quello che aspetta (0: mai), come in src/promemoria.ts. `t` è il blocco `sollecito` di testi.js. */
+const MINUTI = [10, 30, 60, 0]
+export const sezioneSollecito = (scelti, t) =>
+  `<fieldset class="pref"><legend class="pref-t">${t.label}</legend><div class="pref-colori" role="radiogroup" aria-label="${t.label}">${MINUTI.map((m) => `<label class="pref-r"><input type="radio" name="pref-sollecito" value="${m}"${m === scelti ? ' checked' : ''} data-pref="sollecito"><span>${m ? t.minutes(m) : t.off}</span></label>`).join('')}</div><p class="pref-n">${t.hint}</p></fieldset>`
+
 /** Come ritrovare, dopo il ridisegno, l'input appena cambiato. Vuoto: non si ritrova. */
 const cssEsc = (x) => (globalThis.CSS?.escape ? CSS.escape(x) : String(x).replace(/["\\]/g, '\\$&'))
 function selettoreDi(el) {

@@ -14,6 +14,7 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import { apriChat, CASE_BOT, comandiARotazione, dipendenzeVere, dividiPercorso, eseguibileBuono, espandi, FILE_DI_CASA, ID_BOT, ID_CHAT, leggiCliAGiri, leggiFoto, leggiFotoDeiServer, leggiItem, leggiMotore, leggiRegistro, leggiSandbox, leggiSchedeDi, mandaRegola, mandaScelta, memoriaCli, memoriaDeposito, SANDBOX, FORSE, type Dipendenze, type Presa } from './fonti'
 import { attesaNuove, botScelteDa, chatDiGruppo, chiaveScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, legamiDa, legamiTra, linguaDiAdesso, linguaPannello, linguaSceltaDa, messaggioScelta, regolePerBot, squadreDi, teamDa, testoAvvisoViolazioni, unisciLegami, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, testoAvviso, voceBarra, type FotoBot, type Legame, type ParteCli, type Squadre } from './norma'
+import { falliteNuove, finita, MINUTI_PREDEFINITI, minutiSollecitoDa, sollecita, sollecitiDa, sollecitoDi, statoFalliteDa, testoFallite, testoSollecito, type Solleciti, type StatoFallite } from './promemoria'
 import { EDIZIONE } from './edizione'
 import { impostazioniDa, NOME, type Impostazioni } from './opzioni'
 import { parole } from './testi'
@@ -64,6 +65,10 @@ const CHIAVE_SERVER = 'server.scelto'
  * un'impostazione del manifest: una in più sarebbe un accesso nuovo da far approvare a chi aggiorna.
  */
 const CHIAVE_LINGUA = 'lingua'
+/** Dopo quanti minuti ricordare quello che aspetta (riquadro «[ prefs ]»), le attese di cui si è già detto e i giri falliti già detti. */
+const CHIAVE_SOLLECITO = 'sollecito.minuti'
+const CHIAVE_SOLLECITI = 'solleciti'
+const CHIAVE_FALLITE = 'automazioni.fallite'
 /**
  * La lingua di Orca, nello storage del plugin: un worker non ha un modo di chiederla, e la dice il pannello quando si
  * apre. Vale per la barra di stato e gli avvisi finché il pannello segue Orca; finché non si sa, inglese.
@@ -330,6 +335,8 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     // Quanto è durato un giro sulla CLI: resta finché un altro giro sulla CLI non dice diverso (un giro senza CLI è istantaneo).
     if (conCli) durataCli = Math.max(0, dip.adesso() - adesso)
     if (durataCli > 0) nuovo.durataGiro = durataCli
+    const letto = conCli && !cli.errore && !cli.parte?.parziale
+    const avvisi = [await ricorda(nuovo, letto, adesso, imp.avvisi), await guardaFallite(nuovo, conCli && !cli.errore, adesso, imp.avvisi)]
     quadro = nuovo
     if (!viva) return nuovo
 
@@ -338,6 +345,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     await aggiornaBarra(nuovo)
     await avvisa(nuovo, imp.avvisi)
     await avvisaViolazioni(nuovo, imp.avvisi)
+    for (const avviso of avvisi) if (avviso) await orca.host.call('notifications.show', avviso).catch((e) => orca.log('avviso: ' + messaggio(e)))
     orca.panels.post('regia.cambiato', { quando: nuovo.quando })
     return nuovo
   }
@@ -375,6 +383,96 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     } catch (e) {
       orca.log('avviso: ' + messaggio(e))
     }
+  }
+
+  let minuti: number | undefined
+  /** Dopo quanti minuti ricordare quello che aspetta. Uno storage che non risponde vale il predefinito, e si riprova. */
+  async function minutiSollecito(): Promise<number> {
+    if (minuti !== undefined) return minuti
+    try {
+      return (minuti = minutiSollecitoDa(await orca.storage.get(CHIAVE_SOLLECITO)) ?? MINUTI_PREDEFINITI)
+    } catch {
+      return MINUTI_PREDEFINITI
+    }
+  }
+  async function scegliSollecito(chiesta: unknown): Promise<{ sollecitoMinuti: number } | { errore: string }> {
+    const voluti = minutiSollecitoDa(chiesta && typeof chiesta === 'object' ? (chiesta as { minuti?: unknown }).minuti : undefined)
+    if (voluti === null) return { errore: 'The panel sent an invalid reminder: nothing changed.' }
+    try {
+      await orca.storage.set(CHIAVE_SOLLECITO, voluti)
+    } catch (e) {
+      return { errore: 'Cannot save the reminder: ' + messaggio(e) }
+    }
+    minuti = voluti
+    if (quadro) quadro.sollecitoMinuti = voluti
+    // Un giro subito, senza la CLI: il colore segue la scelta.
+    chiedi(false)
+    return { sollecitoMinuti: voluti }
+  }
+
+  /** Lo stato dei due avvisi, com'è nello storage: si legge una volta, e si scrive prima di avvisare. */
+  let solleciti: Solleciti | undefined
+  let fallite: StatoFallite | null | undefined
+
+  /**
+   * Quello che aspetta da più dei minuti scelti: nel quadro (il colore), e in un avviso una volta sola. Prima si segna, poi
+   * si avvisa: se non si riesce a segnare non si avvisa, così un worker che riparte non ripete niente. Con gli avvisi
+   * spenti si segna lo stesso: riaccesi, non arriva quello di prima.
+   */
+  async function ricorda(q: Quadro, letto: boolean, adesso: number, attivi: boolean): Promise<{ title: string; body: string } | null> {
+    const soglia = (q.sollecitoMinuti = await minutiSollecito())
+    try {
+      solleciti ??= sollecitiDa(await orca.storage.get(CHIAVE_SOLLECITI))
+      const prima = solleciti, server = ascoltati(), noti = new Set(q.bot.map((b) => b.id))
+      const chiaro = letto && q.fonti.ufficioDa !== 'api'
+      const { stato, tardi, daDire } = sollecita(prima, q.attese, (chiave) => chiaro && finita(chiave, { bot: itemLetti, noti, server }), adesso, soglia)
+      // La stessa ora anche per chi dorme nell'Office.
+      for (const a of q.attese) a.dal = stato[a.chiave].dal
+      const di = sollecitoDi(tardi)
+      if (di) q.sollecito = di
+      // Senza la CLI le chat hanno altri nomi: si colora, ma non si avvisa di quello che si è forse già detto.
+      const dire = q.fonti.cli.ok ? daDire : []
+      for (const a of dire) stato[a.chiave] = { ...stato[a.chiave], avvisata: true }
+      if (JSON.stringify(stato) !== JSON.stringify(prima)) await orca.storage.set(CHIAVE_SOLLECITI, stato)
+      solleciti = stato
+      return dire.length && attivi ? testoSollecito(dire, soglia, adesso, NOME, await linguaWorker()) : null
+    } catch (e) {
+      orca.log('solleciti: ' + messaggio(e))
+      return null
+    }
+  }
+
+  /** I giri di automazioni falliti da quando questo avviso c'è: ognuno si dice una volta, e quelli vicini insieme. */
+  async function guardaFallite(q: Quadro, letto: boolean, adesso: number, attivi: boolean): Promise<{ title: string; body: string } | null> {
+    try {
+      if (fallite === undefined) fallite = statoFalliteDa(await orca.storage.get(CHIAVE_FALLITE))
+      const prima = fallite
+      // La prima volta si aspetta una lettura vera; poi anche un giro sui soli file può far partire quelli messi insieme.
+      if (!prima && !letto) return null
+      const { stato, daDire } = falliteNuove(prima, cli.parte?.giriFalliti ?? [], adesso, attivi)
+      if (JSON.stringify(stato) !== JSON.stringify(prima)) await orca.storage.set(CHIAVE_FALLITE, stato)
+      fallite = stato
+      if (stato.nuove.length) q.falliteNuove = stato.nuove.length
+      return daDire.length ? testoFallite(daDire, NOME, await linguaWorker()) : null
+    } catch (e) {
+      orca.log('automazioni fallite: ' + messaggio(e))
+      return null
+    }
+  }
+
+  /** La scheda delle automazioni è stata guardata: i giri falliti saputi fino a quel quadro non sono più nuovi. */
+  async function automazioniViste(chiesta: unknown): Promise<{ falliteNuove: number }> {
+    const fino = chiesta && typeof chiesta === 'object' ? Number((chiesta as { fino?: unknown }).fino) : NaN
+    if (!fallite || !Number.isFinite(fino)) return { falliteNuove: fallite?.nuove.length ?? 0 }
+    fallite = { ...fallite, nuove: fallite.nuove.filter((t) => t > fino) }
+    const n = fallite.nuove.length
+    if (quadro) {
+      if (n) quadro.falliteNuove = n
+      else delete quadro.falliteNuove
+    }
+    await orca.storage.set(CHIAVE_FALLITE, fallite).catch((e) => orca.log('automazioni fallite: ' + messaggio(e)))
+    orca.panels.post('regia.cambiato', { quando: quadro?.quando ?? fino })
+    return { falliteNuove: n }
   }
 
   /** Chi riceve le scelte. */
@@ -1230,6 +1328,9 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   if (!EDIZIONE.scelteAllaCoda) orca.panels.handle('regia.botScelte', (chiesta) => sceglieBot(chiesta))
   // La lingua del pannello, dal riquadro «[ prefs ]». Non manda niente.
   orca.panels.handle('regia.lingua', (chiesta) => sceglieLingua(chiesta))
+  // Dopo quanto ricordare quello che aspetta, dal riquadro «[ prefs ]»; e la scheda delle automazioni guardata.
+  orca.panels.handle('regia.sollecito', (chiesta) => scegliSollecito(chiesta))
+  orca.panels.handle('regia.automazioniViste', (chiesta) => automazioniViste(chiesta))
   // Il menu «Paired servers»: quali server abbinati leggere. Non manda niente.
   if (!EDIZIONE.tuttiIServer) orca.panels.handle('regia.server', (chiesta) => sceglieServer(chiesta))
   // La vista Hierarchy non c'è più: le sue richieste (`regia.gerarchia.*`, `regia.team.salva`) non si registrano, quindi

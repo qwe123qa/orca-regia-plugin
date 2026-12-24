@@ -5,7 +5,8 @@ import * as V from './viste.js'
 import { T } from './testi.js'
 import { avviaColori, sezioneColori } from './colors.js'
 import { sezioneModelli, PREF_MODELLI } from './models.js'
-import { montaPrefs } from './prefs.js'
+import { maniAlzate, sezioneEspressioni } from './espressioni.js'
+import { montaPrefs, sezioneSollecito } from './prefs.js'
 import { avviaLingua, sezioneLingua } from './lingua.js'
 
 const api = globalThis.orca
@@ -45,6 +46,17 @@ let prefModelli = { ...PREF_MODELLI }
 // `passati`: chi è appena entrato nella stanza Sandbox dell'Office, o ne è appena uscito.
 const mosse = { nati: new Map(), spenti: new Map(), usciti: [], entrati: new Map(), partiti: [], passati: new Map() }
 const DURA_MOSSA = 1400
+// Le espressioni degli avatar dell'Office: accese o no (espressioni.js), e chi ha appena finito, fino a quando.
+let espressioni = true
+let mani = new Map()
+let timerMani = 0
+/** Chi ha appena finito alza la mano; quando la prima si abbassa si ridisegna, una volta. Vale anche a movimenti spenti. */
+function alza(prima, dopo) {
+  const ora = Date.now()
+  mani = maniAlzate(prima && agentiIn(prima), agentiIn(dopo), mani, ora, prima ? Math.max(0, dopo.quando - prima.quando) : 0)
+  clearTimeout(timerMani)
+  if (mani.size) timerMani = setTimeout(() => { alza(quadro, quadro); disegna() }, Math.min(...mani.values()) - ora + 50)
+}
 let timerMosse = 0
 const ultimo = { vista: '', fonti: '', schede: '', piede: '', prova: '' }
 let timerAvviso = 0
@@ -196,19 +208,25 @@ function disegnaQuadro(quadro, ora) {
   metti(
     $('schede'),
     schede
-      .map(([id, nome, n, tono]) => `<button role="tab" type="button" data-vista="${id}" class="${tono ? 'amb' : ''}" aria-selected="${id === vista}">${nome}<span class="conta">${n}</span></button>`)
+      .map(([id, nome, n, tono]) => `<button role="tab" type="button" data-vista="${id}" class="${tono === 'guasto' ? 'amb guasto' : tono ? 'amb' : ''}" aria-selected="${id === vista}">${nome}<span class="conta">${n}</span></button>`)
       .join('<span class="p" aria-hidden="true">·</span>'),
     'schede'
   )
-  metti($('scr'), V.piede(quadro), 'piede')
+  metti($('scr'), V.piede(quadro, ora), 'piede')
   const q = { ...senzaGuaste(quadro), prefModelli }
-  metti($('vista'), VISTE[vista](q, ora, { ...scelte, nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()] }), 'vista')
+  metti($('vista'), VISTE[vista](q, ora, { ...scelte, nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()], espressioni, mani: [...mani.keys()] }), 'vista')
   // La scheda della prova scelta sta sotto ogni vista: dal vivo finché gira, col registro quando è finita.
   const prova = scelte.prova ? (quadro.sandbox?.prove ?? []).find((p) => p.id === scelte.prova) : null
   if (prova) copiaProva = prova
   if ($('prova')) metti($('prova'), scelte.prova ? V.schedaProva(quadro, ora, { prova: scelte.prova, registro: registri.get(scelte.prova), copia: copiaProva }) : '', 'prova')
   if (scelte.prova && (!prova || prova.stato === 'finita')) void chiediRegistro(scelte.prova)
+  // La scheda delle automazioni è sotto gli occhi: i giri falliti fin qui sono visti, e il segno se ne va.
+  if (vista === 'automazioni' && quadro.falliteNuove && !document.hidden && visteFino !== quadro.quando) {
+    visteFino = quadro.quando
+    void api.plugin.request('regia.automazioniViste', { fino: quadro.quando }).catch(() => {})
+  }
 }
+let visteFino = 0
 
 // ---------- la sandbox: il registro di una prova, e il lampo a ogni tentativo bloccato ----------
 // Il registro la sandbox lo scrive solo a prova finita: lo si chiede al worker allora, per id della prova.
@@ -333,6 +351,7 @@ async function carica(nome = 'regia.quadro') {
     lingue?.segui(quadro?.linguaScelta)
     animazioni(quadro)
     muovi(prima, quadro)
+    alza(prima, quadro)
     scelte.esiti = esitiVivi(scelte.esiti, quadro)
     disegna()
     lampeggia(quadro)
@@ -849,7 +868,27 @@ const linguaPref = {
     return true
   }
 }
-prefs = montaPrefs({ tasto: $('prefs'), riquadro: $('pref-riquadro'), sezioni: [linguaPref, sezModelli.sezione, coloriPref] })
+// Dopo quanto ricordare quello che aspetta: la scelta la tiene il worker, che avvisa anche a pannello chiuso.
+const sollecitoPref = {
+  id: 'sollecito',
+  disegna: () => sezioneSollecito(quadro?.sollecitoMinuti ?? 30, T.sollecito),
+  cambia: (el) => {
+    if (el.dataset.pref !== 'sollecito') return false
+    void api.plugin
+      .request('regia.sollecito', { minuti: Number(el.value) })
+      .catch((e) => ({ errore: String(e?.message ?? e) }))
+      .then((r) => {
+        if (r?.errore) avviso(T.sollecito.failed(V.motivo(r.errore) || T.pannello.errorWord))
+        else if (quadro) quadro.sollecitoMinuti = r.sollecitoMinuti
+        prefs?.ridisegna()
+      })
+    return false
+  }
+}
+// La sezione «office»: le espressioni degli avatar sulla mappa.
+const sezEspressioni = await sezioneEspressioni({ storage: api.storage, cambiate: (v, daFuori) => { espressioni = v; disegna(); if (daFuori) prefs?.ridisegna() } })
+espressioni = sezEspressioni.vedi
+prefs = montaPrefs({ tasto: $('prefs'), riquadro: $('pref-riquadro'), sezioni: [linguaPref, sollecitoPref, sezEspressioni.sezione, sezModelli.sezione, coloriPref] })
 
 // Il pannello si apre sempre sulla Panoramica: il diagramma dei flussi è la prima cosa che si vede.
 await carica()

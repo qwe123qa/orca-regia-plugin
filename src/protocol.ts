@@ -135,9 +135,11 @@ export type Bot = {
   risponde?: { da: number | null }
   /**
    * La chat da aprire premendo il bot: quella che aspetta chi usa il pannello da più tempo (un suo item, o la chat stessa),
-   * se no quella in cui sta lavorando. Assente: nessuna delle due, e si apre la Home.
+   * se no quella che ha avviato un worker finito in errore, se no quella in cui sta lavorando. Assente: nessuna, e si apre la Home.
    */
-  apre?: { chat: string; perche: 'aspetta' | 'lavora' }
+  apre?: { chat: string; perche: 'aspetta' | 'errore' | 'lavora' }
+  /** Quanti errori: gli agenti che ha avviato e le sue sessioni finiti in errore. Assente: nessuno. */
+  errori?: number
   /**
    * La Home Chat del bot come la dà `bot chats`: il suo id; se è ancora vuota (né una richiesta né una risposta); la sua
    * ultima attività (ms; null se la CLI non la dà); e quando la si è letta (manca: non si sa). Manca del tutto se la CLI
@@ -329,6 +331,8 @@ export type Attesa = {
   titolo: string
   domanda: Domanda | null
   da: number | null
+  /** Da quando la conta il promemoria: non riparte se nella chat si scrive altro. Assente: non si sa, e vale `da`. */
+  dal?: number
   apri: Bersaglio | null
 }
 
@@ -556,6 +560,12 @@ export type Quadro = {
   serverScelto?: ServerScelto
   /** La lingua scelta per il pannello, se qualcuno l'ha scelta: il pannello la segue quando è più recente della sua. */
   linguaScelta?: LinguaScelta
+  /** Dopo quanti minuti ricordare quello che aspetta (0: mai): la scelta del riquadro «[ prefs ]». */
+  sollecitoMinuti?: number
+  /** Qualcosa aspetta da più di quei minuti: da quando la più vecchia, di chi è e cos'è, e quante sono. Assente: niente. */
+  sollecito?: { dal: number; chi: string; titolo: string; quante: number }
+  /** Quanti giri di automazioni sono falliti da quando si è guardata la loro scheda. Assente: nessuno. */
+  falliteNuove?: number
   /** I progetti di Orca, per nome, nell'ordine della sua barra laterale (`repo list`): l'ordine delle stanze dell'Office. Assente: non si sa. */
   ordineProgetti?: string[]
   /**
@@ -634,6 +644,10 @@ declare module 'orca' {
      * Orca, che solo il pannello sa; vale per la barra di stato e gli avvisi finché nessuno sceglie. Non manda niente a nessun bot.
      */
     'regia.lingua': { input: { lingua?: LinguaPannello; sistema?: LinguaPannello }; output: { linguaScelta: LinguaScelta | null } | { errore: string } }
+    /** Dopo quanti minuti ricordare quello che aspetta (0: mai), dal riquadro «[ prefs ]»: si salva nello storage del plugin. */
+    'regia.sollecito': { input: { minuti: number }; output: { sollecitoMinuti: number } | { errore: string } }
+    /** La scheda delle automazioni è stata guardata: i giri falliti che il quadro di `fino` contava non sono più nuovi. */
+    'regia.automazioniViste': { input: { fino: number }; output: { falliteNuove: number } }
     /** I team e la gerarchia di adesso, come nel quadro. Non scrive niente. */
     'regia.gerarchia.leggi': { output: { team: Team[]; gerarchia: Gerarchia | null; violazioni: Violazione[] } }
     /** Salva la gerarchia del costruttore nello storage del plugin (`null`: la toglie). Non manda niente a nessun bot. */

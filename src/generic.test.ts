@@ -7,6 +7,8 @@ import { BOTS, HOME, demoCli, demoHomes, demoSandbox, demoState } from '../demo/
 import { argomentiDi, argomentiSforzo, cliDiLinux, cliDiWindows, COMANDI, envPerLaCli, eseguibileBuono, eseguibiliCli, leggiCliAGiri, leggiMascotta, leggiPfp, leggiRegistro, leggiSandbox, mascotteOrca, memoriaCli, ORCA_APP, RIPROVA_BOT_MS, RIPROVA_SERVER_MS, MASSIMO_SFORZI, RIPROVA_SFORZO_MS, SCADENZA_SFORZO_MS, SFORZI_INSIEME, type Dipendenze, type Posto } from './fonti'
 import { componi, componiCoda, leggiTitolo, normaCli, normaMotore, normaSandbox, normaSchede, offertaCreaBot, orchestratoreTra, ordinaProgetti, proveFinite, serverDi, testoAvviso, voceBarra, soloAutomazione, soloCorsa } from './norma'
 import { impostazioniDa, NEUTRE, NOME, type Opzioni } from './opzioni'
+import { falliteNuove, finita, sollecita, statoFalliteDa, testoFallite, testoSollecito } from './promemoria'
+import { parole } from './testi'
 import { avvia, deactivate, GIRO_A_RIPOSO_MS, GIRO_CLI_MS } from './worker'
 
 const NOW = Date.UTC(2026, 5, 10, 12, 0, 0)
@@ -135,7 +137,7 @@ test('the status bar and the notifications carry the plugin\'s name and no one e
 })
 
 test('the status bar speaks the language of Orca once a panel says it, and the chosen one after a choice', async () => {
-  const { host, worker } = await monta(finte())
+  const { host, worker } = await monta(finte(), {}, { 'sollecito.minuti': 0 })
   await worker.request('regia.quadro')
   const barra = (): any => host.callsOf('statusBar.update').at(-1)
   assert.match(barra().text, /to decide/)
@@ -1387,7 +1389,7 @@ test('a server that stops answering keeps its bots and their queue on screen, ma
   const f = dueComputer()
   let ora = NOW
   f.dip.adesso = () => ora
-  const { host, worker } = await monta(f, {}, { ...scelto(quill), ...letti('hub') })
+  const { host, worker } = await monta(f, {}, { ...scelto(quill), ...letti('hub'), 'sollecito.minuti': 0 })
   const V = await import('../panel/viste.js')
   const suo = (q: any) => q.bot.find((b: any) => b.id === QUILL)
   const voce = (q: any) => q.coda.voci.some((v: any) => v.uid === CLIC.item)
@@ -1439,7 +1441,7 @@ test('the same question of a server does not notify again when the server is swi
   const f = dueComputer()
   let ora = NOW
   f.dip.adesso = () => ora
-  const a = await monta(f, {}, letti('hub'))
+  const a = await monta(f, {}, { ...letti('hub'), 'sollecito.minuti': 0 })
   const avvisi = (m: typeof a) => m.host.callsOf('notifications.show').length
   // The first run takes note of what is there.
   await a.worker.request('regia.aggiorna')
@@ -1456,7 +1458,7 @@ test('a worker that restarts while a server is silent does not notify its questi
   const f = dueComputer()
   let ora = NOW
   f.dip.adesso = () => ora
-  const a = await monta(f, {}, letti('hub'))
+  const a = await monta(f, {}, { ...letti('hub'), 'sollecito.minuti': 0 })
   const avvisi = (m: typeof a) => m.host.callsOf('notifications.show').length
   await a.worker.request('regia.aggiorna')
   // The worker restarts while the server does not answer: there is nothing to keep, and the question comes back later.
@@ -1497,7 +1499,7 @@ test('a chat of a server that waits again notifies again, also on a server with 
   let ora = NOW
   f.dip.adesso = () => ora
   f.stato.senzaBot = true
-  const a = await monta(f, {}, letti('hub'))
+  const a = await monta(f, {}, { ...letti('hub'), 'sollecito.minuti': 0 })
   const avvisi = () => a.host.callsOf('notifications.show').length
   const giro = async (dopo = 5000) => {
     ora += dopo
@@ -1943,7 +1945,7 @@ test('worker: the stopped state file reaches the status bar only when a state fi
   await a.worker.deactivate()
   // Not set: the same file is on disk and is never read, and nothing is said.
   const senza = finte({ [stato]: vecchio })
-  const b = await monta(senza)
+  const b = await monta(senza, {}, { 'sollecito.minuti': 0 })
   const p = await b.worker.request('regia.aggiorna')
   assert.deepEqual([p.fonti.motore.spento, p.fonti.motore.ultimi], [true, undefined])
   assert.equal(senza.letti.includes(stato), false)
@@ -3498,7 +3500,7 @@ test('the Automations view: by bot, with a summary; disabled ones last; a clear 
   for (const t of ['Webhook: when it is called', 'Monday to Friday at 08:44 (Asia/Taipei)', 'one time only', 'the agent needs you to sign in', 'Orca could not start it', 'has not run yet', 'of 5 in all', '2 failed', 'plus 1 started by events', 'a new chat each time', `&quot;chat&quot;:&quot;${S2}&quot;`]) assert.ok(html.includes(t), t)
   assert.ok(!html.includes(B1 + '<') && !/undefined|NaN/.test(html))
   assert.ok(!automazioni(q, NOW, { auto: 'accese' }).includes('>Old<') && !automazioni(q, NOW, { auto: 'spente' }).includes('>Hook<'))
-  assert.deepEqual(V.schede(q).find((x: any) => x[0] === 'automazioni'), ['automazioni', 'Automations', 4, 'aspetta'])
+  assert.deepEqual(V.schede(q).find((x: any) => x[0] === 'automazioni'), ['automazioni', 'Automations', 4, ''])
   // The disabled one has no next run, and no filter is drawn when all are on.
   assert.ok(!automazioni({ ...q, automazioni: q.automazioni.filter((a: any) => a.attiva) }, NOW, {}).includes('data-filtro-auto'))
   assert.ok(automazioni({ ...q, automazioni: [] }, NOW, {}).includes('nothing runs by itself'))
@@ -3679,4 +3681,436 @@ test('while the automations cannot be read, what a person wrote is shown, in the
   assert.deepEqual(di({ from: 'person', text: 'my own question' }), ['persona', 'my own question', undefined, 'my own question'])
   assert.deepEqual(di({ from: 'person', text: null }), ['ignota', '', true, ''])
   assert.deepEqual(di(undefined), ['ignota', '', true, ''])
+})
+
+// ---------- errors in the diagram, reminders, failed automations ----------
+
+/** A bot with a failed worker, a working one, and (with `aspetta`) an item that waits on the person. */
+const conErrore = (o: { aspetta?: boolean; lavora?: boolean } = {}) =>
+  quadroDi(cliDiUnBot({
+    item: o.aspetta ? [{ uid: 'i1', number: 7, title: 'Pick one', status: 'needs_you', chat: { id: S1, kind: 'chat', title: 'x' }, links: [], lastActivityAt: NOW - 45 * MIN, createdAt: NOW - 50 * MIN }] : [],
+    schede: [progetto([
+      agenteGrezzo(W1, 'done', { parentPaneKey: riquadro(S2), taskTitle: 'Fix the cart', address: 'term_w1' }),
+      ...(o.lavora ? [agenteGrezzo(W2, 'working', { parentPaneKey: riquadro(S1), taskTitle: 'Write the tests', address: 'term_w2' })] : [])
+    ])],
+    altro: { operai: [{ terminal: 'term_w1', state: 'failed', outcome: 'failed', attention: ['failure'] }, { terminal: 'term_w2', state: 'running' }] }
+  }))
+
+test('a failed worker shows on its bot: after what waits on you, before the work, with the number, the wire and the total', async () => {
+  const V = await import('../panel/viste.js')
+  const solo = conErrore({ lavora: true }), uno = solo.bot[0]
+  assert.equal(uno.errori, 1)
+  assert.deepEqual(V.flusso(solo, NOW).bot[0].stato.slice(0, 2), ['errore', '1 error'])
+  // The chat that started the failed worker, not the one that works.
+  assert.deepEqual(uno.apre, { chat: S2, perche: 'errore' })
+  assert.equal(solo.progetti.find((p: any) => p.nome === 'shop').agenti.find((a: any) => a.terminale === 'term_w1').stato, 'errore')
+  const html = V.diagramma(solo, NOW)
+  assert.ok(html.includes('class="errori-tot') && html.includes('1 error') && /class="[^"]*flusso[^"]*errore|errore[^"]*flusso/.test(html))
+  assert.match(V.piede(solo), /c-errore vivo/)
+  assert.equal(V.contaErrori(solo), 1)
+  // Waiting on you comes first, for the state and for the click; the error is still written.
+  const due = conErrore({ aspetta: true, lavora: true })
+  const st = V.flusso(due, NOW).bot[0].stato
+  assert.deepEqual([st[0], Boolean(st[2]), st[3]], ['aspetta', true, '1 error'])
+  assert.deepEqual(due.bot[0].apre, { chat: S1, perche: 'aspetta' })
+  // Nothing failed: no total, no count in the footer.
+  const sano = quadroDi(cliDiUnBot())
+  assert.equal(sano.bot[0].errori, undefined)
+  assert.ok(!V.diagramma(sano, NOW).includes('errori-tot') && !V.piede(sano).includes('c-errore'))
+  // The legend names it in both drawings.
+  assert.ok(V.diagramma(sano, NOW).includes('class="c-errore"><i class="filo spesso"></i>error<'))
+})
+
+test('an open card has no numbered tag; a card of a bot to come keeps its own', async () => {
+  const V = await import('../panel/viste.js')
+  const q = { ...quadroDi(cliDiUnBot()), botInArrivo: ['Quill'] }
+  const html = V.tabelle(q, NOW, { schedeBot: { [B1]: true, [B2]: true } })
+  assert.ok(!/<span class="tag">\d+ bot</.test(html) && html.includes('bot-chiudi'))
+})
+
+test('a room says branches for a git project, workspaces for a folder or some of each; the idle ones too', async () => {
+  const V = await import('../panel/viste.js')
+  const { impostaLingua } = await import('../panel/testi.js')
+  const riga = (repo: string, nome: string, git: boolean) => ({ worktreeId: repo + nome, workspaceKind: git ? 'git' : 'folder-workspace', repo, displayName: nome, bot: null, path: `/code/${repo}/${nome}`, agents: [] })
+  const q = quadroDi(cliDiUnBot({ schede: [riga('one', 'main', true), riga('two', 'main', true), riga('two', 'dev', true), riga('notes', 'notes', false), riga('mixed', 'main', true), riga('mixed', 'docs', false)] }))
+  const stanze = () => [...V.ufficio(q, NOW, {}).matchAll(/<span class="etichetta">([^<]+)</g)].map((m) => m[1]).sort()
+  const conFermi = (git: boolean[]) => V.tabelle({ ...q, bot: q.bot.map((b: any) => ({ ...b, figli: [], worker: git.map((g) => ({ tipo: g ? 'worktree' : 'cartella', agenti: [], progetto: 'x', nome: 'x' })) })) }, NOW, { schedeBot: { [B1]: true, [B2]: true } })
+  try {
+    assert.deepEqual(stanze(), ['mixed · 2 workspaces', 'notes · 1 workspace', 'one · 1 branch', 'two · 2 branches'])
+    assert.ok(conFermi([true, true]).includes('2 idle branches') && conFermi([true, false]).includes('2 idle workspaces'))
+    // Without the CLI it is not known what they are.
+    assert.ok(V.ufficio({ ...q, schede: [] }, NOW, {}).includes('one · 1 workspace'))
+    impostaLingua('zh-TW')
+    assert.deepEqual(stanze(), ['mixed · 2 個工作區', 'notes · 1 個工作區', 'one · 1 個分支', 'two · 2 個分支'])
+    assert.ok(conFermi([true]).includes('1 個閒置分支'))
+  } finally {
+    impostaLingua('en')
+  }
+})
+
+const attesa = (chiave: string, da: number | null, origine: 'item' | 'agente' = 'item') => ({ chiave, origine, chi: 'Uno', dove: 'its own queue', titolo: 'Pick one', domanda: null, da, apri: null }) as any
+
+test('a reminder: past the threshold once, again only after an answer, and a failed read forgets nothing', () => {
+  const no = () => false, si = () => true
+  let r = sollecita({}, [attesa('item:b:1:e1', NOW)], si, NOW + 29 * MIN, 30)
+  assert.deepEqual([r.tardi.length, r.daDire.length], [0, 0])
+  // Something else written in that chat moves its time, not the wait.
+  r = sollecita(r.stato, [attesa('item:b:1:e1', NOW + 20 * MIN)], si, NOW + 30 * MIN, 30)
+  assert.deepEqual([r.tardi.length, r.daDire.length, r.tardi[0].dal], [1, 1, NOW])
+  const detta = { 'item:b:1:e1': { dal: NOW, avvisata: true } }
+  r = sollecita(detta, [attesa('item:b:1:e1', NOW)], si, NOW + 90 * MIN, 30)
+  assert.deepEqual([r.tardi.length, r.daDire.length], [1, 0])
+  // A round that did not read it: kept. One that did: forgotten, so the next wait is a new one.
+  assert.deepEqual(sollecita(detta, [], no, NOW + 91 * MIN, 30).stato, detta)
+  const dopo = sollecita(detta, [], si, NOW + 91 * MIN, 30).stato
+  assert.deepEqual(dopo, {})
+  assert.equal(sollecita(dopo, [attesa('item:b:1:e1', NOW + 92 * MIN)], si, NOW + 122 * MIN, 30).daDire.length, 1)
+  // A chat keeps its key: a later hour is a new wait, a few seconds are not.
+  const chat = { 'agente:shop:t': { dal: NOW, avvisata: true } }
+  assert.equal(sollecita(chat, [attesa('agente:shop:t', NOW + MIN, 'agente')], si, NOW + 99 * MIN, 30).daDire.length, 0)
+  assert.equal(sollecita(chat, [attesa('agente:shop:t', NOW + 40 * MIN, 'agente')], si, NOW + 99 * MIN, 30).daDire.length, 1)
+  // Off: neither colour nor notice.
+  assert.deepEqual([sollecita({}, [attesa('x', NOW)], si, NOW + 999 * MIN, 0).tardi.length], [0])
+  // What counts as read: the items of that bot, or that server.
+  const letto = { bot: new Set(['b']), noti: new Set(['b', 'c']), server: { ok: new Set(['hub']), interi: new Set<string>() } }
+  assert.deepEqual(['item:b:1:', 'item:c:1:', 'item:gone:1:', 'agente:shop:t', '"hub"item:b:1:', '"hub"agente:shop:t', '"far"agente:shop:t'].map((k) => finita(k, letto)), [true, false, true, true, false, true, false])
+  const t = testoSollecito([{ ...attesa('x', NOW), dal: NOW }], 30, NOW + 45 * MIN, NOME, 'zh-TW')
+  assert.deepEqual(t, { title: `${NOME}：有一件事等你超過 30 分鐘`, body: 'Uno：Pick one（已等 45 分鐘）' })
+})
+
+test('failed runs: no history, once each, close ones together with their number, also across a restart', () => {
+  const giro = (id: string, quando: number, automazione = 'a') => ({ id, automazione, nome: 'Hook', bot: 'Uno', perche: 'accesso' as const, quando })
+  const vecchi = [giro('old', NOW - MIN)]
+  let r = falliteNuove(null, vecchi, NOW)
+  assert.deepEqual([r.daDire, r.stato.nuove], [[], []])
+  r = falliteNuove(r.stato, vecchi, NOW + MIN)
+  assert.deepEqual([r.daDire, r.stato.nuove], [[], []])
+  r = falliteNuove(r.stato, [...vecchi, giro('r1', NOW + 2 * MIN)], NOW + 2 * MIN)
+  assert.deepEqual(r.daDire, [{ nome: 'Hook', bot: 'Uno', perche: 'accesso', quante: 1 }])
+  // Three more within ten minutes: held, also when the worker restarts, then one notice with the number.
+  const tutti = [giro('r1', NOW + 2 * MIN), giro('r2', NOW + 4 * MIN), giro('r3', NOW + 6 * MIN), giro('r4', NOW + 8 * MIN)]
+  r = falliteNuove(statoFalliteDa(structuredClone(r.stato)), tutti, NOW + 8 * MIN)
+  assert.deepEqual([r.daDire, r.stato.nuove.length], [[], 4])
+  // Another automation does not wait for the first.
+  assert.equal(falliteNuove(r.stato, [giro('z', NOW + 9 * MIN, 'other')], NOW + 9 * MIN).daDire.length, 1)
+  r = falliteNuove(statoFalliteDa(structuredClone(r.stato)), tutti, NOW + 12 * MIN)
+  assert.deepEqual(r.daDire.map((x) => x.quante), [3])
+  assert.deepEqual(testoFallite(r.daDire, NOME, 'zh-TW'), { title: `${NOME}：自動化執行失敗`, body: 'Hook（Uno）：失敗 3 次，最近一次：代理程式需要你登入' })
+  for (const dopo of [13, 23, 300]) {
+    r = falliteNuove(statoFalliteDa(structuredClone(r.stato)), tutti, NOW + dopo * MIN)
+    assert.deepEqual(r.daDire, [])
+  }
+})
+
+test('the worker says why a run failed with the same words as the panel', async () => {
+  const { T, impostaLingua } = await import('../panel/testi.js')
+  try {
+    for (const l of ['en', 'zh-TW'] as const) {
+      impostaLingua(l)
+      assert.deepEqual({ ...parole(l).perche }, { ...T.automazioni.why })
+    }
+  } finally {
+    impostaLingua('en')
+  }
+})
+
+/** The notices of one kind sent so far, by a piece of their title. */
+const avvisiCon = (host: any, pezzo: string) => (host.callsOf('notifications.show') as any[]).filter((a) => a.title.includes(pezzo))
+
+test('worker: a long wait is notified once, turns the status bar red, and stays said after a restart; with notifications off only the colour', async () => {
+  let ora = NOW
+  const f = finte()
+  f.dip.adesso = () => ora
+  const a = await monta(f, {}, {})
+  const q = await a.worker.request('regia.aggiorna')
+  const tante = q.attese.filter((x: any) => x.da !== null && NOW - x.da >= 30 * MIN).length
+  assert.ok(tante > 0 && q.sollecito?.quante === tante && q.sollecitoMinuti === 30)
+  assert.equal(avvisiCon(a.host, 'waited on you').length, 1)
+  const barra = a.host.callsOf('statusBar.update').at(-1) as any
+  assert.equal(barra.tone, 'danger')
+  assert.match(barra.text, /waiting \d+ (min|hours?|days)$/)
+  assert.ok(barra.tooltip.length <= 256)
+  const V = await import('../panel/viste.js')
+  assert.match(V.piede(q, ora), /class="tardi".*waiting /)
+  ora += 5000
+  await a.worker.request('regia.aggiorna')
+  assert.equal(avvisiCon(a.host, 'waited on you').length, 1)
+  const salvato = structuredClone(a.host.data().storage)
+  await a.worker.deactivate()
+  const g = finte()
+  g.dip.adesso = () => ora + 5000
+  const b = await monta(g, {}, salvato)
+  assert.ok((await b.worker.request('regia.aggiorna')).sollecito)
+  assert.equal(avvisiCon(b.host, 'waited on you').length, 0, 'after a restart')
+  // The threshold: kept, and off means no colour.
+  assert.deepEqual(await b.worker.request('regia.sollecito', { minuti: 0 }), { sollecitoMinuti: 0 })
+  const spento = await b.worker.request('regia.aggiorna')
+  assert.deepEqual([spento.sollecito, spento.sollecitoMinuti, (b.host.data().storage as any)['sollecito.minuti']], [undefined, 0, 0])
+  assert.notEqual((b.host.callsOf('statusBar.update').at(-1) as any).tone, 'danger')
+  assert.ok('errore' in ((await b.worker.request('regia.sollecito', { minuti: 7 })) as any))
+  await b.worker.deactivate()
+  const c = await monta(finte(), { notifications: false }, {})
+  assert.ok((await c.worker.request('regia.aggiorna')).sollecito)
+  assert.equal(c.host.callsOf('notifications.show').length, 0)
+  assert.equal((c.host.callsOf('statusBar.update').at(-1) as any).tone, 'danger')
+})
+
+test('worker: when it cannot write down that it has reminded, it does not remind', async () => {
+  const { host, worker } = await monta(finte(), {}, {})
+  void host
+  await worker.deactivate()
+  const f = finte(), m = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false }, 'statusBar.update': { ok: true }, 'notifications.show': { delivered: true } } })
+  const w = await mountWorker({ default: (orca: any) => avvia({ ...orca, storage: { ...orca.storage, get: async () => null, set: async () => { throw new Error('disk full') } } }, f.dip), deactivate }, { host: m, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+  attivo = w
+  const q = (await w.request('regia.aggiorna')) as any
+  assert.ok(q.sollecito, 'the colour does not need the storage')
+  assert.equal(m.callsOf('notifications.show').length, 0)
+})
+
+test('worker: a failed run is notified once, without its text; old ones never; the mark goes away once the tab is seen', async () => {
+  let ora = NOW
+  const giri: any[] = corse()
+  const prepara = () => {
+    const f = finte()
+    f.dip.adesso = () => ora
+    const lancia = f.dip.lancia
+    f.dip.lancia = async (e, a, ...r) => {
+      const c = a.filter((x) => x !== '--json').join(' ')
+      if (c === 'automations list') return JSON.stringify({ ok: true, result: { automations: cinque() } })
+      if (c.startsWith('automations runs')) return JSON.stringify({ ok: true, result: { runs: c.includes('--id') ? [] : giri } })
+      return lancia(e, a, ...r)
+    }
+    return f
+  }
+  const a = await monta(prepara(), {}, { 'sollecito.minuti': 0 })
+  const giro = async (m: typeof a, dopo: number) => {
+    ora += dopo
+    return m.worker.request('regia.aggiorna')
+  }
+  // What had already failed is not said, now or later.
+  assert.equal((await giro(a, 0)).falliteNuove, undefined)
+  assert.equal(avvisiCon(a.host, 'automation').length, 0)
+  giri.unshift(corsa(1, 'dispatch_failed', -2, { id: 'new-1', error: 'refused sk-live-0123456789abcdef ' + EVENTO }))
+  const q = await giro(a, 3 * MIN)
+  assert.equal(q.falliteNuove, 1)
+  const [avviso] = avvisiCon(a.host, 'automation')
+  assert.deepEqual(avviso, { title: `${NOME}: an automation failed`, body: 'Hook: Orca could not start it' })
+  assert.ok(!JSON.stringify(q).includes('giriFalliti') && !JSON.stringify(q).includes('new-1'))
+  const V = await import('../panel/viste.js')
+  assert.deepEqual(V.schede(q).find((x: any) => x[0] === 'automazioni').slice(2), ['✗ 1', 'guasto'])
+  await giro(a, MIN)
+  assert.equal(avvisiCon(a.host, 'automation').length, 1)
+  // Two more, then a restart: held until ten minutes have passed, then one notice.
+  giri.unshift(corsa(1, 'dispatch_failed', -5, { id: 'new-2', error: EVENTO }), corsa(1, 'dispatch_failed', -6, { id: 'new-3', error: EVENTO }))
+  await giro(a, 3 * MIN)
+  assert.equal(avvisiCon(a.host, 'automation').length, 1)
+  const salvato = structuredClone(a.host.data().storage)
+  assert.ok(!/SECRET|sk-live/.test(JSON.stringify(salvato)))
+  await a.worker.deactivate()
+  const b = await monta(prepara(), {}, salvato)
+  assert.equal((await giro(b, MIN)).falliteNuove, 3)
+  assert.equal(avvisiCon(b.host, 'automation').length, 0)
+  await giro(b, 8 * MIN)
+  assert.deepEqual(avvisiCon(b.host, 'automation').map((x) => x.body), ['Hook: failed 2 times, last: Orca could not start it'])
+  // Seen: no mark, also after another round.
+  assert.deepEqual(await b.worker.request('regia.automazioniViste', { fino: ora }), { falliteNuove: 0 })
+  assert.equal((await giro(b, MIN)).falliteNuove, undefined)
+  assert.equal(avvisiCon(b.host, 'automation').length, 1)
+  assert.ok(!/SECRET|sk-live/.test(JSON.stringify(b.host.callsOf('notifications.show'))))
+})
+
+// ---------- the faces of the office map ----------
+
+const omino = (nome: string, stato: string, da: number | null, altro: object = {}) => ({ nome, bot: false, stato, dettaglio: '', daSecondi: null, da, agente: 'Claude Code', scheda: '', inSfondo: false, modello: '', sforzo: '', contesto: null, finestra: null, contestoPct: null, cacheScade: null, ruolo: '', inOrca: true, terminale: 't-' + nome, cartella: '/code/shop', domanda: '', tocca: [], subAttivi: 0, subConclusi: null, chiave: 't-' + nome, ...altro }) as any
+
+test('who dozes, raises a hand or smokes: the threshold, one face each, and the error first', async () => {
+  const { espressioneDi, sogliaSonno } = await import('../panel/espressioni.js')
+  const q = (altro: object = {}) => ({ quando: NOW, attese: [], sollecitoMinuti: 30, ...altro }) as any
+  const di = (a: any, altro: object = {}, dati: object = {}) => espressioneDi(a, { q: q(altro), ora: NOW, progetto: 'shop', ...dati } as any)?.k
+  assert.equal(di(omino('a', 'aspetta te', NOW - 29 * MIN)), undefined)
+  assert.equal(di(omino('a', 'aspetta te', NOW - 30 * MIN)), 'dorme')
+  // The threshold is the one of the reminder; off, 30 minutes.
+  assert.equal(di(omino('a', 'aspetta te', NOW - 12 * MIN), { sollecitoMinuti: 10 }), 'dorme')
+  assert.equal(di(omino('a', 'aspetta te', NOW - 45 * MIN), { sollecitoMinuti: 60 }), undefined)
+  assert.deepEqual([sogliaSonno({ sollecitoMinuti: 0 }), sogliaSonno({})], [30, 30])
+  // The hour of the reminder wins over that of the agent.
+  const sua = [{ chiave: 'agente:shop:t-a', origine: 'agente', chi: 'a', da: NOW - MIN, dal: NOW - 40 * MIN }]
+  assert.equal(di(omino('a', 'aspetta te', NOW - MIN), { attese: sua }), 'dorme')
+  assert.equal(di(omino('b', 'fermo', NOW - MIN), { attese: sua }), undefined)
+  // A bot at rest whose item waits: it dozes too, and only the bot whose item it is.
+  const item = [{ chiave: `item:${B1}:7:e`, origine: 'item', chi: 'Uno', da: NOW - 50 * MIN }]
+  const uno = omino('Uno', 'fermo', NOW - 50 * MIN, { bot: true })
+  assert.equal(di(uno, { attese: item }, { bot: { id: B1 } }), 'dorme')
+  assert.equal(di(uno, { attese: item }, { bot: { id: B2 } }), undefined)
+  // One face: the error, then the sleep, then the hand.
+  const mani = { mani: ['t-a'] }
+  assert.equal(di(omino('a', 'errore', NOW), { attese: sua }, mani), 'fuma')
+  assert.equal(di(omino('a', 'fermo', NOW), { attese: sua }, mani), 'dorme')
+  assert.equal(di(omino('a', 'fermo', NOW), {}, mani), 'mano')
+  assert.equal(di(omino('a', 'al lavoro', NOW), {}, mani), undefined)
+  // A bot whose workers are still at it has not finished; a state that is not updated has no face.
+  assert.equal(di(omino('a', 'fermo', NOW), {}, { ...mani, occupato: true }), undefined)
+  assert.equal(di(omino('a', 'errore', NOW, { statoVecchio: true })), undefined)
+})
+
+test('a raised hand: only from work to done, for a minute from when it finished, never for what was done before', async () => {
+  const { maniAlzate, MANO_MS } = await import('../panel/espressioni.js')
+  const uno = (stato: string, da: number | null) => new Map([['a', { stato, da }]])
+  const vuoto = new Map()
+  // The panel has just opened: nothing, however recent.
+  assert.equal(maniAlzate(null, uno('fermo', NOW - 1000), vuoto, NOW).size, 0)
+  const su = maniAlzate(uno('al lavoro', NOW - MIN), uno('fermo', NOW - 5000), vuoto, NOW)
+  assert.deepEqual([...su], [['a', NOW - 5000 + MANO_MS]])
+  // Still up at the next pictures, then down.
+  assert.equal(maniAlzate(uno('fermo', NOW - 5000), uno('fermo', NOW - 5000), su, NOW + 50_000).size, 1)
+  assert.equal(maniAlzate(uno('fermo', NOW - 5000), uno('fermo', NOW - 5000), su, NOW + 55_000).size, 0)
+  // Back to work: down at once.
+  assert.equal(maniAlzate(uno('fermo', NOW - 5000), uno('al lavoro', NOW), su, NOW + 1000).size, 0)
+  // The panel was hidden for an hour: what finished meanwhile is not replayed, also when the hour is not known.
+  assert.equal(maniAlzate(uno('al lavoro', NOW - 90 * MIN), uno('fermo', NOW - 50 * MIN), vuoto, NOW, 60 * MIN).size, 0)
+  assert.equal(maniAlzate(uno('al lavoro', null), uno('fermo', null), vuoto, NOW, 60 * MIN).size, 0)
+  // From waiting to done is not finishing a job; nor is an agent that was not there.
+  assert.equal(maniAlzate(uno('aspetta te', NOW), uno('fermo', NOW), vuoto, NOW).size, 0)
+  assert.equal(maniAlzate(new Map(), uno('fermo', NOW), vuoto, NOW).size, 0)
+})
+
+test('the office map draws the three faces without moving anything; switched off it is as before; the list uses the same words', async () => {
+  const V = await import('../panel/viste.js')
+  const base = quadroDi(cliDiUnBot({ schede: [progetto([])] }))
+  const agenti = [omino('zed', 'aspetta te', NOW - 45 * MIN), omino('hal', 'fermo', NOW - 5000), omino('fum', 'errore', NOW - MIN), omino('new', 'aspetta te', NOW - MIN)]
+  const q = { ...base, progetti: [{ nome: 'shop', schede: ['main'], agenti }] }
+  const con = V.ufficio(q, NOW, { mani: ['t-hal'] }), senza = V.ufficio(q, NOW, { mani: ['t-hal'], espressioni: false })
+  // Two cuts of the map: three Z, one hand and three puffs each.
+  const quanti = (h: string, c: string) => h.split(`class="esp-v ${c}`).length - 1
+  assert.deepEqual([quanti(con, 'zeta'), quanti(con, 'mano'), quanti(con, 'sbuffo')], [6, 2, 6])
+  // The sleeper loses its «?», the new one keeps it; the «!» stays.
+  assert.equal(con.split('class="nuvola-v"').length - 1, 2)
+  assert.equal(con.split('>!</text>').length, senza.split('>!</text>').length)
+  assert.ok(con.includes('dozed off') && con.includes('hand up, just finished') && con.includes('more than 30 minutes'))
+  // Off: none of it, not even in the legend.
+  assert.ok(!/esp-v|esp-l|dozed|smok|hand up/.test(senza))
+  assert.equal(senza.split('class="nuvola-v"').length - 1, 4)
+  // Same size, same places.
+  const misure = (h: string) => [...h.matchAll(/viewBox="0 0 (?:340|900) [\d.]+"|class="anello" x="[\d.]+" y="[\d.]+"/g)].map((m) => m[0])
+  assert.deepEqual(misure(con), misure(senza))
+  const lista = V.ufficio(q, NOW, { lista: true, mani: ['t-hal'] })
+  assert.ok(['dozed off', 'hand up, just finished', 'smoking'].every((t) => lista.includes(t)) && !lista.includes('esp-v'))
+  assert.ok(!/dozed|hand up|smoking/.test(V.ufficio(q, NOW, { lista: true, mani: ['t-hal'], espressioni: false })))
+})
+
+test('the switch of the office faces: on by default, kept in the panel storage, and only transform and opacity move', async () => {
+  const { sezioneEspressioni, CHIAVE_ESPRESSIONI } = await import('../panel/espressioni.js')
+  const dati: Record<string, unknown> = {}, visti: boolean[] = []
+  const storage = { get: async (k: string) => dati[k], set: async (k: string, v: unknown) => void (dati[k] = v) }
+  const s = await sezioneEspressioni({ storage, cambiate: (v: boolean) => visti.push(v) } as any)
+  assert.ok(s.vedi && s.sezione.disegna().includes(' checked'))
+  assert.equal(s.sezione.cambia({ dataset: { pref: 'espressioni' }, checked: false } as any), true)
+  assert.deepEqual([dati[CHIAVE_ESPRESSIONI], visti], [false, [false]])
+  assert.equal((await sezioneEspressioni({ storage, cambiate: () => {} } as any)).vedi, false)
+  assert.equal((await sezioneEspressioni({ storage: { get: async () => { throw new Error('no') } }, cambiate: () => {} } as any)).vedi, true)
+  const css = readFileSync(new URL('../panel/regia.css', import.meta.url), 'utf8')
+  for (const nome of ['ronfa', 'saluta', 'fuma']) {
+    const corpo = new RegExp(`@keyframes ${nome} \\{(.*)\\}\\n`).exec(css)![1]
+    assert.deepEqual([...corpo.matchAll(/([a-z-]+):/g)].map((m) => m[1]).filter((p) => p !== 'transform' && p !== 'opacity'), [])
+  }
+})
+
+// ---------- the failed runs: never twice, and nothing of when the notifications were off ----------
+
+const fallito = (automazione: string, minuto: number) => ({ id: `${automazione}-${minuto}`, automazione, nome: automazione, bot: 'Uno', perche: 'spedizione' as const, quando: NOW + minuto * MIN })
+/** From one round to the next through the storage, as the worker does. */
+const avanti = (stato: any, giri: any[], minuto: number, attivi = true) => falliteNuove(stato && statoFalliteDa(JSON.parse(JSON.stringify(stato))), giri, NOW + minuto * MIN, attivi)
+
+test('a failure already said is not said again however many others fail after it, and the memory stays bounded', () => {
+  // A fails once, B every minute. Orca gives the last 100 runs, and the last run of A is kept beside them.
+  let stato = avanti(null, [], 0).stato
+  const diA: number[] = [], deB: any[] = []
+  let massimo = 0, dette = 0
+  for (let m = 1; m <= 1500; m++) {
+    if (m > 1) deB.push(fallito('B', m))
+    const r = avanti(stato, [...deB.slice(-100), fallito('A', 1)], m)
+    if (r.daDire.some((x) => x.nome === 'A')) diA.push(m)
+    dette += r.daDire.filter((x) => x.nome === 'B').reduce((n, x) => n + x.quante, 0)
+    massimo = Math.max(massimo, r.stato.viste.length)
+    stato = r.stato
+  }
+  assert.deepEqual(diA, [1])
+  assert.ok(massimo <= 600)
+  // Every failure of B is still counted, once (the last ones wait for their notification).
+  assert.equal(dette + stato.per.B.quante, 1499)
+  // What an earlier version kept, ids only, still counts as said.
+  const vecchio = statoFalliteDa({ dal: NOW, viste: ['A-1'], per: {}, nuove: [] })
+  assert.equal(falliteNuove(vecchio, [fallito('A', 1)], NOW + 5 * MIN).daDire.length, 0)
+})
+
+test('a failure while the notifications are off is marked but never sent, also once they are on again', () => {
+  const giri = [fallito('A', 1)]
+  let r = avanti(avanti(null, [], 0).stato, giri, 1)
+  assert.equal(r.daDire.length, 1)
+  giri.push(fallito('A', 2))
+  r = avanti(r.stato, giri, 2, false)
+  assert.deepEqual([r.daDire.length, r.stato.nuove.length], [0, 2])
+  // On again at minute 5; at 6 comes a reading with one more run, failed at 4, when they were still off.
+  r = avanti(r.stato, giri, 5)
+  assert.equal(r.daDire.length, 0)
+  giri.push(fallito('A', 4))
+  for (const m of [6, 11, 12, 13, 30]) {
+    r = avanti(r.stato, giri, m)
+    assert.deepEqual([m, r.daDire.length], [m, 0])
+  }
+  assert.equal(r.stato.nuove.length, 3)
+  // A new one is said, alone.
+  giri.push(fallito('A', 31))
+  r = avanti(r.stato, giri, 31)
+  assert.deepEqual(r.daDire.map((x) => x.quante), [1])
+  // One that was waiting its ten minutes when they were switched off is not sent later either.
+  giri.push(fallito('A', 33))
+  r = avanti(avanti(r.stato, giri, 33).stato, giri, 34, false)
+  for (const m of [35, 45, 60]) {
+    r = avanti(r.stato, giri, m)
+    assert.equal(r.daDire.length, 0)
+  }
+})
+
+test('worker: switching the notifications off and on again sends neither the failed runs nor the long waits of meanwhile', async () => {
+  let ora = NOW, giri: any[] = []
+  const f = finte()
+  f.dip.adesso = () => ora
+  const lancia = f.dip.lancia
+  f.dip.lancia = async (e, a, ...r) => {
+    const c = a.filter((x) => x !== '--json').join(' ')
+    if (c === 'automations list') return JSON.stringify({ ok: true, result: { automations: cinque() } })
+    if (c.startsWith('automations runs')) return JSON.stringify({ ok: true, result: { runs: c.includes('--id') ? [] : giri } })
+    return lancia(e, a, ...r)
+  }
+  // Each switch is a restart with the same storage: the setting is read again at every round anyway.
+  let m = await monta(f, { notifications: true }, { 'sollecito.minuti': 0 })
+  const passa = async (notifications: boolean) => {
+    const salvato = structuredClone(m.host.data().storage)
+    await m.worker.deactivate()
+    m = await monta(f, { notifications }, salvato)
+  }
+  const giro = async (minuto: number) => {
+    ora = NOW + minuto * MIN
+    return m.worker.request('regia.aggiorna')
+  }
+  await giro(0)
+  giri = [corsa(1, 'dispatch_failed', -1, { id: 'on-1' })]
+  await giro(1)
+  assert.equal(avvisiCon(m.host, 'automation').length, 1)
+  await passa(false)
+  giri = [corsa(1, 'dispatch_failed', -2, { id: 'off-1' }), ...giri]
+  assert.equal((await giro(2)).falliteNuove, 2)
+  assert.equal(m.host.callsOf('notifications.show').length, 0)
+  await passa(true)
+  // Still marked on the tab, and not sent when the ten minutes are over.
+  for (const minuto of [3, 11, 12, 13]) assert.equal((await giro(minuto)).falliteNuove, 2)
+  assert.equal(avvisiCon(m.host, 'automation').length, 0)
+  await m.worker.deactivate()
+  // The same for the waits: past their time while off, they are not sent once on again.
+  m = await monta(finte(), { notifications: false }, {})
+  assert.ok((await m.worker.request('regia.aggiorna')).sollecito)
+  await passa(true)
+  assert.ok((await giro(0)).sollecito)
+  assert.equal(avvisiCon(m.host, 'waited on you').length, 0)
 })

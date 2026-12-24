@@ -727,7 +727,7 @@ export function soloAutomazione(a: Grezzo): Grezzo {
 }
 
 /** Di un giro di un'automazione, solo com'è andato: non l'evento che l'ha fatto partire né quello che ha scritto l'agente. */
-export const soloCorsa = (r: Grezzo): Grezzo => ({ automationId: r?.automationId, chatSessionId: r?.chatSessionId, status: r?.status, scheduledFor: r?.scheduledFor, startedAt: r?.startedAt, createdAt: r?.createdAt, ...(r?.status === 'dispatch_failed' ? { perche: r?.perche ?? percheFallita(r?.error) } : {}) })
+export const soloCorsa = (r: Grezzo): Grezzo => ({ id: r?.id, automationId: r?.automationId, chatSessionId: r?.chatSessionId, status: r?.status, scheduledFor: r?.scheduledFor, startedAt: r?.startedAt, createdAt: r?.createdAt, ...(r?.status === 'dispatch_failed' ? { perche: r?.perche ?? percheFallita(r?.error) } : {}) })
 
 /**
  * Perché un giro non è partito, in una parola nostra: l'errore di Orca può ripetere l'evento o il prompt, e il suo testo non
@@ -795,6 +795,16 @@ export function normaAutomazioni(lista: Grezzo[], corse: Grezzo[] = []): Quadro[
       ...(guasti[0] ? { guasto: guasti[0] } : {}),
       fallite: guasti.flatMap((x) => (x.quando === null ? [] : [x.quando]))
     }
+  })
+}
+
+/** I giri falliti che si conoscono, coi nomi dell'automazione e del suo bot. Un giro senza id si riconosce dalla sua ora. */
+export function giriFalliti(automazioni: Quadro['automazioni'], corse: Grezzo[] = [], bot: Bot[] = []): GiroFallito[] {
+  const nota = new Map(automazioni.map((a) => [a.id, a]))
+  return corse.flatMap((r) => {
+    const x = esitoDi(r), a = nota.get(String(r?.automationId ?? '').slice(0, 64))
+    if (x?.stato !== 'fallita' || !a) return []
+    return [{ id: String(r.id ?? `${a.id}:${x.quando}`).slice(0, 80), automazione: a.id, nome: a.nome, bot: bot.find((b) => b.id === a.botId)?.nome ?? '', perche: x.perche ?? 'spedizione', quando: x.quando }]
   })
 }
 
@@ -887,6 +897,9 @@ export type ServerLetto = ServerNoto & { letto: boolean; ok: boolean; intero: bo
 /** Una consegna di orchestrazione, per terminale: com'è andata. */
 export type Operaio = { terminale: string; stato: 'lavoro' | 'aspetta' | 'finito' | 'errore' }
 
+/** Un giro fallito: quale, di quale automazione e bot, e il motivo in una parola nostra (mai il testo dell'errore). */
+export type GiroFallito = { id: string; automazione: string; nome: string; bot: string; perche: NonNullable<EsitoAutomazione['perche']>; quando: number | null }
+
 export type ParteCli = {
   bot: Bot[]
   schede: Scheda[]
@@ -895,6 +908,8 @@ export type ParteCli = {
   conversazioni?: Conversazione[]
   automazioniIgnote?: true
   operai?: Operaio[]
+  /** I giri falliti delle automazioni, per gli avvisi del worker: nel quadro non vanno. */
+  giriFalliti?: GiroFallito[]
   parziale?: { secondi: number; da: number }
   server?: ServerLetto[]
   ordine?: string[]
@@ -1184,6 +1199,7 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
   })
   // La chat che si apre premendo il bot. Gli id vengono da `bot item list` (la chat dell'item) e da `worktree ps` (la sessione
   // dell'agente nella casa del bot, o quella da cui è partito un suo worker): gli stessi che vuole `bot chats open`.
+  const falliti = new Set(normaOperai(grezza.operai).filter((o) => o.stato === 'errore').map((o) => o.terminale))
   bot.forEach((b, k) => {
     const casaBot = schede.findIndex((s) => regole[k].diQui(s) && s.progetto === 'Bots' && (s.bot === b.nome || s.nome === b.nome))
     const sue = casaBot < 0 ? [] : schede[casaBot].agenti.map((a, j) => ({ a, chat: sessioneDiAgente(agentiGrezzi(casaBot)[j]) })).filter((x) => !x.a.worker)
@@ -1193,16 +1209,20 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
       ...sue.filter((x) => x.a.stato === 'aspetta te').map((x) => ({ chat: x.chat, da: x.a.da }))
     ]).sort((x, y) => (x.da ?? Number.MAX_VALUE) - (y.da ?? Number.MAX_VALUE))[0]
     const recenti = (lista: { chat: string; da: number | null }[]) => lista.sort((x, y) => (y.da ?? 0) - (x.da ?? 0))[0]
+    // La chat del bot che ha avviato uno dei suoi worker (`quali`), dal più recente.
+    const madreDi = (quali: (a: Scheda['agenti'][number]) => boolean) =>
+      recenti(buone(schede.flatMap((s, i) => s.agenti.flatMap((a, j) => {
+        const g = agentiGrezzi(i)[j]
+        return quali(a) && padrone.get(g) === b.id ? [{ chat: chatMadre(sessioneDelRiquadro(g?.parentPaneKey)), da: a.da }] : []
+      }))))
+    const guasta = madreDi((a) => a.stato === 'errore' || (a.terminale !== null && falliti.has(a.terminale)))
     // Lavora una sua chat; se no, quella che ha avviato un worker che lavora; se no, quella dell'item di cui si aspetta la consegna.
     const lavora =
       recenti(buone(sue.filter((x) => x.a.stato === 'al lavoro').map((x) => ({ chat: x.chat, da: x.a.da })))) ??
-      recenti(buone(schede.flatMap((s, i) => s.agenti.flatMap((a, j) => {
-        const g = agentiGrezzi(i)[j]
-        return a.stato === 'al lavoro' && padrone.get(g) === b.id ? [{ chat: chatMadre(sessioneDelRiquadro(g?.parentPaneKey)), da: a.da }] : []
-      })))) ??
+      madreDi((a) => a.stato === 'al lavoro') ??
       recenti(buone(b.item.filter((i) => i.consegne.some((c) => c.stato === 'working')).map((i) => ({ chat: i.chat, da: i.ultimaAttivita }))))
-    const scelta = aspetta ?? lavora
-    if (scelta) b.apre = { chat: scelta.chat, perche: aspetta ? 'aspetta' : 'lavora' }
+    const scelta = aspetta ?? guasta ?? lavora
+    if (scelta) b.apre = { chat: scelta.chat, perche: aspetta ? 'aspetta' : guasta ? 'errore' : 'lavora' }
   })
   const nomeDelBot = new Map(bot.map((b) => [b.id, b.nome]))
   const titoloSessione = new Map((grezza.schede ?? []).flatMap((w) => w?.agents ?? []).map((g: Grezzo) => [sessioneDiAgente(g), String(g?.taskTitle || g?.conversationName || '')]))
@@ -1264,7 +1284,7 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
     quando: ms(m.created_at)
   }))
 
-  return { bot, schede, automazioni, messaggi, ...(conversazioni.length ? { conversazioni } : {}), ...(ignote.length ? { automazioniIgnote: true as const } : {}), operai: normaOperai(grezza.operai), ...(grezza.server ? { server: grezza.server } : {}), ...(grezza.parziale ? { parziale: grezza.parziale } : {}), ...(grezza.ordine?.length ? { ordine: grezza.ordine } : {}) }
+  return { bot, schede, automazioni, messaggi, ...(conversazioni.length ? { conversazioni } : {}), ...(ignote.length ? { automazioniIgnote: true as const } : {}), operai: normaOperai(grezza.operai), giriFalliti: giriFalliti(automazioni, grezza.corse, bot), ...(grezza.server ? { server: grezza.server } : {}), ...(grezza.parziale ? { parziale: grezza.parziale } : {}), ...(grezza.ordine?.length ? { ordine: grezza.ordine } : {}) }
 }
 
 /**
@@ -2130,7 +2150,14 @@ export function componi(x: Ingressi): Quadro {
     }))
   }
   // Gli agenti che ogni bot ha avviato: worker, agenti nei suoi spazi di lavoro, sub-agenti delle sue sessioni.
-  bot = bot.map((b) => ({ ...b, ...figliDi(b, progetti, cli?.operai ?? []) }))
+  // `worktree ps` non dice mai «errore»: di un agente fermo la cui consegna è fallita lo dice `worker-list`, e vale anche nell'Office.
+  const falliti = new Set((cli?.operai ?? []).filter((o) => o.stato === 'errore').map((o) => o.terminale))
+  if (falliti.size) progetti = progetti.map((p) => ({ ...p, agenti: p.agenti.map((a) => (!a.bot && a.terminale && falliti.has(a.terminale) && (a.stato === 'finito' || a.stato === 'fermo') ? { ...a, stato: 'errore' } : a)) }))
+  bot = bot.map((b) => {
+    const sua = figliDi(b, progetti, cli?.operai ?? [])
+    const errori = sua.figli.filter((f) => f.stato === 'errore').length + progetti.flatMap((p) => p.agenti).filter((a) => a.bot && a.stato === 'errore' && a.server === b.server?.via && a.nome.toLowerCase() === b.nome.toLowerCase()).length
+    return { ...b, ...sua, ...(errori ? { errori } : {}) }
+  })
   const automazioni = cli?.automazioni ?? (x.api.automazioni ? normaAutomazioni(x.api.automazioni) : [])
 
   const attese: Attesa[] = []
@@ -2230,9 +2257,21 @@ export function componi(x: Ingressi): Quadro {
  * cinque) e quelle di oggi: «Regia · 3 to decide · 1 today». Una parte a zero non si scrive. Le parole sono in testi.ts.
  */
 export function voceBarra(q: Quadro, nome = NOME, lingua: LinguaPannello = 'en'): VoceBarra {
-  const v = voceDi(q, nome, lingua)
+  const v = conSollecito(voceDi(q, nome, lingua), q, lingua)
   // Non risponde più niente.
   return EDIZIONE.testi && !q.fonti.cli.ok && !q.fonti.motore.ok ? { ...v, tooltip: EDIZIONE.testi.nessuna } : v
+}
+/**
+ * Qualcosa aspetta da più del tempo scelto nelle preferenze: la voce diventa rossa (ambra lo è già appena c'è qualcosa in
+ * coda) e dice da quanto. Con i dati fermi no: quanto aspetta non si sa più.
+ */
+function conSollecito(v: VoceBarra, q: Quadro, lingua: LinguaPannello): VoceBarra {
+  if (!q.sollecito || !q.fonti.cli.ok) return v
+  const P = parole(lingua), t = P.tempo(q.quando - q.sollecito.dal), frase = q.sollecito.titolo
+  const prima = P.riga(corto(q.sollecito.chi, 24), P.daQuanto(corto(Object.hasOwn(P.frasi, frase) ? P.frasi[frase] : frase, 40), t))
+  const righe = v.tooltip.split('\n')
+  while (righe.length && [prima, ...righe].join('\n').length > MASSIMO_RIQUADRO) righe.pop()
+  return { text: `${v.text} · ${P.piuVecchia(t)}`, tone: 'danger', tooltip: [prima, ...righe].join('\n').slice(0, MASSIMO_RIQUADRO) }
 }
 type VoceBarra = { text: string; tone: 'warning' | 'neutral' | 'danger'; tooltip: string }
 function voceDi(q: Quadro, nome: string, lingua: LinguaPannello): VoceBarra {
@@ -2257,7 +2296,7 @@ function voceDi(q: Quadro, nome: string, lingua: LinguaPannello): VoceBarra {
   if (!q.fonti.motore.ok && !q.fonti.motore.spento) {
     const da = q.fonti.motore.aggiornato ? oraDi(q.fonti.motore.aggiornato) : ''
     const avviso = `${P.fermaDa(ferma, da)}\n${ferma.riavvia}`
-    const resto = voceBarra({ ...q, fonti: { ...q.fonti, motore: { ...q.fonti.motore, ok: true } } }, nome, lingua)
+    const resto = voceDi({ ...q, fonti: { ...q.fonti, motore: { ...q.fonti.motore, ok: true } } }, nome, lingua)
     const coda = n || oggi ? resto.tooltip.split('\n') : []
     while (coda.length && [avviso, ...coda].join('\n').length > MASSIMO_RIQUADRO) coda.pop()
     return { text: [nome, ferma.fermaBreve, n ? P.daDecidere(n) : '', oggi ? P.oggi(oggi) : ''].filter(Boolean).join(' · '), tone: 'danger', tooltip: [avviso, ...coda].join('\n').slice(0, MASSIMO_RIQUADRO) }
@@ -2289,6 +2328,12 @@ export const MASSIMO_RIQUADRO = 256
  */
 const diServer = (via: string | null | undefined): string => (via ? `"${via}"` : '')
 const DI_SERVER = /^"([^"]+)"(item|agente):/
+
+/** Il server di una chiave (vuoto: questo computer), e la chiave senza. */
+export const chiaveServer = (chiave: string): { via: string; resto: string } => {
+  const via = DI_SERVER.exec(chiave)?.[1] ?? ''
+  return { via, resto: via ? chiave.slice(via.length + 2) : chiave }
+}
 
 /** I server abbinati letti in un giro: `ok` hanno risposto (le loro chat ci sono), `interi` ci sono anche gli item di ogni loro bot. */
 export type ServerAscoltati = { ok: ReadonlySet<string>; interi: ReadonlySet<string> }

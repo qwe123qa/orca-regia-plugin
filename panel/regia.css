@@ -69,6 +69,8 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 .viste button.amb[aria-selected="true"] { color: var(--ambra); border-color: var(--ambra); }
 .viste .conta { margin-left: 6px; color: var(--testo); font-variant-numeric: tabular-nums; }
 .viste button.amb .conta { color: inherit; }
+.viste button.amb.guasto, .viste button.amb.guasto[aria-selected="true"] { color: var(--rosso); }
+.viste button.amb.guasto[aria-selected="true"] { border-color: var(--rosso); }
 .viste .p { color: var(--spento); }
 
 /* I segni dei fornitori. Dove le regole del marchio lo permettono, il segno della CLI (il «>_» di Codex, il
@@ -693,6 +695,24 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 @keyframes dondola { 50% { transform: translateY(calc(-2 * var(--u))); } }
 @keyframes entra { from { opacity: 0; transform: translateY(26px); } }
 @keyframes esce-a { to { opacity: 0; transform: translateY(26px); } }
+/* Le espressioni (espressioni.js), nello strato sopra la mappa: gli Zzz di chi aspetta da troppo, la mano di chi ha appena
+   finito, il fumo di chi è in errore. Solo transform e opacity; senza animazioni restano ferme e intere, dove sono. */
+.avatar.quieta.dorme, .avatar.quieta.mano { opacity: 1; }
+.avatar.quieta.dorme { --c: var(--ambra); } .avatar.quieta.mano { --c: var(--verde); }
+.strato .esp-v { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--lw) * var(--u)); height: calc(var(--lh) * var(--u)); color: var(--ambra); }
+.esp-v svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.esp-v path { fill: currentColor; stroke: var(--sup); stroke-width: 1.6; paint-order: stroke; }
+.strato .esp-v.zeta { animation: ronfa 2.4s ease-in-out infinite; }
+.strato .esp-v.z1 { animation-delay: 0.35s; } .strato .esp-v.z2 { animation-delay: 0.7s; }
+.strato .esp-v.mano { color: var(--verde); transform-origin: 50% 100%; animation: saluta 0.9s ease-in-out infinite alternate; }
+.strato .esp-v.sbuffo { color: var(--tenue); animation: fuma 2.4s linear infinite; }
+.strato .esp-v.f0 { color: color-mix(in srgb, var(--rosso) 45%, var(--tenue)); }
+.strato .esp-v.f1 { animation-delay: -0.8s; } .strato .esp-v.f2 { animation-delay: -1.6s; }
+@keyframes ronfa { 0%, 100% { opacity: 0.55; transform: translateY(calc(1 * var(--u))); } 50% { opacity: 1; transform: translateY(calc(-1 * var(--u))); } }
+@keyframes saluta { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+@keyframes fuma { 0% { opacity: 0; transform: translateY(calc(3 * var(--u))) scale(0.6); } 35%, 60% { opacity: 1; } 100% { opacity: 0; transform: translateY(calc(-3 * var(--u))) scale(1.1); } }
+.esp-l { width: 10px; height: 10px; flex: none; color: var(--c); }
+.esp-l path { fill: currentColor; }
 /* I messaggi: una scia appena visibile tra i due avatar, e una luce che la percorre. */
 .impulso { --c: var(--blu); pointer-events: none; }
 .impulso.aspetta { --c: var(--ambra); }
@@ -766,6 +786,8 @@ h2 + .zona { border-top: 0; padding-top: 0; }
 .piede .scr { flex: 1; min-width: 0; background: var(--riga-piede); padding: 2px 8px; color: var(--menta); display: flex; align-items: center; gap: 0.6ch; white-space: nowrap; }
 .piede .scr span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .piede .scr i { flex: none; width: 7px; height: 13px; background: var(--menta); animation: lamp 1s linear infinite; }
+.piede .scr:has(.tardi) { background: color-mix(in srgb, var(--ambra) 22%, var(--riga-piede)); color: var(--ambra); box-shadow: 0 0 0 1px var(--ambra) inset; }
+.piede .scr .c-errore { color: var(--rosso); }
 .piede .orol { color: var(--tenue); font-variant-numeric: tabular-nums; }
 @keyframes lamp { 0%, 49.99% { opacity: 1; } 50%, 100% { opacity: 0; } }
 
@@ -788,6 +810,7 @@ main { padding-top: 18px; }
 .legenda.fili { font-size: 10.5px; gap: 2px 12px; margin-top: 8px; opacity: 0.85; }
 .bots { gap: 9px 16px; }
 .bot { padding: 16px 14px 12px; }
+.bot:not(.previsto, .chiusa) { padding-top: 13px; }
 .bot-nome { font-size: 15px; }
 .bot-cosa { color: var(--tenue); font-size: 11px; -webkit-line-clamp: 2; }
 /* La scheda tecnica: una nota, non il centro. Etichette grigie, valori chiari, niente righe vuote. */
@@ -1080,6 +1103,7 @@ button.fin:hover { background: var(--pan2); }
 .carta.anche-lavoro, .carta.viva.anche-lavoro { box-shadow: 4px 0 0 0 var(--blu) inset, 0 0 0 1px var(--c) inset, 0 0 20px -5px var(--c); }
 .nodo rect.anche-l, .nodo.acceso rect.anche-l { fill: var(--blu); stroke: none; filter: none; pointer-events: none; }
 .nodo .ruolo.anche, .nodo.acceso .ruolo.anche { fill: var(--blu); font-weight: 600; }
+.nodo .ruolo.anche.c-errore, .nodo.acceso .ruolo.anche.c-errore { fill: var(--rosso); }
 .avatar.anche-lavoro .schermo { fill: var(--blu); filter: drop-shadow(0 0 3px var(--blu)); }
 .pip-l.anche-l { box-shadow: -3px 0 0 var(--blu); margin-left: 3px; }
 
@@ -1143,3 +1167,6 @@ button.fin:hover { background: var(--pan2); }
 .auto.spenta .auto-nome, .auto.spenta td { color: var(--tenue); }
 .auto-esito { white-space: nowrap; }
 .auto-perche code { font: inherit; overflow-wrap: anywhere; user-select: all; }
+
+/* Quanti errori ci sono, sotto le figure di chi passa il lavoro a chi. */
+.errori-tot { margin: 8px 0 0; font-weight: 700; font-size: 12px; }

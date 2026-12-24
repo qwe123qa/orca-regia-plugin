@@ -45,8 +45,12 @@ export const ZH_TW = {
     message: due('則訊息'),
     messageToday: due('則今日訊息'),
     openItem: due('個未完成項目'),
-    idleTab: due('個閒置分頁'),
-    tab: due('個分頁'),
+    // What `worktree ps` lists: 分支 for a git project; 工作區 (Orca's own word) when it is a folder, or some of each.
+    idleBranch: due('個閒置分支'),
+    branch: due('個分支'),
+    idleWorkspace: due('個閒置工作區'),
+    workspace: due('個工作區'),
+    error: due('個錯誤'),
     subAgent: due('個子代理程式'),
     otherBot: due('個其他機器人'),
     worker: due('個工作者'),
@@ -132,7 +136,9 @@ export const ZH_TW = {
     today: (n) => `今天 ${n} 項`,
     nothing: '沒有待決定的事',
     goTo: (laCoda) => `前往${laCoda}`,
-    working: (n) => `${n} 個工作中`
+    working: (n) => `${n} 個工作中`,
+    // How long the oldest one has waited, past the time of the preferences.
+    waiting: (d) => `最久已等 ${d}`
   },
   schede: { overview: '總覽', queue: '佇列', flows: '流程', office: '辦公室', overlaps: '重疊', automations: '自動化', hierarchy: '階層' },
 
@@ -232,14 +238,15 @@ export const ZH_TW = {
     ariaLabel: (centro, bot, worker) => `工作流程：你、${centro ? `${centro}、` : ''}${bot}、${worker}、PR。節點可以點擊。`,
     legend: {
       waiting: '等你處理',
+      error: '錯誤',
       active: '目前有活動',
       done: '已完成',
       quiet: '安靜的管道',
       soon: '即將加入',
       subAgent: '子代理程式'
     },
-    helpDirect: '你直接跟機器人對話，所以連線從你直達每個機器人：機器人或它的工作者在工作時是藍色，有事等你處理時是琥珀色。兩側的「佇列」和「辦公室」只是進入該分頁的捷徑，工作不會經過它們。',
-    help: (nota) => `點擊機器人會開啟等你處理的聊天（有好幾個時開等最久的），沒有的話開它正在工作的聊天，再沒有才開 Home 聊天；點擊工作者會開啟它的終端機，點擊辦公室會進入該檢視。將滑鼠移到上面可查看數字：${nota}左上角的實心數字是它啟動且目前有活動（工作中、等待中或失敗）的代理程式數量。每個工作者有自己的卡片，以連線接到它的機器人；掛在卡片下方的小圓點是子代理程式：工作時閃爍，完成後變淡。如果機器人有事等你處理，同時又在工作，兩種狀態都會顯示，琥珀色卡片會帶有藍色邊框。虛線流向接收工作的一方；在安靜的連線上，小方塊標出接收方。`,
+    helpDirect: '你直接跟機器人對話，所以連線從你直達每個機器人：機器人或它的工作者在工作時是藍色，有事等你處理時是琥珀色，出錯時是紅色。兩側的「佇列」和「辦公室」只是進入該分頁的捷徑，工作不會經過它們。',
+    help: (nota) => `點擊機器人會開啟等你處理的聊天（有好幾個時開等最久的），沒有的話開啟動了出錯工作者的聊天，再來是它正在工作的聊天，再沒有才開 Home 聊天；點擊工作者會開啟它的終端機，點擊辦公室會進入該檢視。將滑鼠移到上面可查看數字：${nota}左上角的實心數字是它啟動且目前有活動（工作中、等待中或失敗）的代理程式數量。每個工作者有自己的卡片，以連線接到它的機器人；掛在卡片下方的小圓點是子代理程式：工作時閃爍，完成後變淡。如果機器人有事等你處理，同時又在工作，兩種狀態都會顯示，琥珀色卡片會帶有藍色邊框。虛線流向接收工作的一方；在安靜的連線上，小方塊標出接收方。`,
     helpMsg: (lead) => `機器人右上角的「N 則」是今天與 ${lead} 之間的訊息數；`
   },
 
@@ -392,6 +399,7 @@ export const ZH_TW = {
     cannotRead: (perche) => `${perche}：無法讀取模型、推理強度、上下文和快取。`,
     cliDown: 'Orca CLI 沒有回應：只顯示狀態檔回報的這個機器人的工作階段。CLI 恢復後，項目、工作者和自動化就會回來。',
     rows: { now: '目前', items: '項目', spawned: '已啟動', next: '接下來', said: '最近說' },
+    failedWorker: (nome) => `${nome} 出錯，還沒恢復`,
     followingWorker: (titolo, dur) => `正在跟進工作者「${titolo}」${dur ? `，已 ${dur}` : ''}`,
     inProgressTitle: (titolo) => `進行中：${titolo}`,
     lastRequest: (ago) => `<span class="muto">上一個要求${ago ? `（${ago}）` : ''}：</span>`,
@@ -505,6 +513,16 @@ export const ZH_TW = {
     note: '「對話」列出機器人每個未關閉聊天室的最新一問一答，點擊即可開啟該聊天。只有 Orca 標明是真人提出的才寫「你」；已經沒在執行的聊天，Orca 不會記錄是誰問的。代理程式之間的郵件顯示主旨和第一行，名稱是推斷出來的：Orca 的郵件只記錄終端機和工作階段。'
   },
 
+  espressioni: {
+    asleep: '打瞌睡了',
+    asleepFor: (d) => `等你 ${d}，打瞌睡了`,
+    handUp: '剛完成，舉手',
+    smoking: '頭上冒煙',
+    legend: { asleep: '打瞌睡：等你太久', handUp: '舉手：剛完成', smoking: '冒煙：錯誤' },
+    help: (n) => `等你超過 ${n} 分鐘的會打瞌睡；剛完成工作的會舉手一分鐘；出錯的頭上會冒煙，直到錯誤消失。`,
+    prefsHead: '辦公室',
+    show: '辦公室表情與動作'
+  },
   ufficio: {
     workingFor: (d) => `工作中 · ${d}`,
     waitingFor: (d) => `已等待 ${d}`,
@@ -537,14 +555,14 @@ export const ZH_TW = {
     notes: {
       cliOff: {
         cli: '狀態來自 Orca CLI。代理程式的頭像由它的名稱產生。',
-        api: 'Orca CLI 沒有回應：只顯示 Orca 回報的、有事情在進行的分頁。',
+        api: 'Orca CLI 沒有回應：只顯示 Orca 回報的、有事情在進行的工作區。',
         niente: '沒有任何資料來源回應。'
       },
       cliWithLast: '狀態檔沒有在更新：狀態來自 Orca CLI。模型、推理強度、上下文、快取和子代理程式是狀態檔最後提供的值，標示為「未更新」；CLI 看不到的代理程式會保留最後的狀態，並以淡色顯示。',
       full: {
         motore: '進度條是已用上下文占模型視窗的比例；達到 60% 變琥珀色，達到 80% 變紅色。快取顯示距離到期還有多久。狀態檔只為 Claude Code 工作階段提供模型、推理強度、上下文和快取：其他代理程式沒有這些資料。代理程式的頭像由它的名稱產生。',
         cli: '狀態檔沒有在更新：狀態來自 Orca CLI，並包含編排工作者的模型；缺少推理強度、上下文、快取和子代理程式。',
-        api: '狀態檔和 CLI 都沒有回應：只顯示 Orca 回報的、有事情在進行的分頁。',
+        api: '狀態檔和 CLI 都沒有回應：只顯示 Orca 回報的、有事情在進行的工作區。',
         niente: '沒有任何資料來源回應。'
       }
     }
@@ -719,7 +737,7 @@ export const ZH_TW = {
     askedYou: (bot) => `${bot} 直接向你提問`,
     wroteTo: (da, a) => `${da} 寫給了 ${a}`,
     through: (nomi) => `而沒有經過 ${nomi}`,
-    help: '團隊是根據 Regia 已經讀取的資訊提出的，依據由強到弱為：在同一個群組聊天裡的機器人、互相寫過訊息的機器人、在同一個專案裡有分頁的機器人、在同一台電腦上的機器人。只有在依據充分時（一個群組聊天，或兩組各自內部通訊的機器人）才會將機器人分開；否則所有機器人都在同一個團隊裡。你重新命名過，或移入移出過機器人的團隊，從那時起就由你管理，建議方案不會再改動它。在階層裡，第一層是你；機器人向所屬團隊裡上一層的機器人回報。「規則之外」會列出本應透過負責人、卻直接向你提出未解決問題的機器人，以及兩個不應互相寫訊息的機器人之間的訊息（只包括上次儲存階層之後的訊息）。這裡的一切都儲存在外掛的儲存空間裡；在你確認「套用到機器人」之前，不會有任何內容送達機器人。',
+    help: '團隊是根據 Regia 已經讀取的資訊提出的，依據由強到弱為：在同一個群組聊天裡的機器人、互相寫過訊息的機器人、在同一個專案裡有工作區的機器人、在同一台電腦上的機器人。只有在依據充分時（一個群組聊天，或兩組各自內部通訊的機器人）才會將機器人分開；否則所有機器人都在同一個團隊裡。你重新命名過，或移入移出過機器人的團隊，從那時起就由你管理，建議方案不會再改動它。在階層裡，第一層是你；機器人向所屬團隊裡上一層的機器人回報。「規則之外」會列出本應透過負責人、卻直接向你提出未解決問題的機器人，以及兩個不應互相寫訊息的機器人之間的訊息（只包括上次儲存階層之後的訊息）。這裡的一切都儲存在外掛的儲存空間裡；在你確認「套用到機器人」之前，不會有任何內容送達機器人。',
     treeTeam: (nome, n) => `團隊 ${nome}：${n}`,
     treeNoLevel: '沒有層級',
     treeReportsTo: (nomi) => `向 ${nomi} 回報`,
@@ -761,6 +779,13 @@ export const ZH_TW = {
     button: '[ 偏好設定 ]',
     title: '面板偏好設定'
   },
+  sollecito: {
+    label: '等你處理多久後提醒',
+    minutes: (n) => `${n} 分鐘`,
+    off: '關閉',
+    hint: '超過這段時間會變色，並發一次桌面通知（在外掛設定關閉通知時只變色）。',
+    failed: (reason) => `提醒時間沒有儲存：${reason}`
+  },
   lingua: {
     label: '語言',
     names: { en: 'English', 'zh-TW': '繁體中文', orca: '跟隨 Orca' },
@@ -787,12 +812,13 @@ export const ZH_TW = {
       [/^the bot that asked$/, () => '提問的機器人'],
       [/^The chosen bot$/, () => '所選的機器人'],
       [/^The panel sent an invalid (?:choice|confirmation): nothing was sent\.$/, () => '面板送出的內容無效：沒有傳送任何內容。'],
-      [/^The panel sent an invalid (?:choice of bot|choice of server|language|hierarchy|list of teams): nothing changed\.$/, () => '面板送出的內容無效：沒有任何變更。'],
+      [/^The panel sent an invalid (?:choice of bot|choice of server|language|reminder|hierarchy|list of teams): nothing changed\.$/, () => '面板送出的內容無效：沒有任何變更。'],
       [/^That is not one of Orca's bots: nothing changed\.$/, () => '那不是 Orca 的機器人：沒有任何變更。'],
       [/^One of those is not one of Orca's bots: nothing changed\.$/, () => '其中有一個不是 Orca 的機器人：沒有任何變更。'],
       [/^That is not one of Orca's paired servers: nothing changed\.$/, () => '那不是 Orca 的已配對伺服器：沒有任何變更。'],
       [/^Cannot save the choice of bot: ([\s\S]*)$/, (x) => `無法儲存所選的機器人：${x}`],
       [/^Cannot save the choice of server: ([\s\S]*)$/, (x) => `無法儲存所選的伺服器：${x}`],
+      [/^Cannot save the reminder: ([\s\S]*)$/, (x) => `無法儲存提醒時間：${x}`],
       [/^Cannot save the language: ([\s\S]*)$/, (x) => `無法儲存語言：${x}`],
       [/^Cannot save the hierarchy: ([\s\S]*)$/, (x) => `無法儲存階層：${x}`],
       [/^Cannot save the teams: ([\s\S]*)$/, (x) => `無法儲存團隊：${x}`],
