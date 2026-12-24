@@ -1,13 +1,12 @@
 // The text table of the panel: every sentence, label, tooltip and status word a person reads lives
 // here, in English, the base language. The views (viste.js) and the glue (regia.js) take all their text from `T`.
 // A language is another object with the same keys (strings, or functions that return strings when the text holds
-// values): Simplified Chinese is in testi.zh.js, Traditional Chinese (Taiwan) in testi.zh-TW.js. A key a language does not have falls back to English.
+// values): Traditional Chinese (Taiwan) is in testi.zh-TW.js. A key a language does not have falls back to English.
 // `T` is one object for the whole panel and `impostaLingua` refills it in place, so a module that keeps `T` or one of
 // its sections (`const G = T.gerarchia`) reads the new language at its next use, with no reload. A module must not
 // keep a single string of it in a constant, though: a string does not change by itself.
 // Plural pairs are `[one, many]`, used as `plurale(n, ...T.n.agent)`.
 import { EDIZIONE } from './edizione.js'
-import { ZH } from './testi.zh.js'
 import { ZH_TW } from './testi.zh-TW.js'
 
 const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -119,20 +118,10 @@ const TESTI = {
 
   // The scoreboard on top of every view, and the line at the bottom.
   tabellone: {
-    clearFilter: ' (click to clear the filter)',
-    ofWorking: (n, di) => `${n} of ${di} working now`,
-    working: 'working',
-    waiting: 'waiting',
-    errors: 'errors',
-    areWaiting: (x) => `${x} waiting on you`,
-    inError: (x) => `${x} in error`,
     other: 'other',
     openChat: 'Open its chat',
     openTerminal: 'Open its terminal',
-    noDetail: 'no detail',
-    clearOffice: 'clear the Office filter ✕',
-    showInOffice: 'show in Office ›',
-    moreInOffice: (n) => `and ${n} more in the Office`
+    noDetail: 'no detail'
   },
   piede: {
     toDecide: (n) => `${n} to decide`,
@@ -247,11 +236,10 @@ const TESTI = {
       done: 'done',
       quiet: 'quiet channel',
       soon: 'coming soon',
-      agentStarted: 'agent started by a bot',
       subAgent: 'sub-agent'
     },
     helpDirect: 'Lines go straight from you to each bot, because you talk to them directly: blue while the bot or its workers are at work, amber when something of that bot waits on you. The Queue and the Office at the sides are shortcuts to their views: no work passes through them.',
-    help: (nota) => `Click a bot for its chat, a worker for its terminal, the Office for its view. Hover for the numbers: ${nota}the filled number at its top left counts the agents it started that are active now (working, waiting or failed). The small nodes hanging under a bot are those agents: they pulse while working and fade when done. A bot that has something waiting on you and is working meanwhile says both, with a blue edge on its amber card. Dashes flow toward whoever receives the work; on a quiet wire the small square marks the receiver.`,
+    help: (nota) => `Click a bot for the chat that waits on you (the one waiting longest), else the one it is working in, else its Home chat; a worker for its terminal, the Office for its view. Hover for the numbers: ${nota}the filled number at its top left counts the agents it started that are active now (working, waiting or failed). Each worker has its own card, on a line from its bot; the small dots hanging under a card are its sub-agents: they pulse while working and fade when done. A bot that has something waiting on you and is working meanwhile says both, with a blue edge on its amber card. Dashes flow toward whoever receives the work; on a quiet wire the small square marks the receiver.`,
     helpMsg: (lead) => `«N msg» at a bot's top right counts today's messages with ${lead}; `
   },
 
@@ -285,6 +273,7 @@ const TESTI = {
     recommended: 'recommended',
     answerIn: (nome) => `answer in ${nome}'s chat`,
     goCard: (nome) => `go to ${nome}'s card`,
+    details: (cosa) => `Show the question: ${cosa}`,
     createBotBadge: 'Create bot card',
     createBotBody: (nome, bot, server, chat) => `This item mentions a Create bot card${nome ? ` for ${nome}` : ''}. Orca shows that card only in ${bot}'s chat${server ? ` on ${server}` : ''}${chat ? `, perhaps in “${chat}”` : ''}.`,
     openBotInOrca: (bot) => `Open ${bot} in Orca`,
@@ -548,8 +537,6 @@ const TESTI = {
     noAgents: 'No agents to show.',
     emptyRooms: 'Empty rooms',
     clickDesk: 'Clicking a desk takes Orca to that agent.',
-    onlyAria: (nome) => `${nome} only: clear the filter`,
-    only: 'only ✕',
     howToShow: 'How to show the office',
     map: 'map',
     list: 'list',
@@ -605,7 +592,6 @@ const TESTI = {
   sandbox: {
     room: 'Sandbox',
     inSandbox: 'in sandbox',
-    blocked: 'blocked',
     blockedN: (n) => `${n} blocked`,
     attempt: ['attempt', 'attempts'],
     run: ['run', 'runs'],
@@ -619,8 +605,6 @@ const TESTI = {
     clickRun: CLICK + 'the run',
     clickCardOrLock: CLICK + 'its card · the lock: the run',
     guestAria: (name) => `${name}, in the sandbox: open the run`,
-    tabAria: (who) => `${who} running third-party code in the sandbox: open the run`,
-    blockedAria: (attempts) => `${attempts} blocked by the sandbox: open the run`,
     roomSays: (runs, attempts) => `${runs} in the sandbox${attempts ? `, ${attempts} blocked` : ''}`,
     roomEmpty: 'Sandbox: nobody inside',
     roomAria: (says) => `${says}: open the run`,
@@ -656,15 +640,6 @@ const TESTI = {
     stopped: ' (not updated: the state file has stopped)',
     hover: (n, of) => `context ${n}%${of ? ` of ${of}` : ''}`,
     window: ['window', 'windows'],
-    windowIs: ['context window is', 'context windows are'],
-    badge80: 'context ≥80%',
-    badge60: '60-80%',
-    over80: (x) => `${x} at 80% or more`,
-    over60: (x) => `${x} between 60% and 80%`,
-    link: 'Context ›',
-    seeIn: (x) => `${x}: see it in Context`,
-    showIn: 'show in Context ›',
-    more: (n) => `and ${n} more in Context`,
     since: (stato, parola, d) => `${parola} for ${d}`,
     why: {
       noFile: 'no state file is set',
@@ -799,7 +774,6 @@ const TESTI = {
     refresh: '[ refresh ]',
     refreshTitle: 'Re-read every source now',
     views: 'Views',
-    glance: 'Agents at a glance',
     reading: 'reading the data…',
     loading: 'loading',
     workerDown: (motivo) => `The plugin’s worker is not answering (${motivo}). Try Refresh.`,
@@ -818,10 +792,10 @@ const TESTI = {
     button: '[ prefs ]',
     title: 'Panel preferences'
   },
-  // The language of the panel: the «EN / 简 / 繁» switch in the top bar (lingua.js).
+  // The language of the panel: a section of the «[ prefs ]» box (lingua.js).
   lingua: {
     label: 'Language',
-    names: { en: 'English', 'zh-CN': '简体中文 (Simplified Chinese)', 'zh-TW': '繁體中文（台灣） (Traditional Chinese, Taiwan)' },
+    names: { en: 'English', 'zh-TW': '繁體中文', orca: 'Follow Orca' },
     failed: (reason) => `The language was not saved: ${reason}`
   },
   // The few fixed phrases the worker writes into the data when it has nothing better (a permission request with no
@@ -856,13 +830,15 @@ const TESTI = {
   }
 }
 
-/** The languages of the panel, in the order of the switch. The first one is the base, complete language. */
-export const LINGUE = ['en', 'zh-CN', 'zh-TW']
-/** What the switch shows for each one. */
-export const SIGLE = { en: 'EN', 'zh-CN': '简', 'zh-TW': '繁' }
+/** The languages of the panel, in the order of the preference. The first one is the base, complete language. */
+export const LINGUE = ['en', 'zh-TW']
+/** The other choice of the preference: whatever language Orca is in. */
+export const SEGUI_ORCA = 'orca'
 export const linguaValida = (l) => typeof l === 'string' && LINGUE.includes(l)
+/** A choice as it may have been saved: Simplified Chinese, a choice of earlier versions, is now the Traditional one. Null: not a choice. */
+export const sceltaDiLingua = (l) => (l === 'zh-CN' ? 'zh-TW' : l === SEGUI_ORCA || linguaValida(l) ? l : null)
 /** The tables as they are written, before the fallback and the overrides: the tests compare them. */
-export const TABELLE = { en: TESTI, 'zh-CN': ZH, 'zh-TW': ZH_TW }
+export const TABELLE = { en: TESTI, 'zh-TW': ZH_TW }
 
 const aRami = (x) => typeof x === 'object' && x !== null && !Array.isArray(x)
 /** The table, with the words of edizione.js over it: only the keys named there change. */
@@ -909,14 +885,9 @@ export function impostaLingua(nuova) {
 }
 
 /**
- * The language to start from when nobody chose one: Chinese if the first language of the list is Chinese, otherwise
- * English. Which Chinese: the script when the tag says it (`zh-Hant`, `zh-Hans`), otherwise the region: Taiwan, Hong
- * Kong and Macau read the traditional one. `lingue` is the language of Orca's interface, or `navigator.languages`
- * (most wanted first).
+ * The language that follows Orca: Traditional Chinese if the first language of the list is Chinese, of any script or
+ * region, otherwise English. `lingue` is the language of Orca's interface, or `navigator.languages` (most wanted first).
  */
 export function linguaDiSistema(lingue = globalThis.navigator?.languages ?? [globalThis.navigator?.language]) {
-  const [prima, ...parti] = String((Array.isArray(lingue) ? lingue[0] : lingue) ?? '').toLowerCase().split(/[-_]/)
-  if (prima !== 'zh') return 'en'
-  if (parti.includes('hans')) return 'zh-CN'
-  return parti.some((p) => ['hant', 'tw', 'hk', 'mo'].includes(p)) ? 'zh-TW' : 'zh-CN'
+  return /^zh(?![a-z])/i.test(String((Array.isArray(lingue) ? lingue[0] : lingue) ?? '')) ? 'zh-TW' : 'en'
 }

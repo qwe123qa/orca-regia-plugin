@@ -148,7 +148,19 @@ test('the status bar speaks the language of Orca once a panel says it, and the c
   assert.match(barra().text, /to decide/)
   assert.equal(((await worker.request('regia.lingua', { lingua: 'zh-TW' })) as any).linguaScelta.lingua, 'zh-TW')
   assert.match(barra().text, /項待決定/)
+  // Back to following Orca: its language again, and it is what the panels read.
+  await worker.request('regia.lingua', { lingua: 'en' })
+  assert.equal(((await worker.request('regia.lingua', { lingua: 'orca' })) as any).linguaScelta.lingua, 'orca')
+  assert.match(barra().text, /項待決定/)
   assert.deepEqual(await worker.request('regia.lingua', { lingua: 'zh-XX' }), { errore: 'The panel sent an invalid language: nothing changed.' })
+})
+
+test('Simplified Chinese saved by an earlier version, as a choice or as the language of Orca, is Traditional Chinese now', async () => {
+  const scelta = await monta(finte(), {}, { lingua: { lingua: 'zh-CN', quando: 5 } })
+  assert.deepEqual(((await scelta.worker.request('regia.quadro')) as any).linguaScelta, { lingua: 'zh-TW', quando: 5 })
+  const orca = await monta(finte(), {}, { 'lingua.orca': 'zh-CN' })
+  await orca.worker.request('regia.quadro')
+  assert.match((orca.host.callsOf('statusBar.update').at(-1) as any).text, /項待決定/)
 })
 
 test('settings: the defaults assume nothing, and odd values fall back to them', () => {
@@ -1852,7 +1864,7 @@ const conStato = (age: number, altro: Record<string, unknown> = {}) => {
 }
 const tutteLeViste = async (q: any, ora = NOW): Promise<string> => {
   const V = await import('../panel/viste.js')
-  return [V.fonti(q, ora), V.piede(q), V.tabellone(q, { aperto: 'lavoro' }), V.panoramica(q, ora, {}), V.coda(q, ora, {}), V.flussi(q, ora, {}), V.ufficio(q, ora, {}), V.ufficio(q, ora, { lista: true }), V.incroci(q)].join('\n')
+  return [V.fonti(q, ora), V.piede(q), V.panoramica(q, ora, {}), V.coda(q, ora, {}), V.flussi(q, ora, {}), V.ufficio(q, ora, {}), V.ufficio(q, ora, { lista: true }), V.incroci(q)].join('\n')
 }
 const ALLARMI = ['State file stopped', 'state file stopped', 'not updated', 'motore-fermo', 'non-agg', 'stato-vecchio', 'vecchia', 'Engine']
 
@@ -1955,7 +1967,7 @@ test('hostile text in any field of the picture comes out escaped in every view',
   for (const base of [quadro(), quadro({ codaBot: 'Atlas' }), quadro({ codaBot: 'Nobody' }), conStato(12 * MIN), quadro({}, { sandbox: sandboxDemo() }), scelte(quadro({ codaBot: 'Atlas' })), { ...quadro(), invioScelte: { manca: 'Nobody' } }]) {
     const q = avvelena(base) as any
     // The lanes are keyed by project name: keep the keys consistent after poisoning.
-    const html = [V.fonti(q, NOW), V.piede(q), V.tabellone(q, {}), V.tabellone(q, { aperto: 'lavoro' }), V.panoramica(q, NOW, {}), V.coda(q, NOW, { aperte: q.coda.voci.map((v: any) => v.uid) }), V.coda(q, NOW, { esiti: Object.fromEntries(q.coda.voci.filter((v: any) => v.domanda?.domande?.[0]?.opzioni?.length).flatMap((v: any) => [[`${v.uid}:${v.domanda.evento}:0`, { o: 0, stato: 'errore', motivo: veleno }]])) }), V.flussi(q, NOW, { tutti: true }), V.ufficio(q, NOW, {}), V.ufficio(q, NOW, { lista: true }), V.ufficio(q, NOW, { scelto: 'term_demo_rate' }), V.incroci(q), JSON.stringify(V.schede(q)), ...(q.sandbox ? q.sandbox.prove.map((p: any) => V.schedaProva(q, NOW, { prova: p.id, registro: { stato: 'pronto', nome: p.registro, testo: p.comando } })) : [])].join('\n')
+    const html = [V.fonti(q, NOW), V.piede(q), V.panoramica(q, NOW, {}), V.coda(q, NOW, { aperte: q.coda.voci.map((v: any) => v.uid) }), V.coda(q, NOW, { esiti: Object.fromEntries(q.coda.voci.filter((v: any) => v.domanda?.domande?.[0]?.opzioni?.length).flatMap((v: any) => [[`${v.uid}:${v.domanda.evento}:0`, { o: 0, stato: 'errore', motivo: veleno }]])) }), V.flussi(q, NOW, { tutti: true }), V.ufficio(q, NOW, {}), V.ufficio(q, NOW, { lista: true }), V.ufficio(q, NOW, { scelto: 'term_demo_rate' }), V.incroci(q), JSON.stringify(V.schede(q)), ...(q.sandbox ? q.sandbox.prove.map((p: any) => V.schedaProva(q, NOW, { prova: p.id, registro: { stato: 'pronto', nome: p.registro, testo: p.comando } })) : [])].join('\n')
     assert.ok(html.length > 5000)
     for (const vivo of ['<img src=x', '<script>alert', 'onerror=alert(1)>']) assert.equal(html.includes(vivo), false, vivo)
     // It is there, escaped: the test would mean nothing if the text were simply dropped.
@@ -2002,9 +2014,6 @@ test('the sandbox, when it runs: a fenced room, a lock on who is inside, the cou
   const sb = sandboxDemo()
   assert.deepEqual(sb.prove.map((p) => [p.nome, p.stato]), [['left-pad-fork', 'in_corso'], ['csv-tool', 'in_corso'], ['md-render', 'finita']])
   const q = quadro({}, { sandbox: sb })
-  // The scoreboard: two in the sandbox, three attempts blocked.
-  const tab = V.tabellone(q, {})
-  assert.ok(tab.includes('class="tab-sbx"') && /<b class="num">2<\/b><span>in sandbox<\/span>/.test(tab) && /<b class="num">3<\/b><span>blocked<\/span>/.test(tab))
   // The Office: the fenced room, with the agent of the terminal and the bot that ran one from its chat.
   const mappa = V.ufficio(q, NOW, {})
   assert.ok(mappa.includes('class="stanza-m recinto viva"') && mappa.includes('fenced room: running third-party code'))
@@ -2093,7 +2102,7 @@ test('eight bots with eight chats each are eight avatars in the Office, and ever
   assert.deepEqual([of('Bot1').terminale, of('Bot8').terminale], ['orca_session_id:b1-c5', 'orca_session_id:b8-c0'])
   // A worker with a task in a bot's home stays an agent.
   assert.deepEqual(q.progetti.find((p) => p.nome === 'Bots')!.agenti.filter((a) => !a.bot).map((a) => [a.nome, a.ruolo]), [['Deploy the bot', 'worker']])
-  // 8 bots, the worker in a home and the two project agents: 11, on the Office tab, in the scoreboard, at the bottom.
+  // 8 bots, the worker in a home and the two project agents: 11, on the Office tab and at the bottom.
   const tabs = Object.fromEntries(V.schede(q).map(([id, , n]: [string, string, number]) => [id, n]))
   assert.deepEqual([tabs.panoramica, tabs.ufficio, q.conteggi.agenti, q.conteggi.lavoro, q.conteggi.aspettano], [8, 11, 11, 3, 1])
   const c = V.contiTabellone(q)
@@ -3074,7 +3083,7 @@ test('each sub-agent at work is one line: what it is, its model and since when, 
 test('the card lists the sub-agents under their count, a few at most, in English and in Chinese', async () => {
   const V = await import('../panel/viste.js')
   const { T } = await import('../panel/testi.js')
-  const { ZH } = await import('../panel/testi.zh.js')
+  const { ZH_TW } = await import('../panel/testi.zh-TW.js')
   const a = conSub([
     { tipo: 'builder', descrizione: 'Write the migration', modello: 'haiku-5-5', daSecondi: 95 },
     'reviewer: Check <b>the</b> tests',
@@ -3094,9 +3103,9 @@ test('the card lists the sub-agents under their count, a few at most, in English
   assert.equal(V.statistiche(conSub([1, 2]).agente, NOW).includes('sub-uno'), false)
   // The two tables have the text, and say the same thing.
   assert.equal(T.stat.subMore(3), '+3 more')
-  assert.equal(typeof (ZH as any).stat.subMore, 'function')
-  assert.match((ZH as any).stat.subMore(3), /3/)
-  assert.notEqual((ZH as any).stat.subMore(3), T.stat.subMore(3))
+  assert.equal(typeof (ZH_TW as any).stat.subMore, 'function')
+  assert.match((ZH_TW as any).stat.subMore(3), /3/)
+  assert.notEqual((ZH_TW as any).stat.subMore(3), T.stat.subMore(3))
 })
 
 // ---------- the Queue says who works, the order of the rooms, the bot cards that fold, no Hierarchy ----------
@@ -3239,6 +3248,54 @@ test('a worker in a workspace that is not the bot\'s belongs to the bot whose ch
   assert.deepEqual(f.bot[0].worker.map((w: any) => [w.nome, w.stato]), [['Fix the cart', 'al lavoro'], ['Check the cart', 'al lavoro'], ['Write the tests', 'finito']])
   assert.equal(f.bot[0].stato[0], 'lavoro')
   assert.ok(!V.diagramma(q, NOW).includes('none working'))
+})
+
+test('the chat a click on a bot opens: the one waiting longest, else the one at work, else Home; an item opens its own', async () => {
+  const V = await import('../panel/viste.js')
+  const S4 = '11111111-0000-4000-8000-000000000004', S5 = '11111111-0000-4000-8000-000000000005'
+  const item = (n: number, status: string, chat: string | null, min: number, links: object[] = []) => ({ uid: 'i' + n, number: n, title: 'Item ' + n, status, lastActivityAt: NOW - min * MIN, createdAt: NOW - 99 * MIN, ...(chat ? { chat: { id: chat, kind: 'chat', title: 'x' } } : {}), links })
+  const q = (o: any) => quadroDi(cliDiUnBot(o))
+  // The chats the diagram's node (both cuts) and the card's «open chat» open.
+  const nodo = (x: any) => new Set([...V.diagramma(x, NOW).matchAll(/<g class="nodo [^"]*"[^>]*?data-apri="([^"]+)"/g)].map((m) => JSON.parse(m[1].replaceAll('&quot;', '"'))).filter((a: any) => a.bot === B1).map((a: any) => a.chat))
+  const scheda = (x: any) => { const h = V.tabelle(x, NOW, { schedeBot: { [B1]: true } }); return h.slice(h.indexOf('data-bot="Uno"'), h.indexOf('</article>', h.indexOf('data-bot="Uno"'))) }
+  const apre = (x: any) => { const c = JSON.parse(/class="collega chat"[^>]*data-apri="([^"]+)"/.exec(scheda(x))![1].replaceAll('&quot;', '"')).chat; assert.deepEqual([...nodo(x)], [c]); return c }
+  const lavora = agenteGrezzo(S1, 'working')
+  // Two items wait: the one untouched for longer, not the first of the list, nor the chat at work.
+  assert.equal(apre(q({ casa: [lavora], item: [item(1, 'needs_you', S4, 5), item(2, 'needs_you', S5, 30), item(3, 'in_progress', S2, 60)] })), S5)
+  // A chat stopped on a question counts like an item, by how long it has waited.
+  assert.equal(apre(q({ casa: [lavora, agenteGrezzo(S2, 'waiting', { stateStartedAt: NOW - 40 * MIN })], item: [item(1, 'needs_you', S4, 5)] })), S2)
+  // An item that waits without a chat does not hide the next one.
+  assert.equal(apre(q({ item: [item(1, 'needs_you', null, 90), item(2, 'needs_you', S4, 5)] })), S4)
+  // Nobody waits: the chat at work, the latest to start.
+  assert.equal(apre(q({ casa: [agenteGrezzo(S1, 'done'), agenteGrezzo(S2, 'working')], item: [item(3, 'in_progress', S4, 1)] })), S2)
+  // Only a worker is busy: the chat it was started from, also through another worker; or the chat of the item it was handed.
+  assert.equal(apre(q({ schede: [progetto([agenteGrezzo(W1, 'done', { parentPaneKey: riquadro(S2), taskTitle: 'a' }), agenteGrezzo(W2, 'working', { parentPaneKey: riquadro(W1), taskTitle: 'b' })])] })), S2)
+  assert.equal(apre(q({ item: [item(3, 'in_progress', S4, 1, [{ ref: 'ctx_1', title: 'x', state: 'working' }])] })), S4)
+  // Neither: Home, also with an open item that waits for nobody.
+  const casa = q({ item: [item(3, 'planned', S4, 1)] })
+  assert.equal(casa.bot[0].apre, undefined)
+  assert.equal(apre(casa), S1)
+  // Each item in the card and in the Queue's lanes is a button that opens its own chat.
+  const due = q({ item: [item(1, 'needs_you', S4, 5), item(2, 'in_progress', S5, 30)] })
+  const chatIn = (html: string, re: RegExp) => [...html.matchAll(re)].map((m) => JSON.parse(m[1].replaceAll('&quot;', '"'))).map((a: any) => [a.bot, a.chat])
+  assert.deepEqual(chatIn(scheda(due), /<button type="button" class="collega item" data-apri="([^"]+)"/g), [[B1, S4], [B1, S5]])
+  assert.deepEqual(chatIn(V.coda(due, NOW, {}), /<button type="button" class="voce-testa" data-apri="([^"]+)"/g).sort(), [[B1, S4], [B1, S5]])
+})
+
+test('the Overview ends with the same recent messages as Flows, and no longer with the queue; no scoreboard, no squares, no bright light', async () => {
+  const V = await import('../panel/viste.js')
+  const q = quadro() as any
+  for (const vista of [{}, { fonte: 'chat' }, { fonte: 'agenti', tutti: true }]) {
+    const elenco = V.recenti(q, NOW, vista)
+    assert.ok(elenco.includes('data-filtro-fonte="chat"') && V.panoramica(q, NOW, vista).includes(elenco) && V.flussi(q, NOW, vista).includes(elenco))
+  }
+  assert.ok(!V.panoramica(q, NOW, {}).includes('id="coda"') && V.coda(q, NOW, {}).includes('id="decidi"'))
+  assert.equal((V as any).tabellone, undefined)
+  // Workers have a card on a wire; only sub-agents hang under a bot, as dots.
+  const conFigli = { ...q, bot: q.bot.map((b: any, i: number) => (i ? b : { ...b, figli: [{ chiave: 'w', nome: 'W', tipo: 'worker', stato: 'lavoro' }, { chiave: 's', nome: 'S', tipo: 'sub', stato: 'lavoro' }] })) }
+  const d = V.diagramma(conFigli, NOW)
+  assert.equal((d.match(/<circle class="pip"/g) || []).length, 2)
+  assert.ok(!/<rect class="pip"|class="luce"|agent started by a bot/.test(d) && d.includes('class="trattini"') && d.includes('sub-agent'))
 })
 
 test('without the chat that started it, a worker is found by the dispatch of an open item; a dispatch that ended finds nobody', () => {
@@ -3410,8 +3467,6 @@ test('a schedule is said in words, in the three languages; one that is not under
       assert.equal(regola(r), en)
       impostaLingua('zh-TW')
       if (r) assert.equal(regola(r), tw)
-      impostaLingua('zh-CN')
-      assert.ok(regola(r) && !/undefined|NaN/.test(regola(r)))
     }
   } finally {
     impostaLingua('en')
@@ -3557,7 +3612,7 @@ test('why a run failed is said with a word of ours, never with the text of the e
   // Also when the runs come as Orca gives them.
   assert.ok(!/PRIVATE/.test(JSON.stringify(quadroDi(cliDiUnBot({ altro: { automazioni: [cinque()[0]], corse: [corsa(1, 'dispatch_failed', 3, { error: 'Invalid input: PRIVATE_EVENT_TEST' })] } })))))
   try {
-    for (const [lingua, parola] of [['en', 'Orca could not start it'], ['zh-TW', 'Orca 無法啟動這次執行'], ['zh-CN', 'Orca 无法启动这次运行']] as const) {
+    for (const [lingua, parola] of [['en', 'Orca could not start it'], ['zh-TW', 'Orca 無法啟動這次執行']] as const) {
       impostaLingua(lingua)
       const html = automazioni(di('Invalid input: PRIVATE_EVENT_TEST'), NOW, {})
       assert.ok(html.includes(parola) && html.includes(`orca automations runs --id ${U(1)}`), lingua)

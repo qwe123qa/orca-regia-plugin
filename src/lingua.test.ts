@@ -24,11 +24,10 @@ test('the Traditional Chinese texts use the words of Taiwan', () => {
   for (const parola of ['默認', '設置', '隊列', '信息', '智能體', '菜單', '文件夾', '服務器', '標籤頁', '網絡', '緩存', '沙盒', '打開']) assert.equal(testo.includes(parola), false, parola)
 })
 
-test('the language to start from tells Traditional from Simplified Chinese by script, then by region', async () => {
+test('the language to start from is Traditional Chinese for every Chinese, English for the rest', async () => {
   const { linguaDiSistema } = await import('../panel/testi.js')
-  for (const l of ['zh-TW', 'zh-Hant', 'zh-Hant-TW', 'zh_TW', 'zh-HK', 'zh-MO', 'ZH-hant-hk']) assert.equal(linguaDiSistema([l]), 'zh-TW', l)
-  for (const l of ['zh', 'zh-CN', 'zh-SG', 'zh-Hans', 'zh-Hans-TW']) assert.equal(linguaDiSistema([l]), 'zh-CN', l)
-  for (const l of ['en-US', 'it', '', undefined]) assert.equal(linguaDiSistema([l] as any), 'en', String(l))
+  for (const l of ['zh-TW', 'zh-Hant', 'zh-Hant-TW', 'zh_TW', 'zh-HK', 'zh-MO', 'ZH-hant-hk', 'zh', 'zh-CN', 'zh-SG', 'zh-Hans', 'zh-Hans-TW']) assert.equal(linguaDiSistema([l]), 'zh-TW', l)
+  for (const l of ['en-US', 'it', 'zha', '', undefined]) assert.equal(linguaDiSistema([l] as any), 'en', String(l))
   assert.equal(linguaDiSistema(['en', 'zh-TW']), 'en')
 })
 
@@ -43,10 +42,36 @@ test('the panel follows the language of Orca, tells it to the worker, and a choi
     const api: any = { locale: 'en-US', plugin: { request: async (_: string, dati: any) => (chieste.push(dati), (api.locale = 'zh-Hant'), { linguaScelta: scelta }) } }
     const l = avviaLingua(api, { radice: { lang: '' } as any, deposito: null as any, cambiata: (x: string) => cambi.push(x) } as any)
     await l.pronto
-    return { lingua: l.attuale(), chieste, cambi, coda: T.schede.queue }
+    return { lingua: l.attuale(), scelta: l.scelta(), chieste, cambi, coda: T.schede.queue }
   }
-  assert.deepEqual(await prova(null), { lingua: 'zh-TW', chieste: [{}, { sistema: 'zh-TW' }], cambi: ['zh-TW'], coda: '佇列' })
-  assert.deepEqual(await prova({ lingua: 'zh-CN', quando: 5 }), { lingua: 'zh-CN', chieste: [{}, { sistema: 'zh-TW' }], cambi: ['zh-CN'], coda: '队列' })
+  assert.deepEqual(await prova(null), { lingua: 'zh-TW', scelta: 'orca', chieste: [{}, { sistema: 'zh-TW' }], cambi: ['zh-TW'], coda: '佇列' })
+  assert.deepEqual(await prova({ lingua: 'orca', quando: 5 }), { lingua: 'zh-TW', scelta: 'orca', chieste: [{}, { sistema: 'zh-TW' }], cambi: ['zh-TW'], coda: '佇列' })
+  // Simplified Chinese, a choice of earlier versions, is the Traditional one now; English stays English.
+  assert.deepEqual(await prova({ lingua: 'zh-CN', quando: 5 }), { lingua: 'zh-TW', scelta: 'zh-TW', chieste: [{}, { sistema: 'zh-TW' }], cambi: ['zh-TW'], coda: '佇列' })
+  assert.equal((await prova({ lingua: 'en', quando: 5 })).lingua, 'en')
+  impostaLingua('en')
+})
+
+test('the language is a preference: English, Traditional Chinese or the one of Orca; the choice reaches the worker and can go back to following', async () => {
+  const { avviaLingua, sezioneLingua } = await import('../panel/lingua.js')
+  const { T, impostaLingua, LINGUE } = await import('../panel/testi.js')
+  assert.deepEqual(LINGUE, ['en', 'zh-TW'])
+  const html = sezioneLingua('orca', T.lingua)
+  assert.deepEqual([...html.matchAll(/value="([^"]+)"( checked)?/g)].map((m) => m[1] + (m[2] ?? '')), ['en', 'zh-TW', 'orca checked'])
+  assert.ok(html.includes('English') && html.includes('繁體中文') && html.includes('Follow Orca'))
+  const pagina = ['index.html', 'regia.js'].map((f) => readFileSync(new URL('../panel/' + f, import.meta.url), 'utf8')).join('\n')
+  assert.ok(!/id="lingue"|id="tabellone"|data-lingua/.test(pagina))
+  const salvate: any[] = []
+  const api: any = { locale: 'zh-CN', plugin: { request: async (_: string, d: any) => (d.lingua ? (salvate.push(d.lingua), { linguaScelta: { lingua: d.lingua, quando: 1e15 + salvate.length } }) : { linguaScelta: null }) } }
+  const l = avviaLingua(api, { radice: { lang: '' } as any, deposito: null as any } as any)
+  await l.pronto
+  assert.deepEqual([l.attuale(), l.scelta()], ['zh-TW', 'orca'])
+  assert.deepEqual(await l.scegli('en'), { ok: true })
+  assert.deepEqual([l.attuale(), l.scelta()], ['en', 'en'])
+  assert.deepEqual(await l.scegli('orca'), { ok: true })
+  assert.deepEqual([l.attuale(), l.scelta()], ['zh-TW', 'orca'])
+  assert.equal((await l.scegli('zh-CN')).ok, false)
+  assert.deepEqual(salvate, ['en', 'orca'])
   impostaLingua('en')
 })
 

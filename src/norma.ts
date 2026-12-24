@@ -453,17 +453,19 @@ export function serverNoti(bots: Grezzo[], risposta: Grezzo, prima: ServerNoto[]
 }
 
 /** Le lingue del pannello: le stesse di `LINGUE` in panel/testi.js. */
-export const LINGUE_PANNELLO = ['en', 'zh-CN', 'zh-TW'] as const
+export const LINGUE_PANNELLO = ['en', 'zh-TW'] as const
+/** Una lingua com'è stata salvata: il cinese semplificato, che c'era nelle versioni di prima, ora è quello tradizionale. */
+export const linguaDiAdesso = (x: unknown): unknown => (x === 'zh-CN' ? 'zh-TW' : x)
 export const linguaPannello = (x: unknown): x is import('./protocol').LinguaPannello => (LINGUE_PANNELLO as readonly unknown[]).includes(x)
 /**
  * La lingua scelta per il pannello, com'è nello storage del plugin o nel file condiviso, controllata: una delle
- * lingue del pannello e un istante vero. Qualsiasi altra cosa vale «nessuno ha scelto».
+ * lingue del pannello, o `orca` (la stessa di Orca), e un istante vero. Qualsiasi altra cosa vale «nessuno ha scelto».
  */
 export function linguaSceltaDa(x: unknown): import('./protocol').LinguaScelta | null {
   if (!x || typeof x !== 'object') return null
-  const { lingua, quando } = x as { lingua?: unknown; quando?: unknown }
+  const { quando } = x as { quando?: unknown }, lingua = linguaDiAdesso((x as { lingua?: unknown }).lingua)
   if (typeof quando !== 'number' || !Number.isFinite(quando) || quando <= 0) return null
-  return linguaPannello(lingua) ? { lingua, quando } : null
+  return linguaPannello(lingua) || lingua === 'orca' ? { lingua, quando } : null
 }
 
 /** La scelta del menu «Paired servers», com'è nello storage: `*` (tutti), un server, o niente (spento, il default). */
@@ -1139,6 +1141,12 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
     return undefined
   }
   const padrone = new Map<Grezzo, string>()
+  /** La chat di un bot da cui viene un agente, risalendo di worker in worker. */
+  const chatMadre = (sessione: string): string => {
+    let s = sessione
+    for (let i = 0; s && i < 8 && !botDiSessione.has(s); i++) s = genitore.get(s) ?? ''
+    return botDiSessione.has(s) ? s : ''
+  }
   for (const w of grezza.schede ?? []) {
     for (const g of w?.agents ?? []) {
       const b = padroneDi(sessioneDelRiquadro(g?.parentPaneKey))
@@ -1173,6 +1181,28 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
       const agenti = s.agenti.filter((_, j) => padrone.get(grezzi[j]) === b.id)
       return agenti.length ? [{ ...s, agenti }] : []
     })
+  })
+  // La chat che si apre premendo il bot. Gli id vengono da `bot item list` (la chat dell'item) e da `worktree ps` (la sessione
+  // dell'agente nella casa del bot, o quella da cui è partito un suo worker): gli stessi che vuole `bot chats open`.
+  bot.forEach((b, k) => {
+    const casaBot = schede.findIndex((s) => regole[k].diQui(s) && s.progetto === 'Bots' && (s.bot === b.nome || s.nome === b.nome))
+    const sue = casaBot < 0 ? [] : schede[casaBot].agenti.map((a, j) => ({ a, chat: sessioneDiAgente(agentiGrezzi(casaBot)[j]) })).filter((x) => !x.a.worker)
+    const buone = (lista: { chat?: string; da: number | null }[]) => lista.filter((x): x is { chat: string; da: number | null } => ID_CHAT.test(x.chat ?? ''))
+    const aspetta = buone([
+      ...b.item.filter((i) => i.stato === 'needs_you').map((i) => ({ chat: i.chat, da: i.ultimaAttivita ?? i.nato })),
+      ...sue.filter((x) => x.a.stato === 'aspetta te').map((x) => ({ chat: x.chat, da: x.a.da }))
+    ]).sort((x, y) => (x.da ?? Number.MAX_VALUE) - (y.da ?? Number.MAX_VALUE))[0]
+    const recenti = (lista: { chat: string; da: number | null }[]) => lista.sort((x, y) => (y.da ?? 0) - (x.da ?? 0))[0]
+    // Lavora una sua chat; se no, quella che ha avviato un worker che lavora; se no, quella dell'item di cui si aspetta la consegna.
+    const lavora =
+      recenti(buone(sue.filter((x) => x.a.stato === 'al lavoro').map((x) => ({ chat: x.chat, da: x.a.da })))) ??
+      recenti(buone(schede.flatMap((s, i) => s.agenti.flatMap((a, j) => {
+        const g = agentiGrezzi(i)[j]
+        return a.stato === 'al lavoro' && padrone.get(g) === b.id ? [{ chat: chatMadre(sessioneDelRiquadro(g?.parentPaneKey)), da: a.da }] : []
+      })))) ??
+      recenti(buone(b.item.filter((i) => i.consegne.some((c) => c.stato === 'working')).map((i) => ({ chat: i.chat, da: i.ultimaAttivita }))))
+    const scelta = aspetta ?? lavora
+    if (scelta) b.apre = { chat: scelta.chat, perche: aspetta ? 'aspetta' : 'lavora' }
   })
   const nomeDelBot = new Map(bot.map((b) => [b.id, b.nome]))
   const titoloSessione = new Map((grezza.schede ?? []).flatMap((w) => w?.agents ?? []).map((g: Grezzo) => [sessioneDiAgente(g), String(g?.taskTitle || g?.conversationName || '')]))

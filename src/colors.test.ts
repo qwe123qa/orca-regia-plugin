@@ -175,7 +175,7 @@ test('the Overview no longer carries a colours menu: the pick lives in [ prefs ]
   assert.ok(!('menuColori' in C), 'menuColori is still exported')
   assert.ok(!/menuColori|data-colori-scelti/.test(viste), 'viste.js still draws a colours menu')
   assert.ok(!/menuColori|coloriScelti/.test(regia), 'regia.js still listens to a colours menu')
-  assert.ok(/sezioni: \[sezModelli\.sezione, coloriPref\b/.test(regia), 'the colors section is not in [ prefs ]')
+  assert.ok(/sezioni: \[linguaPref, sezModelli\.sezione, coloriPref\b/.test(regia), 'the colors section is not in [ prefs ]')
 })
 
 test('the manifest, if it declares a colours setting, offers the same templates and the same default', () => {

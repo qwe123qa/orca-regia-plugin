@@ -1,4 +1,4 @@
-// La finestra di contesto nel pannello: il bordo della foto come contatore, i due numeri nel tabellone e la vista
+// La finestra di contesto nel pannello: il bordo della foto come contatore e la vista
 // Context. Il dato viene dal file di stato (`contesto` e `finestra` di ogni agente, vedi il README): senza un file, o
 // se nessun agente lo porta, qui non si disegna niente e la scheda non c'è.
 //
@@ -78,7 +78,7 @@ export const numeroAvatar = (ctx, x, y) => `<text class="pct k-${ctx.tono}${ctx.
 /** La riga del riquadro al passaggio del mouse. */
 export const riga1 = (ctx, a = null) => T.contesto.hover(ctx.numero, a && a.finestra ? gettoni(a.finestra) : '')
 
-// ---------- il tabellone ----------
+// ---------- chi si conta ----------
 /**
  * Le altre chat di un bot, quelle che non sono la sua Home: una riga a testa, col loro nome, e di chi sono (`di`).
  * Non sono un bot (`bot`): senza la sua foto non passano per lui, che porta il numero della Home.
@@ -86,24 +86,12 @@ export const riga1 = (ctx, a = null) => T.contesto.hover(ctx.numero, a && a.fine
 const altreChat = (tutti) => tutti.flatMap((a) => (a.altreChat || []).map((c, i) => ({ ...c, nome: c.titolo || T.contesto.untitled, di: a.nome, bot: false, progetto: a.progetto, chiave: `${a.chiave}/chat:${i}` })))
 /** Chi si conta. */
 const chiSiConta = (q, tutti) => [...tutti, ...altreChat(tutti), ...(ALTRO.inPiu ? ALTRO.inPiu(q, tutti) : [])]
-/** I gruppi del tabellone: chi è dal 60% in su, dal più pieno. Chi non ha il dato non si conta. */
+/** I gruppi: chi è dal 60% in su, dal più pieno. Chi non ha il dato non si conta. */
 export function gruppi(q, tutti) {
   const pieni = chiSiConta(q, tutti).map((a) => ({ ...a, ctx: ctxDi(a) })).filter((a) => a.ctx && a.ctx.numero >= 60).sort((x, y) => y.ctx.tratto - x.ctx.tratto || y.ctx.numero - x.ctx.numero)
   return { ctx80: pieni.filter((a) => a.ctx.numero >= 80), ctx60: pieni.filter((a) => a.ctx.numero < 80) }
 }
 export const conti = (g) => ({ ctx80: g.ctx80.length, ctx60: g.ctx60.length })
-/**
- * Due numeri su una riga loro, che c'è solo quando qualcuno è dal 60% in su. Aprono l'elenco di chi è oltre
- * la soglia; da lì, e da «Context ›», si va alla vista Context.
- */
-export function voci(g) {
-  const voce = (chiave, lista, classe, dentro, dice) => ({ chiave, lista, classe, ctx: true, stato: '', fornitore: '', dentro: `<span>${dentro}</span>`, dice })
-  return [
-    voce('ctx80', g.ctx80, 'c-errore ctx', T.contesto.badge80, T.contesto.over80(plurale(g.ctx80.length, ...T.contesto.windowIs))),
-    voce('ctx60', g.ctx60, 'c-aspetta ctx', T.contesto.badge60, T.contesto.over60(plurale(g.ctx60.length, ...T.contesto.windowIs)))
-  ].filter((v) => v.lista.length)
-}
-export const riga = (tasti) => `<div class="tab-ctx">${tasti.join('')}<button type="button" class="collega" data-vista="contesto" data-k="tab:contesto">${T.contesto.link}</button></div>`
 /** La scheda della vista: il numero conta chi è dal 60% della finestra in su, in ambra se ce n'è. */
 export function schede(q) {
   if (!presente(q)) return []
@@ -113,17 +101,6 @@ export function schede(q) {
 
 /** Il quadrato vuoto di chi una foto non ce l'ha (un agente in un terminale), nelle righe della finestra di contesto. */
 const QUADRATO = '<i class="vuoto" aria-hidden="true"></i>'
-/** L'elenco sotto «context ≥80%» e «60-80%»: foto quadrata (o quadrato vuoto), nome, percentuale e stato. Ogni riga porta alla vista Context. */
-export function elenco(q, v, quanti) {
-  const fotoBot = new Map(q.bot.map((b) => [b.nome.toLowerCase(), { ico: chiaveIcona(b), foto: b.foto, sua: suaDi(b), emoji: b.emoji ?? null }]))
-  const riga = (a) => {
-    const f = a.bot ? fotoBot.get(a.nome.toLowerCase()) : null
-    const faccia = a.bot ? ritratto({ nome: a.nome, bot: true, ico: f ? f.ico : a.nome, foto: f ? f.foto : null, sua: f ? f.sua : null, emoji: f ? f.emoji : null }) : QUADRATO
-    return `<li><button type="button" class="chi-r ctx-r k-${a.ctx.tono}" data-vista="contesto" data-k="ctx:${e(a.chiave)}" title="${e(T.contesto.seeIn(dettoCtx(a)))}">${faccia}<span class="chi-nome taglia">${e(a.nome)}</span><span class="chi-dove"><b class="num">${a.ctx.numero}%</b>${a.di ? ` · ${e(T.contesto.otherChat(a.di))}` : ''} · ${e(dici(a.stato))}${a.ctx.vecchio ? ` · ${T.fermo.notUpdated}` : ''}</span></button></li>`
-  }
-  const resto = v.lista.length - quanti
-  return `<div class="tab-chi ${v.classe.split(' ')[0]}" id="tab-chi" role="group" aria-label="${e(v.dice)}"><p class="tab-chi-t"><span>${e(v.dice)}</span><button type="button" class="collega" data-vista="contesto" data-k="chi:contesto">${T.contesto.showIn}</button></p><ul>${v.lista.slice(0, quanti).map(riga).join('')}</ul>${resto > 0 ? `<p class="muto">${T.contesto.more(resto)}</p>` : ''}</div>`
-}
 
 // ---------- Context: le finestre di contesto di bot e agenti, dal più pieno ----------
 /** La barra sottile con le due tacche fisse al 60 e all'80%. */

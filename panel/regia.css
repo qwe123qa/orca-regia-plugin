@@ -61,12 +61,6 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 .aggiorna { color: var(--tenue); white-space: nowrap; flex: none; }
 .aggiorna:hover { color: var(--menta); }
 .aggiorna[disabled] { opacity: 0.45; cursor: default; }
-/* L'interruttore della lingua, «EN / 简 / 繁»: quella in uso è accesa, in grassetto e sottolineata (non solo il colore). */
-.lingue { flex: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.lingue .p { color: var(--spento); }
-.lingua { color: var(--tenue); }
-.lingua:hover { color: var(--menta); }
-.lingua[aria-pressed='true'] { color: var(--menta); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .viste { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; padding: 10px 0 7px; margin: 0 12px; letter-spacing: 0.05em; font-weight: 600; font-size: 11.5px; border-bottom: 1px solid var(--riga2); }
 .viste button { color: var(--tenue); text-transform: uppercase; padding: 2px 1px; border-bottom: 2px solid transparent; white-space: nowrap; }
 .viste button:hover { color: var(--testo); }
@@ -76,37 +70,6 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 .viste .conta { margin-left: 6px; color: var(--testo); font-variant-numeric: tabular-nums; }
 .viste button.amb .conta { color: inherit; }
 .viste .p { color: var(--spento); }
-
-/* Il tabellone, dal totale al dettaglio: quanti lavorano adesso (grande), poi un simbolo per ogni fornitore
-   che ha agenti al lavoro, e a destra chi aspetta una risposta e chi è in errore. Un numero apre sotto l'elenco
-   di quegli agenti (al passaggio del mouse, premuto, o al tocco). */
-.tabellone { position: relative; margin: 0 12px; padding: 5px 0; border-bottom: 1px solid var(--riga2); font-size: 11px; }
-.tabellone:empty { display: none; }
-.tab-riga { display: flex; align-items: stretch; gap: 0; white-space: nowrap; overflow: hidden; }
-.tab-n { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border: 1px solid transparent; color: var(--tenue); flex: none; }
-.tab-n b { color: var(--c); font-weight: 700; font-size: 12.5px; display: inline-block; }
-.tab-n.primo { padding-left: 2px; }
-.tab-n.primo b { font-size: 18px; line-height: 1; }
-.tab-n.primo span { color: var(--testo); letter-spacing: 0.05em; text-transform: uppercase; font-weight: 600; }
-.tab-n.zero b { color: var(--spento); } .tab-n.zero { color: var(--spento); cursor: default; }
-.tab-n:not(.zero):hover, .tab-n[aria-expanded="true"] { color: var(--testo); border-color: var(--riga); }
-.tab-n[aria-expanded="true"] { border-color: var(--c); }
-.tab-n.filtra { border-color: var(--c); color: var(--testo); background: color-mix(in srgb, var(--c) 12%, transparent); }
-.tab-n.forn { --m: 16px; --px: 2; gap: 6px; }
-.tab-forn { display: inline-flex; min-width: 0; overflow: hidden; border-left: 1px solid var(--riga2); margin-left: 3px; padding-left: 1px; }
-.tab-forn:empty { display: none; }
-.tab-altri { display: inline-flex; margin-left: auto; flex: none; border-left: 1px solid var(--riga2); }
-/* L'elenco sotto un numero: sta sopra la pagina, non la sposta. */
-.tab-chi { position: absolute; left: 0; right: 0; top: 100%; z-index: 6; background: var(--fumetto); border: 1px solid var(--c); border-top: 0; box-shadow: 0 10px 26px var(--ombra, #000c); padding: 7px 8px 8px; max-height: min(60vh, 420px); overflow: auto; }
-.tab-chi-t { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; color: var(--testo); margin-bottom: 5px; }
-.tab-chi ul { display: grid; gap: 2px; }
-.tab-chi > .muto { margin-top: 5px; }
-.chi-r { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "f n d" "f a a"; gap: 0 8px; align-items: center; width: 100%; padding: 3px 4px; border: 1px solid transparent; }
-.chi-r:hover { border-color: var(--riga); background: var(--pan2); }
-.chi-r .pfp { --lato: 26px; grid-area: f; border-width: 1px; }
-.chi-nome { grid-area: n; color: var(--testo); font-weight: 600; }
-.chi-dove { grid-area: d; color: var(--tenue); font-size: 10.5px; }
-.chi-fa { grid-area: a; color: var(--testo2); }
 
 /* I segni dei fornitori. Dove le regole del marchio lo permettono, il segno della CLI (il «>_» di Codex, il
    segno di Grok CLI), mostrato com'è: mai deformato (larghezza e altezza scritte, `object-fit: contain`).
@@ -135,10 +98,6 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 .pfp .cart .marchio.m-grok img, .pfp.rotta .cart .marchio.m-grok:not(.rotta) img { filter: var(--inverti, none); }
 .legenda button .marchio { --m: 13px; margin-right: -1px; }
 .stat .marchio { --m: 13px; }
-.tab-n b.sale { animation: sale 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
-.tab-n b.scende { animation: scende 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
-@keyframes sale { from { transform: translateY(5px); opacity: 0.2; } }
-@keyframes scende { from { transform: translateY(-5px); opacity: 0.2; } }
 
 /* Da dove arrivano i dati, e gli avvisi */
 .fonti { display: grid; gap: 4px; padding: 8px 12px 0; font-size: 11.5px; color: var(--tenue); }
@@ -327,8 +286,8 @@ h2 small.num { margin-left: auto; color: var(--testo); font-weight: 600; font-si
 .ritratto.rotta .ico { display: block; }
 .nodo rect.cornice { stroke-width: 1; }
 /* Gli agenti avviati da un bot. Il bollino a cavallo dell'angolo dice quanti sono attivi, nel colore del
-   più urgente. Sotto il nodo, un nodino per agente appeso al suo filo: quadretto un worker o un agente,
-   tondo un sub-agente. Chi lavora pulsa, e sul suo filo scorrono i trattini; chi ha finito resta spento. */
+   più urgente. Sotto il nodo, un tondo per sub-agente appeso al suo filo (worker e agenti hanno
+   la loro carta). Chi lavora pulsa, e sul suo filo scorrono i trattini; chi ha finito resta spento. */
 .figlio, .figli-n { --c: var(--menta2); }
 .figlio.c-lavoro, .figli-n.c-lavoro { --c: var(--blu); } .figlio.c-aspetta, .figli-n.c-aspetta { --c: var(--ambra); }
 .figlio.c-errore, .figli-n.c-errore { --c: var(--rosso); } .figlio.c-finito { --c: var(--verde); } .figlio.c-fermo { --c: var(--spento); }
@@ -367,14 +326,13 @@ h2 small.num { margin-left: auto; color: var(--testo); font-weight: 600; font-si
 .pip-l.tondo { border-radius: 50%; }
 .nome-figlio { color: var(--testo); font-weight: 700; }
 
-/* I fili: niente frecce. Sono trattini che scorrono da chi passa il lavoro a chi lo riceve, e una luce
-   li percorre (il bagliore è del colore di stato). --giro è il tempo di un passaggio della luce, --passo
-   quello di un trattino, --alone il bagliore: v1, v2, v3 crescono coi messaggi di oggi.
+/* I fili: niente frecce. Sono trattini che scorrono da chi passa il lavoro a chi lo riceve
+   (il bagliore è del colore di stato). --passo è il tempo di un trattino, --alone il bagliore: v1, v2, v3 crescono coi messaggi di oggi.
    Stanno in uno strato a sé (.strato) sotto il disegno, grande quanto lui: i fili fermi in un SVG, quelli
    accesi in HTML (viste.js: filoAcceso). --u è un'unità del disegno in pixel (--w è quante ce ne stanno
    nella larghezza), e le misure di ogni pezzo arrivano da regia.js come variabili (--x, --y, --l…).
-   Un filo acceso non ridisegna la pagina: i trattini e la luce sono due strati dipinti una volta sola,
-   che scorrono con transform dentro la striscia che li ritaglia. Niente maschere e niente filtri: una
+   Un filo acceso non ridisegna la pagina: i trattini sono uno strato dipinto una volta sola,
+   che scorre con transform dentro la striscia che li ritaglia. Niente maschere e niente filtri: una
    maschera SVG animata si ridisegnava per intero, in software, a ogni fotogramma. */
 .diagramma, .mappa { position: relative; }
 .diagramma > svg, .mappa > svg { position: relative; z-index: 1; }
@@ -391,10 +349,10 @@ h2 small.num { margin-left: auto; color: var(--testo); font-weight: 600; font-si
 .arco { fill: none; stroke: var(--c); stroke-width: 1.2; stroke-dasharray: 7 5; }
 .flusso.tratto .arco { stroke-dasharray: 1.5 4.5; }
 .capo { fill: var(--c); }
-.mosso { --per: 12; --on: 7; --tr: 2.6; --passo: 0.8s; --giro: 2.6s; --alone: 5; --pieno: color-mix(in srgb, var(--c) 72%, transparent); }
-.mosso.v0 { --tr: 1.6; --passo: 1.5s; --giro: 4.4s; --alone: 3.5; }
-.mosso.v2 { --passo: 0.55s; --giro: 2s; --alone: 6.5; }
-.mosso.v3 { --passo: 0.36s; --giro: 1.5s; --alone: 8; }
+.mosso { --per: 12; --on: 7; --tr: 2.6; --passo: 0.8s; --alone: 5; --pieno: color-mix(in srgb, var(--c) 72%, transparent); }
+.mosso.v0 { --tr: 1.6; --passo: 1.5s; --alone: 3.5; }
+.mosso.v2 { --passo: 0.55s; --alone: 6.5; }
+.mosso.v3 { --passo: 0.36s; --alone: 8; }
 /* La striscia di un tratto dritto: parte da (--x, --y), è lunga --l e girata di --a gradi; è alta quanto il
    trattino più il bagliore sopra e sotto, e ritaglia quello che ci scorre dentro. Solo gli <i> dei fili: nelle
    schede dei bot «pezzo» è anche ogni riga di «now» (uno <span>), che deve restare dov'è. */
@@ -408,18 +366,8 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
     radial-gradient(closest-side, color-mix(in srgb, var(--c) 30%, transparent), transparent) calc(-2.5 * var(--u)) 50% / calc(12 * var(--u)) 100% repeat-x;
   animation: scorre var(--passo) linear infinite;
 }
-/* La luce: lunga 26, una ogni 118; --p è dove riprende dopo i tratti prima. */
-.luce {
-  left: calc((-118 - var(--p)) * var(--u)); right: calc(-118 * var(--u));
-  background:
-    repeating-linear-gradient(90deg, var(--lampo) 0 calc(26 * var(--u)), transparent calc(26 * var(--u)) calc(118 * var(--u))) 0 50% / 100% calc(var(--tr) * var(--u)) no-repeat,
-    radial-gradient(ellipse calc(17 * var(--u)) 50% at calc(13 * var(--u)) 50%, color-mix(in srgb, var(--c) 34%, transparent), transparent) 0 50% / calc(118 * var(--u)) 100% repeat-x;
-  --lampo: color-mix(in srgb, var(--c) 35%, var(--lume));
-  animation: luce var(--giro) linear infinite;
-}
 .strato i.capo { display: none; position: absolute; left: calc((var(--x) - 2.5) * var(--u)); top: calc((var(--y) - 2.5) * var(--u)); width: calc(5 * var(--u)); height: calc(5 * var(--u)); background: var(--c); }
 @keyframes scorre { to { transform: translateX(calc(var(--per) * var(--u))); } }
-@keyframes luce { to { transform: translateX(calc(118 * var(--u))); } }
 .arco-testo { font: 600 9.5px var(--mono); fill: var(--testo); paint-order: stroke; stroke: var(--sup); stroke-width: 4px; stroke-linejoin: round; }
 .arco-testo.aspetta { fill: var(--ambra); } .arco-testo.vivo { fill: var(--blu); } .arco-testo.muto { fill: var(--tenue); font-weight: 400; }
 
@@ -542,7 +490,13 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .corsia-testa:hover .apre { color: var(--menta); }
 .corsia.chiusa .nome { color: var(--menta2); }
 .voci { padding-bottom: 8px; }
+.voce { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .voce + .voce { border-top: 1px dashed var(--riga2); }
+.voce > .dettaglio { grid-column: 1 / -1; }
+.voce-apre { min-width: 30px; padding: 0 9px; color: var(--tenue); }
+.voce-apre:hover, .voce-apre[aria-expanded="true"] { color: var(--menta); background: var(--pan2); }
+.voce-apre:focus-visible { outline-offset: -2px; }
+.voce-testa:hover .cosa { text-decoration: underline; text-underline-offset: 3px; }
 .voce-testa { width: 100%; display: grid; grid-template-columns: 9px minmax(0, 1fr); gap: 3px 10px; padding: 7px 4px 7px 5px; min-width: 0; }
 .voce-testa .pal { margin-top: 5px; }
 .voce-testa:hover, .voce.aperta { background: var(--pan2); }
@@ -576,14 +530,12 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .breve .cosa { flex: 1; color: var(--testo); font-size: 11.5px; }
 .breve .prog { margin-right: 4px; }
 .breve-niente { margin-bottom: 9px; }
-.coda-sola { margin-top: 22px; }
-.coda-sola .coda { margin: 0; padding: 0; border: 0; }
 .fuori { margin-top: 8px; display: grid; gap: 4px; font-size: 11.5px; color: var(--tenue); }
 .fuori li { display: flex; gap: 7px; align-items: baseline; overflow-wrap: anywhere; min-width: 0; }
 .fuori b { color: var(--ambra); font-weight: 700; }
 .fuori .tasto { margin-left: 4px; }
 
-.bots { display: grid; gap: 22px 14px; grid-template-columns: 1fr; padding-top: 4px; align-items: start; }
+.bots { display: grid; gap: 9px 14px; grid-template-columns: 1fr; padding-top: 4px; align-items: start; }
 .bot { min-width: 0; padding: 12px 12px 9px; }
 .bot.previsto { position: relative; border: 1.5px dashed var(--riga); --c: var(--tenue); background: transparent; opacity: 0.85; }
 .bot-testa { display: flex; gap: 11px; align-items: flex-start; min-width: 0; margin-bottom: 14px; }
@@ -623,6 +575,8 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .etichetta.vivo { border-color: var(--c); }
 .collega.nome { color: var(--testo); font-weight: 700; }
 .collega.nome:hover { color: var(--menta); }
+.collega.item { color: var(--testo); overflow-wrap: anywhere; text-decoration: underline dotted var(--spento); text-underline-offset: 3px; }
+.collega.item:hover { color: var(--menta); }
 
 /* Flussi: lo stesso diagramma, poi i messaggi */
 .posta { border: 1px solid var(--riga); padding: 4px 10px; }
@@ -832,7 +786,7 @@ main { padding-top: 18px; }
 
 /* --- Overview --- */
 .legenda.fili { font-size: 10.5px; gap: 2px 12px; margin-top: 8px; opacity: 0.85; }
-.bots { gap: 30px 16px; }
+.bots { gap: 9px 16px; }
 .bot { padding: 16px 14px 12px; }
 .bot-nome { font-size: 15px; }
 .bot-cosa { color: var(--tenue); font-size: 11px; -webkit-line-clamp: 2; }
@@ -917,8 +871,8 @@ details.nota p { margin-top: 6px; font-size: 11.5px; color: var(--testo2); }
 .fredda, .manca, .breve-numeri b, .conto-coda.zero b { color: var(--tenue); }
 
 /* --- La sandbox degli audit (0.7.6) ---
-   Chi sta eseguendo codice di terzi porta un lucchetto, nell'Office entra nella stanza recintata, e nel
-   tabellone compare «N in sandbox». Menta per quello che si preme, rosso solo per i tentativi bloccati.
+   Chi sta eseguendo codice di terzi porta un lucchetto, e nell'Office entra nella stanza recintata.
+   Menta per quello che si preme, rosso solo per i tentativi bloccati.
    Le animazioni sono solo opacità e scala; con prefers-reduced-motion non c'è nessun lampo: cambia il numero. */
 .lucch-i { width: 12px; height: 12px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: square; overflow: visible; }
 .lucch-i .p { fill: currentColor; stroke: none; }
@@ -931,18 +885,12 @@ details.nota p { margin-top: 6px; font-size: 11.5px; color: var(--testo2); }
 @keyframes lampo-r { 0% { opacity: 0.62; } 100% { opacity: 0; } }
 @keyframes scatto { 0% { transform: scale(1.3); } 100% { transform: scale(1); } }
 b.blk { color: var(--rosso); font-weight: 700; display: inline-block; }
-/* nel tabellone, accanto agli altri conteggi */
-.tab-sbx { display: inline-flex; flex: none; border-left: 1px solid var(--riga2); }
-.tab-n.sbx { color: var(--menta2); } .tab-n.sbx .lucch-i { color: var(--menta); }
-.tab-n.sbx[aria-pressed="true"] { border-color: var(--menta); color: var(--testo); background: color-mix(in srgb, var(--menta) 12%, transparent); }
-.tab-n.blk { font-weight: 400; color: var(--rosso); }
 /* sulla foto: l'angolo in alto a destra */
 .pfp .lucch { position: absolute; z-index: 2; top: -7px; right: -7px; display: inline-flex; align-items: center; gap: 2px; padding: 2px 3px; background: var(--sup); border: 1px solid var(--menta); color: var(--menta); cursor: pointer; font-size: 9px; line-height: 1; }
 .pfp .lucch .lucch-i { width: 10px; height: 10px; }
 .pfp .lucch.blk { border-color: var(--rosso); }
 .pfp .lucch b { color: var(--rosso); }
 .pfp .lucch:hover { background: var(--menta); color: var(--inchiostro); }
-.chi-r .pfp .lucch { top: -5px; right: -6px; padding: 1px 2px; } .chi-r .pfp .lucch b { display: none; }
 .carta.ferma .pfp .lucch b { display: none; }
 /* scritto: «in sandbox · 3 blocked» */
 .in-sbx { display: flex; align-items: center; gap: 6px; max-width: 100%; margin-top: 4px; padding: 1px 6px; border: 1px dashed var(--menta2); color: var(--menta); font-size: 11px; text-align: left; }
@@ -1011,20 +959,11 @@ html.light .scheda-prova.acceso { box-shadow: 0 0 0 1px var(--menta) inset, 0 -8
 .prove-altre { padding-top: 6px; border-top: 1px solid var(--riga2); }
 @container app (max-width: 520px) {
   /* Nel pannello stretto «N in sandbox · N blocked» va a capo, sotto gli altri conteggi, per intero. */
-  .tab-riga.con-sbx { flex-wrap: wrap; row-gap: 3px; }
-  .tab-riga.con-sbx .tab-sbx { flex-basis: 100%; border-left: 0; }
-  .tab-riga.con-sbx .tab-sbx .tab-n:first-child { padding-left: 2px; }
 }
 
 /* Con cinque viste, nel pannello stretto il numero resta solo dove c'è da guardare. */
 @container app (max-width: 460px) {
   .viste button:not(.amb) .conta { display: none; }
-}
-@container app (max-width: 400px) {
-  /* Nel pannello stretto il tabellone resta su una riga: «waiting» ed «errors» diventano il loro segno. */
-  .tab-altri .tab-n span { display: none; }
-  .tab-altri .c-aspetta b::before { content: "⚠\FE0E "; font-weight: 400; } .tab-altri .c-errore b::before { content: "✗ "; font-weight: 400; }
-  .tab-n { padding: 1px 5px; }
 }
 @container app (max-width: 350px) {
   .viste button:not(.amb) .conta { display: none; }
@@ -1058,7 +997,7 @@ html.light .scheda-prova.acceso { box-shadow: 0 0 0 1px var(--menta) inset, 0 -8
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
   /* I fili si fermano: restano i trattini col loro colore, pieno, e il quadratino su chi riceve. */
-  .luce { display: none; } .mosso { --pieno: var(--c); } .strato i.capo { display: block; }
+  .mosso { --pieno: var(--c); } .strato i.capo { display: block; }
   /* Nella mappa: niente luce che corre (resta la scia), tasti e sub-agenti fermi e accesi. */
   .impulso-v { display: none; } .impulso .scia { opacity: 0.7; }
   .lume, .gira::before { display: none; }
@@ -1066,7 +1005,7 @@ html.light .scheda-prova.acceso { box-shadow: 0 0 0 1px var(--menta) inset, 0 -8
 }
 /* Lo stesso quando le animazioni sono spente nelle impostazioni del plugin: regia.js mette `fermo` sulla pagina. */
 html.fermo * { animation: none !important; transition: none !important; }
-html.fermo .luce { display: none; } html.fermo .mosso { --pieno: var(--c); } html.fermo .strato i.capo { display: block; }
+html.fermo .mosso { --pieno: var(--c); } html.fermo .strato i.capo { display: block; }
 html.fermo .carta:hover { transform: none; }
 html.fermo .impulso-v, html.fermo .lume, html.fermo .gira::before { display: none; } html.fermo .impulso .scia { opacity: 0.7; }
 /* A pagina nascosta (un'altra scheda, la finestra ridotta, lo schermo spento) non si muove niente: regia.js mette
@@ -1074,15 +1013,14 @@ html.fermo .impulso-v, html.fermo .lume, html.fermo .gira::before { display: non
 html.nascosta *, html.nascosta *::before, html.nascosta *::after { animation-play-state: paused !important; }
 
 /* ---------- La finestra di contesto ----------
-   Tre posti, gli stessi colori: sotto il 60% menta, dal 60 ambra, dall'80 rosso.
+   Due posti, gli stessi colori: sotto il 60% menta, dal 60 ambra, dall'80 rosso.
    1. Il bordo della foto è il contatore: la traccia spenta tutto intorno e, sopra, la parte piena, che
       parte dall'angolo in basso a sinistra e gira in senso orario. Il cartellino resta sopra il bordo.
       Senza il dato (`con-ctx` non c'è) il bordo è quello di sempre. La foto resta quadrata.
-   2. Nel tabellone, una riga con «context ≥80%» e «60-80%», solo quando qualcuno c'è.
-   3. La vista Context: una riga a testa, con la barra e le due tacche fisse.
+   2. La vista Context: una riga a testa, con la barra e le due tacche fisse.
    Niente di questo c'è se il file di stato non porta il contesto di nessuno. */
 .k-ok { --k: var(--menta); } .k-ambra { --k: var(--ambra); } .k-rosso { --k: var(--rosso); }
-.pfp { --bw: 1.5px; } .chi-r .pfp, .fin .pfp { --bw: 1px; }
+.pfp { --bw: 1.5px; } .fin .pfp { --bw: 1px; }
 .pfp.con-ctx { border-color: var(--riga); }
 .pfp .bordo { position: absolute; top: calc(var(--bw) / -2); left: calc(var(--bw) / -2); width: calc(100% + var(--bw)); height: calc(100% + var(--bw)); overflow: visible; pointer-events: none; fill: none; stroke: var(--k); stroke-width: var(--bw); stroke-linecap: square; stroke-linejoin: miter; }
 .pfp .bordo.vecchio, .avatar .metro.vecchio { opacity: 0.5; }
@@ -1100,14 +1038,7 @@ html.nascosta *, html.nascosta *::before, html.nascosta *::after { animation-pla
 .avatar .pct { font: 600 7.5px var(--mono); fill: var(--k); font-variant-numeric: tabular-nums; }
 .avatar .pct.vecchio { opacity: 0.6; }
 /* Tabellone */
-.tab-ctx { display: flex; align-items: stretch; gap: 4px; margin-top: 4px; padding-top: 4px; border-top: 1px dotted var(--riga2); white-space: nowrap; }
-.tab-n.ctx { border-color: color-mix(in srgb, var(--c) 60%, transparent); color: var(--testo); }
-.tab-n.ctx[aria-expanded="true"], .tab-n.ctx:hover { border-color: var(--c); }
-.tab-ctx .collega { margin-left: auto; align-self: center; font-size: 11px; }
-.chi-r.ctx-r { grid-template-areas: "f n d"; }
-.chi-r.ctx-r .chi-dove b { color: var(--k); font-weight: 700; font-size: 11.5px; }
-.chi-r i.vuoto, .fin i.vuoto { display: block; flex: none; width: 18px; height: 18px; border: 1px solid var(--riga); background: var(--pan2); }
-.chi-r i.vuoto { grid-area: f; width: 26px; height: 26px; border-color: var(--k, var(--riga)); }
+.fin i.vuoto { display: block; flex: none; width: 18px; height: 18px; border: 1px solid var(--riga); background: var(--pan2); }
 /* Vista Context */
 .finestre { border: 1px solid var(--riga); }
 .finestre li + li { border-top: 1px solid var(--riga2); }
@@ -1171,7 +1102,6 @@ button.fin:hover { background: var(--pan2); }
 /* Le schede dei bot richiuse: una riga sola, tutta da premere. */
 .tutte-schede { margin-left: auto; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; }
 .bot.chiusa { padding: 0; }
-.bots:has(> .chiusa):not(:has(> .bot:not(.chiusa))) { row-gap: 9px; }
 .bot-breve { display: grid; grid-template-columns: 1ch auto minmax(0, 1fr) auto; grid-template-areas: "a f n s" "a f d d"; gap: 0 9px; align-items: center; width: 100%; padding: 7px 10px; text-align: left; }
 .bot-breve:hover { background: var(--pan2); }
 .bot-breve .apre { grid-area: a; color: var(--tenue); }

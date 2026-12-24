@@ -13,7 +13,7 @@
 // che riguarda un bot di un server (la domanda riletta, la scelta mandata, la scheda aperta) va a quel server, o niente.
 import type { OrcaWorkerApi } from 'orca/worker'
 import { apriChat, CASE_BOT, comandiARotazione, dipendenzeVere, dividiPercorso, eseguibileBuono, espandi, FILE_DI_CASA, ID_BOT, ID_CHAT, leggiCliAGiri, leggiFoto, leggiFotoDeiServer, leggiItem, leggiMotore, leggiRegistro, leggiSandbox, leggiSchedeDi, mandaRegola, mandaScelta, memoriaCli, memoriaDeposito, SANDBOX, FORSE, type Dipendenze, type Presa } from './fonti'
-import { attesaNuove, botScelteDa, chatDiGruppo, chiaveScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, legamiDa, legamiTra, linguaPannello, linguaSceltaDa, messaggioScelta, regolePerBot, squadreDi, teamDa, testoAvvisoViolazioni, unisciLegami, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, testoAvviso, voceBarra, type FotoBot, type Legame, type ParteCli, type Squadre } from './norma'
+import { attesaNuove, botScelteDa, chatDiGruppo, chiaveScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, legamiDa, legamiTra, linguaDiAdesso, linguaPannello, linguaSceltaDa, messaggioScelta, regolePerBot, squadreDi, teamDa, testoAvvisoViolazioni, unisciLegami, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, testoAvviso, voceBarra, type FotoBot, type Legame, type ParteCli, type Squadre } from './norma'
 import { EDIZIONE } from './edizione'
 import { impostazioniDa, NOME, type Impostazioni } from './opzioni'
 import { parole } from './testi'
@@ -60,13 +60,13 @@ const CHIAVE_BOT = 'scelte.bot'
  */
 const CHIAVE_SERVER = 'server.scelto'
 /**
- * La lingua del pannello scelta con l'interruttore «EN / 简 / 繁», nello storage del plugin: `{ lingua, quando }`. Non è
+ * La lingua del pannello scelta nel riquadro «[ prefs ]», nello storage del plugin: `{ lingua, quando }`. Non è
  * un'impostazione del manifest: una in più sarebbe un accesso nuovo da far approvare a chi aggiorna.
  */
 const CHIAVE_LINGUA = 'lingua'
 /**
  * La lingua di Orca, nello storage del plugin: un worker non ha un modo di chiederla, e la dice il pannello quando si
- * apre. Vale per la barra di stato e gli avvisi finché nessuno sceglie una lingua; finché non si sa, inglese.
+ * apre. Vale per la barra di stato e gli avvisi finché il pannello segue Orca; finché non si sa, inglese.
  */
 const CHIAVE_LINGUA_ORCA = 'lingua.orca'
 /**
@@ -473,21 +473,25 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   /** La lingua di quello che il worker scrive fuori dal pannello: quella scelta, se no quella di Orca, se no inglese. */
   async function linguaWorker(): Promise<LinguaPannello> {
     const scelta = await caricaLingua()
-    if (scelta) return scelta.lingua
+    return scelta && scelta.lingua !== 'orca' ? scelta.lingua : (await linguaDiOrca()) ?? 'en'
+  }
+
+  /** La lingua di Orca, come l'ha detta l'ultimo pannello aperto: dallo storage la prima volta. Null: non si sa. */
+  async function linguaDiOrca(): Promise<LinguaPannello | null> {
     if (linguaOrca === undefined) {
       try {
-        const salvata = await orca.storage.get(CHIAVE_LINGUA_ORCA)
+        const salvata = linguaDiAdesso(await orca.storage.get(CHIAVE_LINGUA_ORCA))
         linguaOrca = linguaPannello(salvata) ? salvata : null
       } catch {
         linguaOrca = null
       }
     }
-    return linguaOrca ?? 'en'
+    return linguaOrca
   }
 
   /** Il pannello dice in che lingua è Orca: si ricorda, e la barra di stato la segue subito. */
   async function segnaLinguaOrca(sistema: LinguaPannello): Promise<void> {
-    await linguaWorker()
+    await linguaDiOrca()
     if (sistema === linguaOrca) return
     linguaOrca = sistema
     await orca.storage.set(CHIAVE_LINGUA_ORCA, sistema).catch((e) => orca.log('lingua: ' + messaggio(e)))
@@ -495,7 +499,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   }
 
   /**
-   * L'interruttore «EN / 简 / 繁» del pannello. Senza `lingua` dice solo quella scelta finora. Con `lingua` la salva (nello
+   * La lingua scelta nel riquadro «[ prefs ]». Senza `lingua` dice solo quella scelta finora. Con `lingua` la salva (nello
    * storage del plugin e, dove c'è, nel file condiviso: basta che uno dei due la tenga) e vale da subito per ogni
    * pannello aperto, che la trova nel quadro. Non manda niente a nessun bot.
    */
@@ -1224,7 +1228,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   orca.panels.handle('regia.scelta', (chiesta) => scegli(chiesta))
   // Il menu «Send choices to» della Queue: quale bot riceve le scelte. Non manda niente.
   if (!EDIZIONE.scelteAllaCoda) orca.panels.handle('regia.botScelte', (chiesta) => sceglieBot(chiesta))
-  // L'interruttore «EN / 简 / 繁»: la lingua del pannello. Non manda niente.
+  // La lingua del pannello, dal riquadro «[ prefs ]». Non manda niente.
   orca.panels.handle('regia.lingua', (chiesta) => sceglieLingua(chiesta))
   // Il menu «Paired servers»: quali server abbinati leggere. Non manda niente.
   if (!EDIZIONE.tuttiIServer) orca.panels.handle('regia.server', (chiesta) => sceglieServer(chiesta))

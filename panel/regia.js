@@ -6,7 +6,7 @@ import { T } from './testi.js'
 import { avviaColori, sezioneColori } from './colors.js'
 import { sezioneModelli, PREF_MODELLI } from './models.js'
 import { montaPrefs } from './prefs.js'
-import { avviaLingua, interruttore } from './lingua.js'
+import { avviaLingua, sezioneLingua } from './lingua.js'
 
 const api = globalThis.orca
 const $ = (id) => document.getElementById(id)
@@ -35,23 +35,18 @@ let vista = 'panoramica'
 // o la voce esce dalla coda.
 // Della Overview: `schedeBot`, le schede dei bot aperte o richiuse a mano (per id, nello storage del plugin), e `mostra`,
 // la scheda a cui si è appena arrivati dal diagramma.
-const scelte = { scavalco: '', lista: false, scelto: '', tipo: '', fonte: '', auto: '', tutti: false, stato: '', fornitore: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, schedeBot: {}, mostra: '' }
+const scelte = { scavalco: '', lista: false, scelto: '', tipo: '', fonte: '', auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, schedeBot: {}, mostra: '' }
 const CHIAVE_CHIUSE = 'coda.corsieChiuse'
 const CHIAVE_SCHEDE = 'panoramica.schedeBot'
 // Piattaforma e modello sulle schede: mostrarli o no, in breve o per intero (models.js; nello storage del pannello).
 let prefModelli = { ...PREF_MODELLI }
-// L'elenco aperto sotto il tabellone: `fisso` l'ha aperto un clic (o un tocco), `sopra` il passaggio del mouse.
-const tab = { fisso: '', sopra: '' }
-const chiudiTab = () => { tab.fisso = ''; tab.sopra = '' }
 // Gli agenti avviati dai bot che sono appena nati, che hanno appena finito o che non ci sono più: per un
 // attimo il diagramma li disegna con la loro animazione (viste.js: nasce, spegne, esce).
 // `passati`: chi è appena entrato nella stanza Sandbox dell'Office, o ne è appena uscito.
 const mosse = { nati: new Map(), spenti: new Map(), usciti: [], entrati: new Map(), partiti: [], passati: new Map() }
 const DURA_MOSSA = 1400
 let timerMosse = 0
-const ultimo = { vista: '', fonti: '', schede: '', piede: '', tabellone: '', prova: '' }
-// I numeri del tabellone all'ultimo disegno: quando uno cambia, per un attimo si accende.
-const contiPrima = new Map()
+const ultimo = { vista: '', fonti: '', schede: '', piede: '', prova: '' }
 let timerAvviso = 0
 
 // L'HTML di ogni riquadro all'ultimo disegno, già letto dal browser: `rattoppa` lo confronta con quello nuovo.
@@ -207,17 +202,6 @@ function disegnaQuadro(quadro, ora) {
   )
   metti($('scr'), V.piede(quadro), 'piede')
   const q = { ...senzaGuaste(quadro), prefModelli }
-  metti($('tabellone'), V.tabellone(q, { vista, stato: scelte.stato, fornitore: scelte.fornitore, aperto: tab.sopra || tab.fisso, prova: scelte.prova }), 'tabellone')
-  for (const el of $('tabellone').querySelectorAll('[data-conta]')) {
-    const prima = contiPrima.get(el.dataset.conta)
-    contiPrima.set(el.dataset.conta, el.textContent)
-    // Il numero è cambiato: una piccola animazione (il CSS la spegne con «riduci movimento»).
-    if (prima === undefined || prima === el.textContent || fermo) continue
-    // Il nodo può essere quello di prima, con la classe dell'ultima volta: si toglie e si rimette, così riparte.
-    el.classList.remove('sale', 'scende')
-    void el.offsetWidth
-    el.classList.add(Number(el.textContent) > Number(prima) ? 'sale' : 'scende')
-  }
   metti($('vista'), VISTE[vista](q, ora, { ...scelte, nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()] }), 'vista')
   // La scheda della prova scelta sta sotto ogni vista: dal vivo finché gira, col registro quando è finita.
   const prova = scelte.prova ? (quadro.sandbox?.prove ?? []).find((p) => p.id === scelte.prova) : null
@@ -508,7 +492,6 @@ document.addEventListener('click', async (evento) => {
   const sbx = evento.target instanceof Element ? evento.target.closest('[data-prova]') : null
   if (sbx) {
     nascondiFumetto()
-    chiudiTab()
     const id = sbx.dataset.prova
     scelte.prova = scelte.prova === id ? '' : id
     if (scelte.prova) {
@@ -521,12 +504,6 @@ document.addEventListener('click', async (evento) => {
     return
   }
   const el = evento.target instanceof Element ? evento.target.closest('button, [data-apri], [data-vai], [data-vista], [data-scegli], [data-scavalco]') : null
-  // Un clic fuori dal tabellone richiude il suo elenco; uno dentro (una riga, «show in Office») pure, dopo aver fatto il suo.
-  const fuori = !(evento.target instanceof Element && evento.target.closest('#tabellone'))
-  if ((tab.fisso || tab.sopra) && (fuori || (el && !('tab' in el.dataset)))) {
-    chiudiTab()
-    if (!el) disegna()
-  }
   if (!el) return
   const d = el.dataset
   nascondiFumetto()
@@ -536,13 +513,6 @@ document.addEventListener('click', async (evento) => {
     // Il cartellino di chi ha scavalcato: un clic tiene accesa la sua linea nell'albero, un altro la spegne.
     scelte.scavalco = scelte.scavalco === d.scavalco ? '' : d.scavalco
     disegna()
-  } else if ('tab' in d) {
-    // Un numero del tabellone: il clic (o il tocco) apre e fissa l'elenco dei suoi agenti, un altro lo chiude.
-    tab.fisso = tab.fisso === d.tab ? '' : d.tab
-    tab.sopra = ''
-    disegna()
-  } else if ('lingua' in d) {
-    await cambiaLingua(d.lingua)
   } else if (el.id === 'aggiorna') {
     el.disabled = true
     await carica('regia.aggiorna')
@@ -552,8 +522,6 @@ document.addEventListener('click', async (evento) => {
     // Dal diagramma si arriva all'Ufficio anche già filtrato su chi aspetta.
     if ('stato' in d) {
       scelte.stato = d.stato
-      // Dal tabellone anche per fornitore; da ogni altro punto il filtro del fornitore si toglie.
-      scelte.fornitore = d.fornitore || ''
     }
     disegna()
     scrollTo(0, 0)
@@ -613,20 +581,6 @@ document.addEventListener('click', async (evento) => {
   }
 })
 
-// Col mouse basta passare sopra un numero del tabellone; l'elenco resta finché il mouse è sul tabellone.
-document.addEventListener('pointerover', (evento) => {
-  if (evento.pointerType === 'touch') return
-  const el = evento.target instanceof Element ? evento.target.closest('[data-tab]') : null
-  if (!el || el.disabled || tab.sopra === el.dataset.tab) return
-  tab.sopra = el.dataset.tab
-  disegna()
-})
-$('tabellone').addEventListener('mouseleave', () => {
-  if (!tab.sopra) return
-  tab.sopra = ''
-  disegna()
-})
-
 // Il filtro per progetto è un menu: una corsia sola, oppure tutte.
 // Il menu «Send choices to» della Queue: il bot che riceve le scelte, salvato dal worker nello storage del
 // plugin. Cambiarlo non manda niente; se il worker lo rifiuta, il menu torna com'era e lo si dice.
@@ -678,8 +632,7 @@ document.addEventListener('change', async (evento) => {
 // Da tastiera: i nodi del diagramma non sono <button>, quindi Invio e Spazio li premono qui.
 document.addEventListener('keydown', (evento) => {
   if (evento.key === 'Escape') {
-    if (tab.fisso || tab.sopra) { chiudiTab(); disegna() }
-    else if (scelte.prova) { scelte.prova = ''; disegna() }
+    if (scelte.prova) { scelte.prova = ''; disegna() }
     else if (scelte.scavalco) { scelte.scavalco = ''; disegna() }
     return nascondiFumetto()
   }
@@ -815,8 +768,8 @@ orologio()
 if (!nascosta) avviaTimer()
 document.documentElement.classList.toggle('nascosta', nascosta)
 
-// ---------- la lingua: l'interruttore «EN / 简 / 繁» della barra ----------
-// Le parole fisse della pagina (index.html le ha in inglese) e l'interruttore si riscrivono a ogni cambio di lingua; il
+// ---------- la lingua: si sceglie nel riquadro «[ prefs ]» ----------
+// Le parole fisse della pagina (index.html le ha in inglese) si riscrivono a ogni cambio di lingua; il
 // resto lo ridisegna `disegna`, che prende tutto da `T`.
 function vestiPagina() {
   const scrivi = (id, testo) => { const el = $(id); if (el && el.textContent !== testo) el.textContent = testo }
@@ -825,20 +778,8 @@ function vestiPagina() {
   scrivi('aggiorna', T.pannello.refresh)
   if ($('aggiorna')) $('aggiorna').title = T.pannello.refreshTitle
   $('schede')?.setAttribute('aria-label', T.pannello.views)
-  $('tabellone')?.setAttribute('aria-label', T.pannello.glance)
   for (const el of document.querySelectorAll('.scheletro')) el.textContent = T.pannello.reading
   if (!quadro) scrivi('scr', T.pannello.loading)
-  const sede = $('lingue')
-  if (sede) {
-    sede.setAttribute('aria-label', T.lingua.label)
-    const html = interruttore(lingue ? lingue.attuale() : document.documentElement.lang, T.lingua)
-    if (sede.innerHTML !== html) {
-      // Il fuoco resta sul tasto appena premuto, che viene ridisegnato.
-      const fuoco = sede.contains(document.activeElement) ? document.activeElement.dataset.lingua : ''
-      sede.innerHTML = html
-      if (fuoco) [...sede.querySelectorAll('[data-lingua]')].find((x) => x.dataset.lingua === fuoco)?.focus({ preventScroll: true })
-    }
-  }
 }
 /** La lingua è cambiata: la pagina, il riquadro «[ prefs ]» e la vista si riscrivono, senza ricaricare. */
 function linguaCambiata() {
@@ -851,7 +792,7 @@ let lingue = null
 lingue = avviaLingua(api, { cambiata: linguaCambiata })
 vestiPagina()
 async function cambiaLingua(scelta) {
-  if (!lingue || scelta === lingue.attuale()) return
+  if (!lingue || scelta === lingue.scelta()) return
   const salva = lingue.scegli(scelta)
   linguaCambiata()
   const r = await salva
@@ -899,7 +840,16 @@ const coloriPref = {
     return true
   }
 }
-prefs = montaPrefs({ tasto: $('prefs'), riquadro: $('pref-riquadro'), sezioni: [sezModelli.sezione, coloriPref] })
+const linguaPref = {
+  id: 'lingua',
+  disegna: () => sezioneLingua(lingue.scelta(), T.lingua),
+  cambia: (el) => {
+    if (el.dataset.pref !== 'lingua') return false
+    void cambiaLingua(el.value)
+    return true
+  }
+}
+prefs = montaPrefs({ tasto: $('prefs'), riquadro: $('pref-riquadro'), sezioni: [linguaPref, sezModelli.sezione, coloriPref] })
 
 // Il pannello si apre sempre sulla Panoramica: il diagramma dei flussi è la prima cosa che si vede.
 await carica()

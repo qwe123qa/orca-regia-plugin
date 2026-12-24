@@ -1,5 +1,5 @@
 // 繁體中文（台灣） (zh-TW): the same table as testi.js, key by key. A key that is missing here shows in English.
-// Written for Taiwan, not converted from testi.zh.js: the words are the ones Orca's own 繁體中文（台灣） interface uses.
+// Written for Taiwan: the words are the ones Orca's own 繁體中文（台灣） interface uses.
 // Only the interface is translated: what bots and agents write (names, item titles, messages) is shown as it is.
 //
 // Glossary, so that the same thing is always called the same way:
@@ -122,20 +122,10 @@ export const ZH_TW = {
   },
 
   tabellone: {
-    clearFilter: '（點擊以清除篩選）',
-    ofWorking: (n, di) => `${di}中有 ${n} 個正在工作`,
-    working: '工作中',
-    waiting: '等待中',
-    errors: '錯誤',
-    areWaiting: (x) => `${x}在等你`,
-    inError: (x) => `${x}發生錯誤`,
     other: '其他',
     openChat: '開啟它的聊天',
     openTerminal: '開啟它的終端機',
-    noDetail: '沒有詳細資料',
-    clearOffice: '清除辦公室篩選 ✕',
-    showInOffice: '在辦公室中顯示 ›',
-    moreInOffice: (n) => `辦公室裡還有 ${n} 個`
+    noDetail: '沒有詳細資料'
   },
   piede: {
     toDecide: (n) => `${n} 項待決定`,
@@ -246,11 +236,10 @@ export const ZH_TW = {
       done: '已完成',
       quiet: '安靜的管道',
       soon: '即將加入',
-      agentStarted: '由機器人啟動的代理程式',
       subAgent: '子代理程式'
     },
     helpDirect: '你直接跟機器人對話，所以連線從你直達每個機器人：機器人或它的工作者在工作時是藍色，有事等你處理時是琥珀色。兩側的「佇列」和「辦公室」只是進入該分頁的捷徑，工作不會經過它們。',
-    help: (nota) => `點擊機器人會開啟它的聊天，點擊工作者會開啟它的終端機，點擊辦公室會進入該檢視。將滑鼠移到上面可查看數字：${nota}左上角的實心數字是它啟動且目前有活動（工作中、等待中或失敗）的代理程式數量。掛在機器人下方的小節點就是這些代理程式：工作時閃爍，完成後變淡。如果機器人有事等你處理，同時又在工作，兩種狀態都會顯示，琥珀色卡片會帶有藍色邊框。虛線流向接收工作的一方；在安靜的連線上，小方塊標出接收方。`,
+    help: (nota) => `點擊機器人會開啟等你處理的聊天（有好幾個時開等最久的），沒有的話開它正在工作的聊天，再沒有才開 Home 聊天；點擊工作者會開啟它的終端機，點擊辦公室會進入該檢視。將滑鼠移到上面可查看數字：${nota}左上角的實心數字是它啟動且目前有活動（工作中、等待中或失敗）的代理程式數量。每個工作者有自己的卡片，以連線接到它的機器人；掛在卡片下方的小圓點是子代理程式：工作時閃爍，完成後變淡。如果機器人有事等你處理，同時又在工作，兩種狀態都會顯示，琥珀色卡片會帶有藍色邊框。虛線流向接收工作的一方；在安靜的連線上，小方塊標出接收方。`,
     helpMsg: (lead) => `機器人右上角的「N 則」是今天與 ${lead} 之間的訊息數；`
   },
 
@@ -282,6 +271,7 @@ export const ZH_TW = {
     recommended: '建議',
     answerIn: (nome) => `在 ${nome} 的聊天裡回答`,
     goCard: (nome) => `前往 ${nome} 的卡片`,
+    details: (cosa) => `顯示問題：${cosa}`,
     createBotBadge: '建立機器人的卡片',
     createBotBody: (nome, bot, server, chat) => `這個項目提到一張${nome ? `為 ${nome} ` : ''}建立機器人的卡片。Orca 只會在${server ? ` ${server} 上` : ''} ${bot} 的聊天裡顯示它${chat ? `，可能在「${chat}」中` : ''}。`,
     openBotInOrca: (bot) => `在 Orca 中開啟 ${bot}`,
@@ -528,8 +518,6 @@ export const ZH_TW = {
     noAgents: '沒有可顯示的代理程式。',
     emptyRooms: '空房間',
     clickDesk: '點擊一張桌子，Orca 就會跳到那個代理程式。',
-    onlyAria: (nome) => `僅 ${nome}：清除篩選`,
-    only: '僅此項 ✕',
     howToShow: '辦公室的顯示方式',
     map: '地圖',
     list: '清單',
@@ -583,7 +571,6 @@ export const ZH_TW = {
   sandbox: {
     room: '沙箱',
     inSandbox: '在沙箱中',
-    blocked: '已封鎖',
     blockedN: (n) => `${n} 次遭封鎖`,
     attempt: due('次嘗試'),
     run: due('次執行'),
@@ -597,8 +584,6 @@ export const ZH_TW = {
     clickRun: CLICK + '這次執行',
     clickCardOrLock: CLICK + '它的卡片 · 鎖頭：這次執行',
     guestAria: (name) => `${name}，在沙箱中：開啟這次執行`,
-    tabAria: (who) => `${who}正在沙箱中執行第三方程式碼：開啟這次執行`,
-    blockedAria: (attempts) => `沙箱封鎖了 ${attempts}：開啟這次執行`,
     roomSays: (runs, attempts) => `沙箱中有 ${runs}${attempts ? `，${attempts}遭封鎖` : ''}`,
     roomEmpty: '沙箱：裡面沒有人',
     roomAria: (says) => `${says}：開啟這次執行`,
@@ -632,15 +617,6 @@ export const ZH_TW = {
     stopped: '（未更新：狀態檔已停止更新）',
     hover: (n, of) => `上下文 ${n}%${of ? `，共 ${of}` : ''}`,
     window: due('個視窗'),
-    windowIs: due('個上下文視窗'),
-    badge80: '上下文 ≥80%',
-    badge60: '60-80%',
-    over80: (x) => `${x}已達 80% 以上`,
-    over60: (x) => `${x}在 60% 到 80% 之間`,
-    link: '上下文 ›',
-    seeIn: (x) => `${x}：在「上下文」中查看`,
-    showIn: '在「上下文」中顯示 ›',
-    more: (n) => `「上下文」裡還有 ${n} 個`,
     since: (stato, parola, d) => `${parola}，已 ${d}`,
     why: {
       noFile: '沒有設定狀態檔',
@@ -769,7 +745,6 @@ export const ZH_TW = {
     refresh: '[ 重新整理 ]',
     refreshTitle: '立即重新讀取所有資料來源',
     views: '檢視',
-    glance: '代理程式一覽',
     reading: '正在讀取資料…',
     loading: '載入中',
     workerDown: (motivo) => `外掛的背景程式沒有回應（${motivo}）。請試試「重新整理」。`,
@@ -788,7 +763,7 @@ export const ZH_TW = {
   },
   lingua: {
     label: '語言',
-    names: { en: 'English（英文）', 'zh-CN': '简体中文（簡體中文）', 'zh-TW': '繁體中文（台灣）' },
+    names: { en: 'English', 'zh-TW': '繁體中文', orca: '跟隨 Orca' },
     failed: (reason) => `語言沒有儲存：${reason}`
   },
   daWorker: {

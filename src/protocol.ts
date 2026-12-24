@@ -60,13 +60,13 @@ export type ServerDiBot = { nome: string; via: string | null; vecchio?: boolean 
  * `zittoDa`: non risponde da allora, senza una risposta in mezzo (solo con `ok` falso): il pannello lo segnala se dura più di un minuto.
  */
 export type ServerNelQuadro = { via: string; nome: string; letto: boolean; ok: boolean; zittoDa?: number }
-/** Le lingue del pannello: inglese, cinese semplificato, cinese tradizionale (Taiwan). */
-export type LinguaPannello = 'en' | 'zh-CN' | 'zh-TW'
+/** Le lingue del pannello: inglese, cinese tradizionale (Taiwan). */
+export type LinguaPannello = 'en' | 'zh-TW'
 /**
- * La lingua del pannello scelta con l'interruttore «EN / 简 / 繁», e quando: la più recente vale per ogni pannello aperto
- * (in Orca e fuori). Senza: nessuno ha scelto, e ogni pannello parte dalla lingua del sistema.
+ * La lingua del pannello scelta nel riquadro «[ prefs ]», e quando: la più recente vale per ogni pannello aperto (in Orca e
+ * fuori). `orca`: la stessa di Orca. Senza: nessuno ha scelto, e vale come `orca`.
  */
-export type LinguaScelta = { lingua: LinguaPannello; quando: number }
+export type LinguaScelta = { lingua: LinguaPannello | 'orca'; quando: number }
 
 /** La scelta del menu «Paired servers», com'è nello storage del plugin: `*` (tutti) o un server. Senza: spento. */
 export type ServerScelto = { via: string; nome: string }
@@ -133,6 +133,11 @@ export type Bot = {
   sessione: { stato: string; da: number | null; percorso: string; terminale: string | null } | null
   /** Una sua chat, qualunque, sta rispondendo adesso, e da quando: `sessione` può essere un'altra, che aspetta una risposta. Assente: nessuna. */
   risponde?: { da: number | null }
+  /**
+   * La chat da aprire premendo il bot: quella che aspetta chi usa il pannello da più tempo (un suo item, o la chat stessa),
+   * se no quella in cui sta lavorando. Assente: nessuna delle due, e si apre la Home.
+   */
+  apre?: { chat: string; perche: 'aspetta' | 'lavora' }
   /**
    * La Home Chat del bot come la dà `bot chats`: il suo id; se è ancora vuota (né una richiesta né una risposta); la sua
    * ultima attività (ms; null se la CLI non la dà); e quando la si è letta (manca: non si sa). Manca del tutto se la CLI
