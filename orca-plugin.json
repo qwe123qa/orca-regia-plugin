@@ -12,24 +12,24 @@
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/overview-dark.webp",
-    "alt": "The Regia Office panel: a diagram with you at the top, the bot that holds the queue, five other bots, the agents they started and the pull requests"
+    "alt": "The Regia Office panel: a diagram with you at the top, a line to each of your bots, the workers they started and the pull requests"
   },
   "screenshots": [
     {
       "path": "assets/overview-dark.webp",
-      "alt": "The Overview: you at the top, Atlas holding the queue, five other bots, three workers and the pull requests, with amber lines where something waits on you",
+      "alt": "The Overview: you at the top with a line to each of six bots, three workers and the pull requests below, the Queue and the Office at the sides",
       "caption": "Overview: who hands work to whom",
       "theme": "dark"
     },
     {
       "path": "assets/queue-dark.webp",
-      "alt": "The Queue: decisions to take now with their options, and every open item in lanes by project",
+      "alt": "The Queue: decisions to take now with their options, and every open item grouped by bot",
       "caption": "Queue: what to decide now, then everything by priority",
       "theme": "dark"
     },
     {
       "path": "assets/office-dark.webp",
-      "alt": "The Office: a map with one room per project and one avatar per bot and agent, and below it the first bot's card",
+      "alt": "The Office: a map with one room per project and one avatar per bot and agent, and below it the bots' cards",
       "caption": "Office: every agent, and who is waiting on you",
       "theme": "dark"
     },

@@ -2305,8 +2305,8 @@ test('choices: a question that changed in Orca, or a request that is not well fo
   assert.equal(f.invii.length, 0)
 })
 
-test('the state file in the README is one the plugin reads, context window included', () => {
-  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+test('the state file in docs/reference.md is one the plugin reads, context window included', () => {
+  const readme = readFileSync(new URL('../docs/reference.md', import.meta.url), 'utf8')
   const esempio = JSON.parse(/### The optional state file[\s\S]*?```json\n([\s\S]*?)\n```/.exec(readme)![1])
   const ora = Date.parse(esempio.aggiornato) + 2000
   const q = quadro({}, { adesso: ora, motore: { parte: normaMotore(esempio, parte().bot, HOME), errore: null }, motoreSpento: false })
