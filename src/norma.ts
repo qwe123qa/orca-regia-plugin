@@ -689,7 +689,11 @@ function risultatoDi(a: Grezzo, r: Grezzo | undefined, corse: Grezzo[], lette?: 
   return sua && quando !== null && quando >= inizio && testo && testo !== 'NO_REPLY' ? { testo, chat, quando } : senza
 }
 
-/** `corse`: gli ultimi giri (`automations runs`), in qualunque ordine. `lette`: le chat, per il risultato dell'ultimo giro. */
+/**
+ * `corse`: gli ultimi giri (`automations runs`), in qualunque ordine. `lette`: le chat, per il risultato dell'ultimo giro.
+ * Quelle che girano una volta sola (`once`) non entrano: sono i risvegli che un bot si mette da sé per aspettare qualcosa,
+ * non automazioni di chi usa Orca. Il loro prompt resta noto a `riconosciAutomazioni`, che legge l'elenco intero.
+ */
 export function normaAutomazioni(lista: Grezzo[], corse: Grezzo[] = [], lette?: ChatLette): Quadro['automazioni'] {
   const per = new Map<string, EsitoAutomazione[]>(), ultimi = new Map<string, { r: Grezzo; quando: number }>()
   for (const r of corse) {
@@ -698,22 +702,20 @@ export function normaAutomazioni(lista: Grezzo[], corse: Grezzo[] = [], lette?: 
     if (x && (x.quando ?? 0) > (ultimi.get(id)?.quando ?? -1)) ultimi.set(id, { r, quando: x.quando ?? 0 })
   }
   for (const l of per.values()) l.sort((x, y) => (y.quando ?? 0) - (x.quando ?? 0))
-  return (lista ?? []).map((a) => {
+  return (lista ?? []).filter((a) => !a?.once).map((a) => {
     const sue = per.get(String(a.id ?? '')) ?? [], guasti = sue.filter((x) => x.stato === 'fallita')
-    const entro = ms(a.once?.by)
     return {
       id: String(a.id ?? '').slice(0, 64),
       nome: rigaPulita(a.name, 120),
       botId: a.bot?.botId ?? null,
       regola: a.rrule ?? a.schedule ?? null,
       attiva: Boolean(a.enabled),
-      prossima: ms(a.nextRunAt) ?? (a.enabled ? entro : null),
+      prossima: ms(a.nextRunAt),
       // `lastRunAt` è quando l'ultimo giro è finito: vale quando dell'ultimo giro non si sa altro.
       ultima: sue[0]?.quando ?? ms(a.lastRunAt),
       controlloPrima: Boolean(a.precheck),
       ...(a.timezone ? { fusoOre: String(a.timezone).slice(0, 60) } : {}),
       ...(a.timezone && a.timezoneExplicit ? { fuso: String(a.timezone).slice(0, 60) } : {}),
-      ...(a.once ? { unaVolta: { entro } } : {}),
       eventi: (Array.isArray(a.on) ? a.on : []).slice(0, 8).map((x: Grezzo) => ({ fonte: rigaPulita(x?.source, 30), evento: rigaPulita(x?.event, 40) })),
       dove: doveGira(a),
       ...(sue[0] ? { esito: sue[0] } : {}),

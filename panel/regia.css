@@ -1206,7 +1206,7 @@ button.fin:hover { background: var(--pan2); }
 .tipi-posta { font-size: 11px; }
 
 /* Le automazioni: il riassunto in cima, poi una carta per ognuna, sotto il suo bot */
-.auto-somma { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; margin: 0 0 12px; border: 1px solid var(--riga); background: var(--riga); }
+.auto-somma { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0 0 12px; border: 1px solid var(--riga); background: var(--riga); }
 .auto-somma > div { background: var(--carta); padding: 8px 10px; min-width: 0; }
 .auto-somma dt { color: var(--tenue); font-size: 11px; }
 .auto-somma dd { margin: 2px 0 0; }
