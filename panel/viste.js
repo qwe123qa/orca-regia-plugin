@@ -946,8 +946,8 @@ const CONTROLLI = T.pr.state
  * c'è la foto profilo, un po' più grande. `azione` è cosa fa al clic, `dice` le righe del riquadro
  * al passaggio del mouse (l'ultima dice cosa fa il clic). `pillola` stacca l'ultima riga in un tasto a sé.
  */
-/** Quante lettere del nome stanno in una carta larga `w` (col carattere grande, o piccolo sotto i 62 di altezza). */
-const lettereNome = (w, grande = true) => Math.floor((w - 8) / (grande ? 7.6 : 6.1))
+/** Quante lettere del nome stanno in una carta larga `w` (col carattere grande, o piccolo sotto i 62 di altezza). Con le scritte rimpicciolite (`car`) resta libero un decimo per lato. */
+const lettereNome = (w, grande = true, car = null) => Math.floor((car && car.t < 1 ? w * (1 - 2 * ARIA) : w - 8) / ((grande ? 7.6 : 6.1) * (car ? car.nome : 1)))
 /**
  * Un nome su una riga o, se non ci sta, su due: si va a capo a uno spazio quando c'è, altrimenti dove
  * finisce la riga. Solo se non basta nemmeno la seconda riga si tronca, e lì.
@@ -1007,7 +1007,10 @@ function figliSvg({ lista = [], usciti = [], nati = [], spenti = [], max = 5 }, 
   return { html: `${bollo}<g class="figli">${mostrati.map(pip).join('')}${piu}</g>`, vivi, cassa: [sinistra + 4, sotto, sinistra + 14 + (mostrati.length + (resto ? 1.4 : 0)) * 15, sotto + 19] }
 }
 
-function nodo({ x, y, w, h, figli = null, ora = 0, k = 'fermo', forma = 'carta', ico, foto = null, sua = null, emoji = null, umano = 0, id = '', nome, righe = [], classe = '', azione = '', dice = [], pillola = null, aCapo = false, bollino = null, ctx = null, server = '', fuori = '' }) {
+function nodo({ x, y, w, h, figli = null, ora = 0, k = 'fermo', forma = 'carta', ico, foto = null, sua = null, emoji = null, umano = 0, id = '', nome, righe = [], classe = '', azione = '', dice = [], pillola = null, aCapo = false, bollino = null, ctx = null, server = '', fuori = '', car = null }) {
+  // `car`: quanto si rimpiccioliscono nome, stato e icona (`caratteri`). Senza, la misura delle scritte la dà il CSS.
+  const cn = car ? car.nome : 1, cr = car ? car.stato : 1, passo = 12.5 * cr
+  const corpoNome = (base) => (car ? ` font-size="${+(base * cn).toFixed(2)}"` : ''), corpoStato = car ? ` font-size="${+(car.base * cr).toFixed(2)}"` : ''
   // Quello che si legge sulla carta; `nome` resta la chiave del nodo.
   const scritto0 = nomeBreve({ nome, server })
   const conFoto = Boolean(sua) || haFoto(foto) || Boolean(emoji)
@@ -1019,34 +1022,35 @@ function nodo({ x, y, w, h, figli = null, ora = 0, k = 'fermo', forma = 'carta',
   const riquadro = `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}"/>${ancheLavora ? `<rect class="anche-l" x="${x - w / 2 + 1}" y="${y - h / 2 + 1}" width="3" height="${h - 2}"/>` : ''}`
   let dentro, tasto = ''
   if (forma === 'riga') {
-    const s = umano ? h - 10 : conFoto ? 30 : h >= 50 ? 24 : 20, ix = x - w / 2 + (umano ? 5 : conFoto ? 8 : 10), tx = ix + s + 9, larghi = Math.floor((w - (tx - (x - w / 2)) - 5) / 5.75)
-    const y0 = y - (righe.length * 12) / 2 + 3, ultima = righe.length - 1
+    const s = umano ? h - 10 : Math.round((conFoto ? 30 : h >= 50 ? 24 : 20) * cn), ix = x - w / 2 + (umano ? 5 : conFoto ? 8 : 10), tx = ix + s + 9, posto = w - (tx - (x - w / 2)) - 5, larghi = Math.floor(posto / (5.75 * cr))
+    const y0 = y - (righe.length * 12 * cr) / 2 + 3, ultima = righe.length - 1
     const faccia = (umano ? fotoUmano(ix, y - s / 2, s, umano) : ritrattoSvg(ico, foto, ix, y - s / 2, s, sua, emoji)) + (ctx ? CTX.metro(ctx, ix, y - s / 2, s, `x="${ix + s / 2}" y="${y + s / 2 + 9}" text-anchor="middle"`) : '')
-    dentro = `${faccia}${suServerSvg(server, x + w / 2 - 15, y - h / 2 + 4)}<text class="nome" x="${tx}" y="${y0}">${e(tronca(scritto0, Math.floor(larghi * 0.76)))}</text>${righe.map((r, i) => (pillola && i === ultima ? '' : `<text class="ruolo${i === ultima && righe.length > 1 ? ' st' : ''}${suaDiRiga(r)}" x="${tx}" y="${y0 + 12.5 * (i + 1)}">${e(stringi(testoDi(r), larghi))}</text>`)).join('')}`
+    dentro = `${faccia}${suServerSvg(server, x + w / 2 - 15, y - h / 2 + 4)}<text class="nome"${corpoNome(12.5)} x="${tx}" y="${y0}">${e(tronca(scritto0, Math.floor((larghi * 0.76 * cr) / cn)))}</text>${righe.map((r, i) => (pillola && i === ultima ? '' : `<text class="ruolo${i === ultima && righe.length > 1 ? ' st' : ''}${suaDiRiga(r)}"${corpoStato} x="${tx}" y="${y0 + passo * (i + 1)}">${e(stringi(testoDi(r), larghi))}</text>`)).join('')}`
     if (pillola) {
-      const t = stringi(testoDi(righe[ultima]), larghi - 3) + ' ›', yp = y0 + 12.5 * righe.length
+      const t = stringi(testoDi(righe[ultima]), larghi - 3) + ' ›', yp = y0 + passo * righe.length
       tasto = `<g class="pillola clic c-${k}"${pillola.azione}${info(pillola.dice)}${premibile(pillola.chiave, pillola.dice.join('. '))}><rect x="${tx - 4.5}" y="${yp - 10}" width="${Math.round(larga(t) * (id === 'l' ? 6.35 : 5.75) + 9)}" height="14"/><text class="ruolo" x="${tx}" y="${yp}">${e(t)}</text></g>`
     }
   } else {
-    const s = conFoto ? 32 : h >= 62 ? 28 : 16, alto = y - h / 2, larghi = Math.floor((w - 8) / 5.75)
-    const yn = alto + s + (conFoto ? 21 : h >= 62 ? 23 : 19)
+    const grande = car ? car.grande : h >= 62, ci = car ? car.icona : 1
+    const s = Math.round((conFoto ? 32 : grande ? 28 : 16) * ci), alto = y - h / 2, larghi = Math.floor((w - 8) / (5.75 * cr))
+    const yn = alto + (grande ? (conFoto ? 53 : 51) * ci : conFoto ? 53 : 35), lettere = lettereNome(w, grande, car)
     // Con `aCapo` il nome resta intero: se non sta su una riga va su due, e la carta è più alta di 13.
-    const nomi = aCapo ? spezza(scritto0, lettereNome(w, h >= 62)) : [tronca(scritto0, lettereNome(w, h >= 62))]
-    const giu = (nomi.length - 1) * 13
+    const nomi = aCapo ? spezza(scritto0, lettere) : [tronca(scritto0, lettere)]
+    const giu = (nomi.length - 1) * 13 * cn
     // Il bollino: un conteggio in alto a destra, dentro la carta, quando la scritta sul filo non ci starebbe.
     // Dice «3 msg», non solo «3»: accanto al bollino dei figli (in alto a sinistra) un numero nudo si
     // leggerebbe come «tre agenti al lavoro».
     const scritto = bollino ? T.diagramma.msgBadge(bollino.n) : ''
     const lb = bollino ? larga(scritto) * 4.9 + 6 : 0
     const segno = bollino ? `<g class="bollino${bollino.vivo ? ' vivo' : ''}"><rect x="${x + w / 2 - lb - 4}" y="${alto + 4}" width="${lb}" height="12"/><text x="${x + w / 2 - 4 - lb / 2}" y="${alto + 13}" text-anchor="middle">${e(scritto)}</text></g>` : ''
-    dentro = `${ritrattoSvg(ico, foto, x - s / 2, alto + 7, s, sua, emoji)}${suServerSvg(server, x - s / 2 - 16, alto + 8)}${ctx ? CTX.metro(ctx, x - s / 2, alto + 7, s, `x="${x + s / 2 + 4}" y="${alto + 7 + s}"`) : ''}${nomi.map((t, i) => `<text class="nome${h >= 62 ? '' : ' piccolo'}" x="${x}" y="${yn + i * 13}" text-anchor="middle">${e(t)}</text>`).join('')}${righe.map((r, i) => `<text class="ruolo${i === righe.length - 1 ? ' st' : ''}${suaDiRiga(r)}" x="${x}" y="${yn + giu + 12.5 * (i + 1)}" text-anchor="middle">${e(tronca(testoDi(r), larghi))}</text>`).join('')}${segno}`
+    dentro = `${ritrattoSvg(ico, foto, x - s / 2, alto + 7, s, sua, emoji)}${suServerSvg(server, x - s / 2 - 16, alto + 8)}${ctx ? CTX.metro(ctx, x - s / 2, alto + 7, s, `x="${x + s / 2 + 4}" y="${alto + 7 + s}"`) : ''}${nomi.map((t, i) => `<text class="nome${grande ? '' : ' piccolo'}"${corpoNome(grande ? 12.5 : 10)} x="${x}" y="${yn + i * 13 * cn}" text-anchor="middle">${e(t)}</text>`).join('')}${righe.map((r, i) => `<text class="ruolo${i === righe.length - 1 ? ' st' : ''}${suaDiRiga(r)}"${corpoStato} x="${x}" y="${yn + giu + passo * (i + 1)}" text-anchor="middle">${e(tronca(testoDi(r), larghi))}</text>`).join('')}${segno}`
   }
   const preme = azione ? premibile('nodo:' + nome, [nome, ...righe.map(testoDi), bollino ? bollino.dice : '', dice[dice.length - 1] || ''].filter(Boolean).join(', ')) : ''
   const appesi = figli ? figliSvg(figli, x - w / 2, y + h / 2, y - h / 2, { nome, ora }).html : ''
   return `<g class="nodo c-${k}${acceso ? ' acceso' : ''}${ancheLavora ? ' anche-lavoro' : ''}${azione ? ' clic' : ''} ${classe}"${azione}${fuori ? ` data-scavalca="${e(fuori)}"` : ''}${dice.length ? info(dice) : ''}${preme}>${riquadro}${dentro}</g>${tasto}${appesi}`
 }
 
-/** Quanti pixel fa un'unità del disegno quando la larghezza del pannello si sa: le scritte restano grandi uguali a ogni larghezza. */
+/** Quanti pixel fa un'unità del disegno quando la larghezza del pannello si sa. Quanto sono grandi le scritte lo dice `caratteri`. */
 const SCALA = 1.15
 const W_MIN = 340, W_MAX = 900, W_LARGO = 620
 /** Quante unità è largo il disegno in un riquadro largo `px`: sotto e sopra i limiti si rimpicciolisce o s'ingrandisce tutto. */
@@ -1060,6 +1064,24 @@ const TRA_FILI = 18
 export const inRighe = (n, per) => {
   const righe = Math.max(1, Math.ceil(n / Math.max(1, per)))
   return Array.from({ length: righe }, (_, i) => Math.floor(n / righe) + (i < n % righe ? 1 : 0))
+}
+
+/** Le scritte più piccole che si leggono ancora, in pixel: un nome e uno stato. */
+const NOME_PX = 11, STATO_PX = 10
+/** Quanto resta libero ai lati di un nome, in parti della carta. */
+const ARIA = 0.1
+/**
+ * Quanto si rimpiccioliscono le scritte e l'icona di una carta larga `w`: intere alla misura piena, al minimo leggibile
+ * alla più stretta, in proporzione nel mezzo. Vale per tutta la riga: se un nome non ci sta (`nomi`) scendono tutti
+ * insieme, e solo al minimo si va a capo o si tronca. `px`: quanti pixel fa un'unità; `base`: lo stato a misura piena.
+ */
+function caratteri({ w, piena, minima, px, base, grande, nomi, tetto = 1 }) {
+  const t = Math.min(tetto, Math.max(0, Math.min(1, (w - minima) / (piena - minima))))
+  const corpo = grande ? 12.5 : 10, passo = grande ? 7.6 : 6.1
+  const minNome = Math.min(1, NOME_PX / px / corpo), minStato = Math.min(1, STATO_PX / px / base)
+  const lungo = Math.max(1, ...nomi.map(larga)), ciSta = t < 1 ? (w * (1 - 2 * ARIA)) / (passo * lungo) : 1
+  const nome = Math.max(minNome, Math.min(minNome + (1 - minNome) * t, ciSta)), stato = minStato + (1 - minStato) * t
+  return { t, nome, stato, icona: grande ? nome : 0.8 + 0.2 * t, base, grande }
 }
 
 /** `W`: quante unità è largo il disegno. 340 e 900 sono i due tagli di chi non sa quanto è largo il pannello. */
@@ -1166,14 +1188,19 @@ function disegno(f, W, vista = {}) {
   // Tra una riga di bot e l'altra serve più posto quando qualcuno ha dei figli appesi sotto.
   const tra = [f.orchestratore, ...f.bot].some((b) => b && figliDi(b)) ? 34 : 24
   const wb = Math.min(m.bot, (W - 12 - (colonne - 1) * spazio) / colonne)
+  // Le scritte seguono la larghezza delle carte dei bot, anche in cima e nelle pull request. Coi due tagli fissi no.
+  const px = vista.larghezza ? vista.larghezza / W : 0, base = largo ? 10.5 : 9.5
+  const car = px ? caratteri({ w: wb, piena: 150, minima: MIN_BOT, px, base, grande: true, nomi: f.bot.map(nomeBreve) }) : null
+  const cn = car ? car.nome : 1, cr = car ? car.stato : 1
+  for (const d of nodi) d.car = car
   const passo = piu ? wb + spazio : Math.min(largo ? 190 : wb + 60, (W - 12) / Math.max(n, 1))
   const posti = righeBot.flatMap((quanti, r) => Array.from({ length: quanti }, (_, c) => ({ r, c, quanti })))
   const posto = (i) => posti[i]
   const xb = f.bot.map((_, i) => W / 2 + (posto(i).c - (posto(i).quanti - 1) / 2) * passo)
   // Ogni riga è alta quanto serve al suo nome più lungo: 13 in più se uno va a capo, e 12 per ogni stato in più di
   // chi ne ha più d'uno (aspetta, ha errori, lavora), perché ogni stato sta su una riga.
-  const maxNome = lettereNome(wb)
-  const altaRiga = righeBot.map((_, r) => A.bot + (f.bot.some((b, i) => posto(i).r === r && spezza(nomeBreve(b), maxNome).length > 1) ? 13 : 0) + (f.bot.some((b, i) => posto(i).r === r && (b.stato[2] || b.stato[3])) ? 12 : 0) + (f.bot.some((b, i) => posto(i).r === r && b.stato[2] && b.stato[3]) ? 12 : 0))
+  const maxNome = lettereNome(wb, true, car), altaCarta = Math.round(53 * cn + 12.5 * cr + 8.5)
+  const altaRiga = righeBot.map((_, r) => altaCarta + (f.bot.some((b, i) => posto(i).r === r && spezza(nomeBreve(b), maxNome).length > 1) ? 13 * cn : 0) + (f.bot.some((b, i) => posto(i).r === r && (b.stato[2] || b.stato[3])) ? 12 * cr : 0) + (f.bot.some((b, i) => posto(i).r === r && b.stato[2] && b.stato[3]) ? 12 * cr : 0))
   const ultima = altaRiga.length - 1
 
   // I worker, sotto il bot che li ha mandati: anche loro su una riga finché ci stanno, poi su due; di più, «+N».
@@ -1184,6 +1211,8 @@ function disegno(f, W, vista = {}) {
   const resto = tutti.length - mostrati.length
   const righeWk = inRighe(mostrati.length + (resto ? 1 : 0), perWk), spazioWk = righeWk.length > 1 ? TRA_FILI : 8
   const ww = Math.min(m.wk, (W - 12 - (righeWk[0] - 1) * spazioWk) / Math.max(righeWk[0], 1))
+  // Quelle dei worker seguono le loro carte, ma non sono mai più grandi, in proporzione, di quelle dei bot.
+  const carWk = px ? caratteri({ w: ww, piena: 138, minima: MIN_WORKER, px, base, grande: false, nomi: mostrati.map((w) => w.nome), tetto: car.t }) : null
   const volute = [...mostrati.map((w) => w.voluta), ...(resto ? [W] : [])], xw = [], rigaWk = []
   righeWk.forEach((quanti, r) => {
     const da = xw.length
@@ -1302,7 +1331,7 @@ function disegno(f, W, vista = {}) {
     if (b.msg) scritte.push({ gruppo: 'bot', x: xa + (x - xa) * 0.6, y: yLeadGiu + (su - yLeadGiu) * 0.6 + 3, t: T.diagramma.msgToday(b.msg), classe: b.vivo ? 'vivo' : '', ancora: 'middle', extra: filo })
     // Con le carte strette lo stato si dice in meno lettere.
     const breve = wb < 96 ? b.stato[1].replace(T.stato.workersBusy, wb < 80 ? T.stato.working : T.stato.workersBusy).replace(T.stato.waitingOnYou, T.stato.forYou) : b.stato[1]
-    carteBot.push({ x, y: su + altaRiga[r] / 2, w: wb, h: altaRiga[r], k: b.stato[0], ico: b.ico, foto: b.foto, sua: b.sua, emoji: b.emoji, ctx: b.ctx || null, server: b.server || '', id, nome: b.nome, aCapo: true, righe: [...altriStati(b.stato, wb < 80 ? T.stato.working : b.stato[2]), breve], classe: b.previsto ? 'previsto' : '', azione: chat, figli: figliDi(b), ora: f.ora, msg: b.msg ? { n: b.msg, vivo: b.vivo, dice: T.hover.todayWithLead(messaggi(b.msg), f.lead) } : null, dice: [T.hover.botKind(b.nome, b.previsto), b.server ? T.server.livesOn(b.server) : '', b.previsto ? T.hover.notOrcaBotYet : dueStati(b.stato), b.ctx ? CTX.riga1(b.ctx) : '', b.previsto ? '' : f.diTutti ? T.hover.openInQueue(plurale(b.aperti, ...T.n.openItem)) : T.hover.todayWithLead(messaggi(b.msg), f.lead), dicePerFigli(b), ...lavoroDi(b), clicChat(b)] })
+    carteBot.push({ car, x, y: su + altaRiga[r] / 2, w: wb, h: altaRiga[r], k: b.stato[0], ico: b.ico, foto: b.foto, sua: b.sua, emoji: b.emoji, ctx: b.ctx || null, server: b.server || '', id, nome: b.nome, aCapo: true, righe: [...altriStati(b.stato, wb < 80 ? T.stato.working : b.stato[2]), breve], classe: b.previsto ? 'previsto' : '', azione: chat, figli: figliDi(b), ora: f.ora, msg: b.msg ? { n: b.msg, vivo: b.vivo, dice: T.hover.todayWithLead(messaggi(b.msg), f.lead) } : null, dice: [T.hover.botKind(b.nome, b.previsto), b.server ? T.server.livesOn(b.server) : '', b.previsto ? T.hover.notOrcaBotYet : dueStati(b.stato), b.ctx ? CTX.riga1(b.ctx) : '', b.previsto ? '' : f.diTutti ? T.hover.openInQueue(plurale(b.aperti, ...T.n.openItem)) : T.hover.todayWithLead(messaggi(b.msg), f.lead), dicePerFigli(b), ...lavoroDi(b), clicChat(b)] })
   })
   archi.push(...filiBot.sort((x, y) => x[0] - y[0]).map((x) => x[1]))
   nodi.push(...carteBot)
@@ -1347,17 +1376,17 @@ function disegno(f, W, vista = {}) {
       archi.push(arco(strada(filiPr[i], giu, yPr - 2), w.pr.controlli === 'lavoro' ? 'vivo' : w.pr.controlli || 'fermo', 0, versoPr))
       scritte.push({ gruppo: 'pr', x: xp + (m.tu[0] - xp) * 0.4 + (xp < m.tu[0] ? -8 : 8), y: yp + (yPr - yp) * 0.5 + 4, t: T.pr.num(w.pr.numero), classe: '', ancora: xp < m.tu[0] ? 'end' : 'start', extra: versoPr })
     }
-    nodi.push({ x: xw[i], y: su + A.wk / 2, w: ww, h: A.wk, k, ico: '·worker', nome: w.nome, righe: [dici(w.stato) + da], azione: terminale, dice })
+    nodi.push({ car: carWk, x: xw[i], y: su + A.wk / 2, w: ww, h: A.wk, k, ico: '·worker', nome: w.nome, righe: [dici(w.stato) + da], azione: terminale, dice })
   })
-  if (resto) nodi.push({ x: xw[mostrati.length], y: cima[PR - 1] + A.wk / 2, w: ww, h: A.wk, k: 'previsto', ico: '·worker', nome: `+${resto}`, righe: [T.diagramma.moreWorkers(resto)], classe: 'previsto', azione: azVista('ufficio', ''), dice: [`${plurale(resto, ...T.n.moreWorker)}`, T.hover.noRoom, T.hover.officeView] })
+  if (resto) nodi.push({ car: carWk, x: xw[mostrati.length], y: cima[PR - 1] + A.wk / 2, w: ww, h: A.wk, k: 'previsto', ico: '·worker', nome: `+${resto}`, righe: [T.diagramma.moreWorkers(resto)], classe: 'previsto', azione: azVista('ufficio', ''), dice: [`${plurale(resto, ...T.n.moreWorker)}`, T.hover.noRoom, T.hover.officeView] })
   if (!tutti.length) {
     const fermi = padroni.reduce((s, p) => s + p.b.fermi, 0), quantiFermi = quantiRami(fermi, padroni.flatMap((p) => p.b.schedeFerme || []), true)
-    nodi.push({ x: W / 2, y: yWk + A.wk / 2, w: Math.max(m.wk, 168), h: A.wk, k: 'previsto', ico: '·worker', nome: T.diagramma.workers, righe: [fermi ? T.diagramma.noneWorkingIdle(quantiFermi) : T.diagramma.noneWorking], classe: 'previsto', dice: [T.diagramma.workers, T.hover.noWorkerAgent, fermi ? quantiFermi : ''] })
+    nodi.push({ car: carWk, x: W / 2, y: yWk + A.wk / 2, w: Math.max(m.wk, 168), h: A.wk, k: 'previsto', ico: '·worker', nome: T.diagramma.workers, righe: [fermi ? T.diagramma.noneWorkingIdle(quantiFermi) : T.diagramma.noneWorking], classe: 'previsto', dice: [T.diagramma.workers, T.hover.noWorkerAgent, fermi ? quantiFermi : ''] })
   }
   // 4. Le pull request: ci arriva il lavoro dei worker.
   if (!mostrati.some((w) => w.pr)) archi.push(arco(`M${m.tu[0]} ${cima[PR - 1] + A.wk} L${m.tu[0]} ${yPr - 2}`, 'fermo tratto', 0, info(T.hover.workersToPr, T.hover.noWorkerPr)))
   const statoPr = f.pr.aperte ? `${f.pr.aperte} ${T.stato.open}${f.pr.rosse ? ` · ${f.pr.rosse} ${T.stato.failing}` : ''}` : T.diagramma.noneOpen
-  nodi.push({ x: m.tu[0], y: Y.pr, w: m.pr, h: A.pr, k: f.pr.rosse ? 'errore' : 'fermo', forma: 'riga', ico: '·pr', nome: T.diagramma.pullRequests, righe: [statoPr], dice: [T.diagramma.pullRequests, statoPr, T.hover.prLands] })
+  nodi.push({ car, x: m.tu[0], y: Y.pr, w: m.pr, h: A.pr, k: f.pr.rosse ? 'errore' : 'fermo', forma: 'riga', ico: '·pr', nome: T.diagramma.pullRequests, righe: [statoPr], dice: [T.diagramma.pullRequests, statoPr, T.hover.prLands] })
 
   // 5. Le scritte accanto ai fili restano solo dove non toccano niente: né una carta né un'altra scritta.
   // Quelle in alto («2 per te») hanno sempre il loro posto. I messaggi di oggi tra il centro e i bot stanno sui

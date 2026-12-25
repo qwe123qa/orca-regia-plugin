@@ -271,9 +271,12 @@ h2 small.num { margin-left: auto; color: var(--testo); font-weight: 600; font-si
 .nodo.tu { --c: var(--inchiostro); } .nodo.tu rect { fill: var(--menta); stroke: var(--menta); }
 .nodo.tu .nome, .nodo.tu .ruolo { fill: var(--inchiostro); }
 .nodo.previsto { --c: var(--tenue); } .nodo.previsto rect { stroke: var(--riga); stroke-dasharray: 4 4; fill: none; }
-.nodo .nome { font: 700 12.5px var(--mono); fill: var(--testo); }
-.nodo .nome.piccolo { font-size: 10px; }
-.nodo .ruolo { font: 400 9.5px var(--mono); fill: var(--tenue); }
+/* La misura delle scritte la porta il disegno (`font-size`) quando si dispone sulla larghezza del pannello; qui le altre. */
+.nodo .nome { font-family: var(--mono); font-weight: 700; fill: var(--testo); }
+.nodo .nome:not([font-size]) { font-size: 12.5px; }
+.nodo .nome.piccolo:not([font-size]) { font-size: 10px; }
+.nodo .ruolo { font-family: var(--mono); font-weight: 400; fill: var(--tenue); }
+.nodo .ruolo:not([font-size]) { font-size: 9.5px; }
 .nodo.acceso .ruolo.st { fill: var(--c); font-weight: 600; }
 .nodo.previsto .nome { fill: var(--tenue); }
 /* Il bollino su un bot: i messaggi di oggi col bot al centro, quando la scritta sul filo non ci starebbe. Blu se il canale è attivo. */
@@ -1068,8 +1071,8 @@ html.light .scheda-prova.acceso { box-shadow: 0 0 0 1px var(--menta) inset, 0 -8
   .scrivanie { grid-template-columns: repeat(auto-fill, minmax(264px, 1fr)); gap: 22px 14px; }
   .diagramma > .stretto { display: none; } .diagramma > .largo { display: block; }
   .mappa > .stretto { display: none; } .mappa > .largo { display: block; }
-  .arco-testo { font-size: 11px; } .nodo .ruolo, .pillola text { font-size: 10.5px; }
-  .su-misura > .stretto .arco-testo, .su-misura > .stretto .ruolo, .su-misura > .stretto .pillola text { font-size: 9.5px; }
+  .arco-testo { font-size: 11px; } .nodo .ruolo:not([font-size]), .pillola text { font-size: 10.5px; }
+  .su-misura > .stretto .arco-testo, .su-misura > .stretto .pillola text { font-size: 9.5px; }
   /* La scheda del bot che tiene la coda prende tutta la riga: la scheda a sinistra, la coda accanto. */
   .bot.con-coda { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0 20px; align-items: start; }
   .bot-sx { display: block; min-width: 0; }

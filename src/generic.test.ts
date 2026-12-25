@@ -5141,3 +5141,27 @@ test('no wire of the diagram crosses a card, two wires never run on top of each 
     }
   }
 })
+
+test('the words of the diagram shrink with the cards: whole at full size, never under 11 and 10 pixels, the same along a row', async () => {
+  const viste: string = '../panel/viste.js', V = await import(viste)
+  /** Name and state sizes in pixels, of the cards whose name starts so. */
+  const corpi = (html: string, inizia: string, larghezza: number) => {
+    const px = larghezza / geometria(html).W
+    const carte = html.split('<g class="nodo ').slice(1).filter((g) => (/data-k="nodo:([^"]*)"/.exec(g)?.[1] ?? '').startsWith(inizia))
+    const di = (classe: string) => [...new Set(carte.flatMap((g) => [...g.matchAll(new RegExp(`<text class="${classe}[^"]*" font-size="([\\d.]+)"`, 'g'))].map((m) => +(Number(m[1]) * px).toFixed(1))))]
+    return [di('nome'), di('ruolo')]
+  }
+  const nomi = ['青蛙主管', '公鯊小助理', '蛋定一點', '貓頭鷹糾察', '章魚參謀'], di = (px: number, nome = (i: number) => nomi[i]) => V.diagramma(conNodi(5, 3, nome), NOW, { larghezza: px }) as string
+  const nome = (px: number) => corpi(di(px), '', px)[0]
+  assert.deepEqual([480, 656, 1040].map((px) => corpi(di(px, (i) => `Bot ${i}`), 'Bot ', px)), [[[11.1], [10]], [[12.4], [10.4]], [[14.4], [12.1]]])
+  for (const px of [300, 376, 480, 560, 656, 800, 1040]) {
+    const html = di(px), [n, s] = corpi(html, '', px), minimo = Math.min(1, px / geometria(html).W / 1.15)
+    assert.ok(Math.min(...n) >= 10.9 * minimo && Math.min(...s) >= 9.9 * minimo, `${px}: ${n} ${s}`)
+    // Names of four or five characters stay on one line, whole.
+    for (const t of nomi) assert.ok(html.includes(`>${t}</text>`), `${px}: ${t}`)
+  }
+  assert.ok(Math.max(...nome(480)) < Math.max(...nome(656)) && Math.max(...nome(656)) < Math.max(...nome(1040)))
+  // One long name brings the whole row down together. The two fixed cuts leave the sizes to the CSS.
+  assert.deepEqual(corpi(di(656, (i) => (i ? `Bot ${i}` : 'Bot with a long name')), 'Bot ', 656)[0], [11])
+  assert.ok(!/font-size=/.test(V.diagramma(conNodi(5, 3), NOW)))
+})
