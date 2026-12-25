@@ -148,15 +148,23 @@ export function prossimaDelBot(b, ora) {
   return `${e(a.nome)}${a.prossima ? ` <b class="num">${tra(a.prossima, ora)}</b>` : ''} <span class="muto">· ${e(a.unaVolta ? T.automazioni.once : a.regola ? regola(a.regola) : comeParte(a))}${a.controlloPrima ? ` · ${T.bot.runsOnlyIfNeeded}` : ''}${accese.length > 1 ? ` · ${T.bot.andMore(accese.length - 1)}` : ''}</span>`
 }
 
+/** Com'è andato un giro: il segno e la parola, col suo colore. */
+function andato(x) {
+  const A = T.automazioni
+  const [k, segno, parola] = { riuscita: ['finito', '✓', A.ok], fallita: ['errore', '✗', A.failed], saltata: ['aspetta', '–', A.skipped], inCorso: ['lavoro', '/', A.running] }[x.stato]
+  return `<span class="auto-esito c-${k} vivo">${segno} ${parola}</span>`
+}
+/** L'ultimo giro di tutti: di quale automazione, e quando. Undefined: non ne è mai girata una. */
+const ultimoGiro = (tutte) => tutte.map((a) => ({ a, quando: a.esito?.quando ?? a.ultima })).filter((x) => x.quando).sort((x, y) => y.quando - x.quando)[0]
+
 function esito(a, ora) {
   const x = a.esito, A = T.automazioni
   if (!x) return a.ultima ? `${ilGiorno(a.ultima, ora)} <span class="muto">· ${A.resultUnknown}</span>` : `<span class="muto">${A.never}</span>`
-  const [k, segno, parola] = { riuscita: ['finito', '✓', A.ok], fallita: ['errore', '✗', A.failed], saltata: ['aspetta', '–', A.skipped], inCorso: ['lavoro', '/', A.running] }[x.stato]
   const quando = x.quando ? `<span class="num">${ilGiorno(x.quando, ora)}</span> <span class="muto">(${T.tempo.ago(durata((ora - x.quando) / 1000))})</span> ` : ''
   const motivo = x.stato === 'fallita' || x.stato === 'saltata' ? `<span class="auto-perche">${e(perche(x))}</span>${x.stato === 'fallita' ? dettagli(a) : ''}` : ''
   // L'ultimo giro è andato bene, ma da poco ce n'è stato uno che no.
   const prima = x.stato !== 'fallita' && a.guasto && fallitaDaPoco(a, ora).length ? `<span class="auto-perche c-errore"><span class="vivo">${A.failedBefore(fallitaDaPoco(a, ora).length, ilGiorno(a.guasto.quando, ora))}</span> ${e(perche(a.guasto))}</span>${dettagli(a)}` : ''
-  return `${quando}<span class="auto-esito c-${k} vivo">${segno} ${parola}</span>${motivo}${prima}`
+  return `${quando}${andato(x)}${motivo}${prima}`
 }
 
 function doveGira(a, b) {
@@ -193,15 +201,16 @@ function carta(a, b, ora) {
     <table class="tab"><tbody>${riga(A.rows.trigger, e(comeParte(a)) + entro)}${prossima ? riga(A.rows.next, prossima) : ''}${riga(A.rows.last, esito(a, ora))}${ris ? riga(A.rows.result, ris) : ''}${riga(A.rows.where, doveGira(a, b))}</tbody></table></article>`
 }
 
-/** In cima: quante sono accese, quante volte girano ancora oggi, qual è la prossima, se di recente qualcosa è fallito. */
+/** In cima: quale è girata per ultima e com'è andata, quante volte girano ancora oggi, qual è la prossima, se di recente qualcosa è fallito. */
 function somma(tutte, ora) {
   const A = T.automazioni, accese = tutte.filter((a) => a.attiva)
   const oggi = accese.reduce((n, a) => n + ancoraOggi(a, ora), 0)
   const aEvento = accese.filter((a) => !a.prossima && a.eventi?.length).length
   const prima = accese.filter((a) => a.prossima).sort((x, y) => x.prossima - y.prossima)[0]
+  const ultima = ultimoGiro(tutte)
   const guaste = tutte.filter((a) => fallitaDaPoco(a, ora).length), quante = guaste.reduce((n, a) => n + fallitaDaPoco(a, ora).length, 0)
-  const voce = (nome, valore, sotto, k = '') => `<div class="${k}"><dt>${nome}</dt><dd><b>${valore}</b>${sotto ? `<span class="muto">${sotto}</span>` : ''}</dd></div>`
-  return `<dl class="auto-somma">${voce(A.sum.on, accese.length, A.sum.ofAll(tutte.length))}${voce(A.sum.today, A.sum.times(oggi), aEvento ? A.sum.plusEvents(aEvento) : '')}${voce(A.sum.next, prima ? e(prima.nome) : A.sum.nothingNext, prima ? `${ilGiorno(prima.prossima, ora)} · ${tra(prima.prossima, ora)}` : '')}${voce(A.sum.failures, quante ? A.sum.failed(quante) : A.sum.noFailures, guaste.map((a) => e(a.nome)).join(A.sum.comma), quante ? 'c-errore vivo' : '')}</dl>`
+  const voce = (nome, valore, sotto, k = '', poi = '') => `<div class="${k}"><dt>${nome}</dt><dd><b>${valore}</b>${sotto ? `<span class="muto">${sotto}</span>` : ''}${poi}</dd></div>`
+  return `<dl class="auto-somma">${ultima ? voce(A.sum.last, e(ultima.a.nome), `${ilGiorno(ultima.quando, ora)} · ${T.tempo.ago(durata((ora - ultima.quando) / 1000))}`, '', ultima.a.esito ? andato(ultima.a.esito) : '') : voce(A.sum.last, A.never)}${voce(A.sum.today, A.sum.times(oggi), aEvento ? A.sum.plusEvents(aEvento) : '')}${voce(A.sum.next, prima ? e(prima.nome) : A.sum.nothingNext, prima ? `${ilGiorno(prima.prossima, ora)} · ${tra(prima.prossima, ora)}` : '')}${voce(A.sum.failures, quante ? A.sum.failed(quante) : A.sum.noFailures, guaste.map((a) => e(a.nome)).join(A.sum.comma), quante ? 'c-errore vivo' : '')}</dl>`
 }
 
 /** La vista «Automations»: il riassunto, poi un gruppo per bot, nell'ordine dei bot; in ogni gruppo le spente in fondo. */

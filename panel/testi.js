@@ -523,8 +523,7 @@ const TESTI = {
     where: { nuova: 'a new chat each time', chat: 'an existing chat', home: 'the bot\'s Home chat', stanza: 'a group room', spazio: 'an existing workspace', spazioNuovo: 'a new workspace each time' },
     why: { mancata: 'its time passed while Orca was not running', controllo: 'the check before the run said no', nonDisponibile: 'its chat, bot or workspace was not available', accesso: 'the agent needs you to sign in', tempo: 'it timed out', spedizione: 'Orca could not start it' },
     sum: {
-      on: 'Enabled',
-      ofAll: (n) => `of ${n} in all`,
+      last: 'Latest run',
       today: 'Still to run today',
       times: (n) => `${n} ${n === 1 ? 'time' : 'times'}`,
       plusEvents: (n) => `plus ${n} started by events`,

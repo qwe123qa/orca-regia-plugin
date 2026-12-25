@@ -485,8 +485,7 @@ export const ZH_TW = {
     where: { nuova: '每次開新聊天', chat: '既有聊天', home: '機器人的 Home 聊天', stanza: '群組聊天室', spazio: '既有工作區', spazioNuovo: '每次開新工作區' },
     why: { mancata: '到時間時 Orca 沒有在執行', controllo: '執行前的檢查未通過', nonDisponibile: '聊天、機器人或工作區無法使用', accesso: '代理程式需要你登入', tempo: '執行逾時', spedizione: 'Orca 無法啟動這次執行' },
     sum: {
-      on: '啟用中',
-      ofAll: (n) => `共 ${n} 個`,
+      last: '最近一次',
       today: '今天還會跑',
       times: (n) => `${n} 次`,
       plusEvents: (n) => `另有 ${n} 個由事件觸發`,

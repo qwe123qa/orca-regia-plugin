@@ -3443,13 +3443,34 @@ test('the Automations view: by bot, with a summary; disabled ones last; a clear 
   const html = automazioni(q, NOW, {})
   const posti = ['>Uno <small', '>Hook<', '>Due <small', '>Reminder<', '>Weekdays<', '>Old<', '>Without a bot <small', 'Project &lt;b&gt;'].map((t) => html.lastIndexOf(t))
   assert.ok(posti.every((p, i) => p > 0 && (!i || p > posti[i - 1])), posti.join())
-  for (const t of ['Webhook: when it is called', 'Monday to Friday at 08:44 (Asia/Taipei)', 'one time only', 'the agent needs you to sign in', 'Orca could not start it', 'has not run yet', 'of 5 in all', '2 failed', 'plus 1 started by events', 'a new chat each time', `&quot;chat&quot;:&quot;${S2}&quot;`]) assert.ok(html.includes(t), t)
+  for (const t of ['Webhook: when it is called', 'Monday to Friday at 08:44 (Asia/Taipei)', 'one time only', 'the agent needs you to sign in', 'Orca could not start it', 'has not run yet', 'Latest run', '2 failed', 'plus 1 started by events', 'a new chat each time', `&quot;chat&quot;:&quot;${S2}&quot;`]) assert.ok(html.includes(t), t)
   assert.ok(!html.includes(B1 + '<') && !/undefined|NaN/.test(html))
-  assert.ok(!automazioni(q, NOW, { auto: 'accese' }).includes('>Old<') && !automazioni(q, NOW, { auto: 'spente' }).includes('>Hook<'))
+  assert.ok(!automazioni(q, NOW, { auto: 'accese' }).includes('>Old<') && !automazioni(q, NOW, { auto: 'spente' }).includes('auto-nome">Hook<'))
   assert.deepEqual(V.schede(q).find((x: any) => x[0] === 'automazioni'), ['automazioni', 'Automations', 4, ''])
   // The disabled one has no next run, and no filter is drawn when all are on.
   assert.ok(!automazioni({ ...q, automazioni: q.automazioni.filter((a: any) => a.attiva) }, NOW, {}).includes('data-filtro-auto'))
   assert.ok(automazioni({ ...q, automazioni: [] }, NOW, {}).includes('nothing runs by itself'))
+})
+
+test('the latest run on top of the Automations: the newest of all, with its time and how it went; none has ever run', async () => {
+  const { automazioni } = await vistaAutomazioni()
+  const riquadro = (corse: object[], cambi: object = {}) => {
+    const q = quadroDi(cliDiUnBot({ altro: { automazioni: cinque().map((a) => ({ ...a, lastRunAt: null, ...cambi })), corse } }))
+    const html = automazioni(q, NOW, {})
+    assert.ok(!/undefined|NaN/.test(html))
+    return html.slice(html.indexOf('<dl class="auto-somma">'), html.indexOf('</div>', html.indexOf('<dl class="auto-somma">')))
+  }
+  // The newest across the bots, the disabled ones too, in whatever order the runs come.
+  const buona = riquadro([corsa(1, 'completed', 90), corsa(4, 'completed', 5), corsa(2, 'dispatch_failed', 30)])
+  assert.ok(buona.includes('<dt>Latest run</dt>') && buona.includes('<b>Old</b>') && buona.includes('5 min ago') && buona.includes('c-finito vivo">✓'), buona)
+  const guasta = riquadro([corsa(1, 'completed', 90), corsa(5, 'dispatch_failed', 30, { error: EVENTO })])
+  assert.ok(guasta.includes('<b>Project &lt;b&gt;</b>') && guasta.includes('30 min ago') && guasta.includes('c-errore vivo">✗') && !guasta.includes('SECRET'), guasta)
+  assert.ok(riquadro([corsa(3, 'dispatched', 1)]).includes('c-lavoro vivo">/'))
+  // Orca knows when it ran and not how it went: the time alone.
+  const muta = riquadro([], { lastRunAt: NOW - 7 * MIN })
+  assert.ok(muta.includes('7 min ago') && !muta.includes('auto-esito'))
+  const mai = riquadro([])
+  assert.ok(mai.includes('<b>has not run yet</b>') && !mai.includes('ago') && !mai.includes('auto-esito'), mai)
 })
 
 test('a bot whose automation starts on an event has it on, not «off»', async () => {
