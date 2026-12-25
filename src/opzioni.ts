@@ -83,9 +83,6 @@ export type Edizione = {
   chiavi?: readonly string[]
   impostazioni?: (grezze: Record<string, unknown>) => Impostazioni
   mittente?: string
-  oggettoScelta?: (numero: number) => string
-  corpoScelta?: (x: { numero: number; titolo: string; chiede: string; indice: number; quante: number; lettera: string; etichetta: string; multi: boolean; ora: string }) => string
-  scelteAllaCoda?: boolean
   tuttiIServer?: boolean
   mascotteNelPannello?: boolean
   firme?: readonly { inizio: string; nome: string }[]
@@ -94,8 +91,6 @@ export type Edizione = {
   leggi?: (dip: any) => Promise<Record<string, unknown>>
   sessione?: (a: any, nomeBot: string | undefined) => Record<string, unknown>
   completa?: (x: any, bot: any[], progetti: any[]) => { bot: any[]; progetti: any[]; quadro: Record<string, unknown> }
-  /** A register of sent queue choices shared with other processes that send them (see `RegistroScelte` in fonti.ts). */
-  registro?: (casa: string) => import('./fonti').RegistroScelte
   /** The panel language shared with whoever shows the same panel outside Orca, if anyone does. */
   lingua?: (casa: string) => import('./fonti').LinguaCondivisa
 }

@@ -398,15 +398,12 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .vcoda section { min-width: 0; }
 .vc-decidi:focus { outline: none; }
 /* Decide now: un elenco solo, in un riquadro, con una riga tra una decisione e l'altra. La testa di ogni
-   decisione è un tasto che apre la chat; sotto, le domande coi tasti delle opzioni; in fondo il link. */
+   decisione si legge e basta; sotto, le domande con le opzioni; in fondo l'unico tasto, che apre l'item in Orca. */
 .decidi { border: 1px solid var(--riga); background: var(--carta); }
 .dec { display: grid; min-width: 0; }
 .dec + .dec { border-top: 1px solid var(--riga2); }
-.dec-tasto { width: 100%; display: grid; gap: 6px; padding: 12px 12px 6px; min-width: 0; }
+.dec-capo { display: grid; gap: 6px; padding: 12px 12px 6px; min-width: 0; }
 .dec-domande { padding: 0 12px; min-width: 0; }
-.dec-tasto:hover { background: var(--pan2); }
-.dec-tasto:active { background: var(--riga2); }
-.dec-tasto:focus-visible { outline-offset: -2px; }
 .dec-testa { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .prog { color: var(--tenue); font-size: 10.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
 .dec-testa .prog { flex: 1; }
@@ -415,36 +412,18 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .dec .chiede, .dec .contesto { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .chiede.muto { color: var(--tenue); }
 .dec .chiede:not(.muto) { color: var(--testo); }
-/* Le opzioni di una domanda sono tasti veri, uno per riga: lettera, etichetta (con la sua nota sotto) e,
-   per la consigliata, bordo e lettera ambra col cartellino «recommended». Più domande: un gruppo ciascuna.
-   Il tasto premuto resta segnato in menta, con sotto cosa è successo. */
+/* Le opzioni di una domanda si leggono e basta: un elenco con la lettera davanti, senza bordi né sfondo, perché non
+   sembrino tasti. La consigliata ha il suo cartellino. Più domande: un gruppo ciascuna. */
 .quesiti { display: grid; gap: 12px; min-width: 0; justify-self: stretch; }
 .quesito { display: grid; gap: 6px; min-width: 0; }
 .quesito .chiede .num { color: var(--tenue); }
-.scelte { display: grid; gap: 4px; min-width: 0; }
-.scelta { display: flex; gap: 8px; align-items: baseline; width: 100%; min-width: 0; padding: 6px 9px; border: 1px solid var(--riga); background: var(--pan); color: var(--testo); font-size: 11.5px; line-height: 1.35; text-align: left; overflow-wrap: anywhere; }
-.scelta:hover { border-color: var(--menta2); background: var(--pan2); }
-.scelta:active { background: var(--riga2); }
-.scelta:focus-visible { outline-offset: 1px; }
-.scelta .lettera { color: var(--tenue); font-weight: 700; flex: none; }
-.scelta .op-testo { flex: 1; min-width: 0; }
-.scelta .spiega { display: block; margin-top: 2px; color: var(--tenue); font-size: 10.5px; }
-.scelta.si { border-color: var(--ambra); }
-.scelta.si .lettera { color: var(--ambra); }
-/* Dopo il clic: il tasto premuto resta segnato (blu mentre parte, verde quando è partito, rosso se non è
-   partito); gli altri della stessa domanda si spengono finché la scelta parte o è partita. */
-.scelta.premuta { --sc: var(--menta); border-color: var(--sc); box-shadow: inset 3px 0 0 var(--sc); }
-.scelta.premuta.invio { --sc: var(--blu); }
-.scelta.premuta.inviata { --sc: var(--verde); }
-.scelta.premuta.errore { --sc: var(--rosso); }
-.scelta.premuta .lettera { color: var(--sc); }
-.scelta[disabled] { cursor: default; }
-.scelta[disabled]:not(.premuta) { opacity: 0.45; }
-.scelta[disabled]:hover { border-color: var(--riga); background: var(--pan); }
-.scelta.premuta[disabled]:hover { border-color: var(--sc); }
-.scelta .spunta { color: var(--verde); font-weight: 700; margin-left: auto; flex: none; }
+ul.opzioni { display: grid; gap: 5px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.opzioni li { display: flex; gap: 8px; align-items: baseline; min-width: 0; color: var(--testo2); font-size: 11.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.opzioni .lettera { color: var(--tenue); flex: none; }
+.opzioni .op-testo { flex: 1; min-width: 0; }
+.opzioni .consigliata { margin-left: 4px; }
+.opzioni .spiega { display: block; margin-top: 2px; color: var(--tenue); font-size: 10.5px; }
 .nota-multi { font-size: 10.5px; }
-.dopo-scelta { font-size: 11px; color: var(--c); overflow-wrap: anywhere; }
 /* Avviso in coda per una voce che parla di una carta «Create bot», che Orca disegna solo nella chat del bot. */
 .crea-bot { display: grid; gap: 6px; padding: 10px 11px; margin-bottom: 8px; border: 1px solid var(--ambra); border-left-width: 3px; background: var(--pan); min-width: 0; }
 .cb-testa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
@@ -454,14 +433,9 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .cb-testo { font-size: 11.5px; color: var(--testo2); margin: 0; overflow-wrap: anywhere; }
 .cb-apri { justify-self: start; padding: 5px 10px; border: 1px solid var(--ambra); background: var(--carta); color: var(--testo); font-size: 11.5px; font-weight: 600; cursor: pointer; }
 .cb-apri:hover { border-color: var(--menta); color: var(--menta); }
-/* Il menu «Send choices to» sotto «Decide now»: come il filtro dei progetti; acceso (menta) quando c'è un bot. */
-.invio-scelte { margin-top: 10px; font-size: 11px; min-width: 0; }
-.invio-scelte .scegli { max-width: 100%; }
 .server-abbinati p { margin-top: 4px; }
 .dec-piede { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 11px; padding: 8px 12px 10px; }
-.dec-piede .va { margin-left: auto; color: var(--menta2); }
-.dec-piede .va:hover { color: var(--menta); }
-.sola-lettura { margin-top: 8px; font-size: 11px; }
+.altre { margin-top: 8px; font-size: 11px; }
 
 /* I tre contatori: numeri grandi, senza cornici in più. Si premono, e filtrano le corsie. */
 .conti { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 22px; }
@@ -892,22 +866,21 @@ main { padding-top: 18px; }
 .decidi { display: grid; gap: 10px; border: 0; background: none; }
 .dec, .dec + .dec { border: 1px solid var(--riga2); background: var(--carta); }
 .dec.p0 { border-left: 3px solid var(--p0); } .dec.p1 { border-left: 3px solid var(--p1); }
-.dec-tasto { padding: 14px 14px 8px; gap: 7px; }
+.dec-capo { padding: 14px 14px 8px; gap: 7px; }
 .dec-domande { padding: 0 14px; }
-.dec-piede { padding: 10px 14px 12px; }
+.dec-piede { padding: 10px 14px 0; }
 .dec-cosa { font-size: 15px; order: -1; }
 .dec-testa { order: 0; }
 .dec-testa .prog { font-size: 10.5px; color: var(--tenue); }
 .dec-testa .pal { display: none; }
-/* «answer in <bot>'s chat ›»: su una carta coi tasti compare al passaggio o col fuoco dentro la carta; su
-   una carta senza opzioni è l'unica strada, e resta sempre. */
-.dec.con-tasti .dec-piede .va { visibility: hidden; }
-.dec.con-tasti:hover .dec-piede .va, .dec.con-tasti:focus-within .dec-piede .va { visibility: visible; }
-.dec.con-tasti .dec-piede .va.pagina { visibility: visible; }
-.dec-piede .va.pagina { flex: none; order: 1; }
-.pagina-no { margin: 0; padding: 0 14px 12px; }
+/* L'unica azione di una carta: il tasto in fondo, largo quanto lei. */
+.dec-va { padding: 10px 14px 14px; }
+.dec > .dec-domande:last-child { padding-bottom: 14px; }
+.tasto.rispondi { padding: 7px 14px; font-size: 12.5px; font-weight: 700; text-align: center; }
+.dec-va .rispondi { width: 100%; }
+.pagina-no { margin: 6px 0 0; font-size: 11px; color: var(--c); overflow-wrap: anywhere; }
 .dec-piede .muto { color: var(--tenue); }
-.sola-lettura { margin-top: 12px; color: var(--tenue); }
+.altre { margin-top: 12px; color: var(--tenue); }
 /* I quattro contatori: il numero è il titolo, l'etichetta la nota. */
 .conti { margin-bottom: 4px; }
 .conto-coda { padding: 12px 12px 10px; }
@@ -1263,9 +1236,6 @@ button.fin:hover { background: var(--pan2); }
 .atto svg { width: 12px; height: 12px; fill: currentColor; shape-rendering: crispEdges; }
 .atto:hover { color: var(--menta); }
 .voce { grid-template-columns: minmax(0, 1fr) auto auto; }
-.dec-piede .atti { margin: -5px 0; align-self: center; }
-.dec-piede .atti + .va { margin-left: 0; }
-.dec-piede .atti { margin-left: auto; }
 .posta li.conv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 4px; }
 .posta li.conv > .atto { align-self: start; margin-top: 2px; }
 

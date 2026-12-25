@@ -4,7 +4,7 @@ import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import { readFileSync } from 'node:fs'
 import { testoAvvisoViolazioni } from './norma'
 import { avvia, deactivate } from './worker'
-import { FORSE, FORSE_REGOLA } from './fonti'
+import { FORSE_REGOLA } from './fonti'
 import { parole } from './testi'
 
 const forma = (x: any, dove = ''): string[] =>
@@ -84,22 +84,22 @@ test('every reason the worker can give has its text in Traditional Chinese', asy
     .map((m) => m[1].slice(1, -1).replace(/\\(.)/g, '$1').replace(/\$\{dettoComputer\([^)]*\)\}/g, 'the paired server “hub”').replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, 'X'))
     .map((t) => (/: $/.test(t) ? (/register|item from Orca/.test(t) ? t + 'EIO. Nothing was sent.' : t + 'EIO') : t))
     .filter((t) => / /.test(t))
-  assert.ok(scritti.length > 30, String(scritti.length))
+  // A floor that says the scan found something: it went down to 30 when the reasons of sending a choice were removed.
+  assert.ok(scritti.length >= 30, String(scritti.length))
   impostaLingua('zh-TW')
   try {
-    for (const t of [...scritti, FORSE, FORSE_REGOLA, `Orca did not answer in time. ${FORSE}`, `Orca answered something unreadable. ${FORSE_REGOLA}`]) {
+    for (const t of [...scritti, FORSE_REGOLA, `Orca did not answer in time. ${FORSE_REGOLA}`, `Orca answered something unreadable. ${FORSE_REGOLA}`]) {
       const detto = motivo(t)
       assert.match(detto, /[\u4e00-\u9fff]/, t)
       assert.equal(/nothing|cannot|paired|which|sent/i.test(detto), false, `${t} → ${detto}`)
     }
-    assert.equal(motivo('This item is on this computer and “Atlas” is on the paired server “hub”: a choice only goes to a bot on the item\'s computer. Nothing was sent.'), '這個項目在這台電腦上，而「Atlas」在已配對伺服器「hub」上：選擇只會傳給與項目位於同一台電腦的機器人。沒有傳送任何內容。')
     // What Orca or the system says is not touched.
     assert.equal(motivo('spawn orca ENOENT'), 'spawn orca ENOENT')
     assert.equal(motivo('bot offline. Nothing was sent.'), 'bot offline。沒有傳送任何內容。')
   } finally {
     impostaLingua('en')
   }
-  assert.equal(motivo(FORSE), FORSE)
+  assert.equal(motivo(FORSE_REGOLA), FORSE_REGOLA)
 })
 
 test('the notifications are in the language asked for, English without one', () => {

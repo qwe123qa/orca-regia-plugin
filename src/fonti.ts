@@ -2,21 +2,16 @@
 // di stato facoltativo (modello, sforzo, contesto, cache, file toccati, incroci: spento se non se ne
 // indica uno) e, nelle case dei bot, i bot.json (quale foto profilo hanno in Orca) e l'immagine di chi ne ha caricata una.
 //
-// In lettura, con un'eccezione voluta e spenta finché non la si accende: la scelta su una domanda della
-// coda. I comandi sono un elenco fisso scritto qui sotto (`COMANDI`); in lettura tutti tranne `scelta` e
-// `sceltaChat`, che mandano un messaggio di stato al bot scelto nel menu «Send choices to» della Queue
-// quando si preme un'opzione nella coda (`mandaScelta`), mai da soli, e mai senza un bot scelto. Nessun
-// comando scrive a un agente o a un terminale, e nessuno risponde a un item: è il bot che scrive la scelta.
-//
-// Una seconda eccezione, anche lei solo su un clic con conferma: «Apply to bots» nella vista Hierarchy manda a ogni
+// In lettura, con un'eccezione voluta, solo su un clic con conferma: «Apply to bots» nella vista Hierarchy manda a ogni
 // bot della gerarchia un messaggio di stato con la sua regola (`regola`, `mandaRegola`), una volta sola per regola.
-// Non tocca i file dei bot.
+// Non tocca i file dei bot. I comandi sono un elenco fisso scritto qui sotto (`COMANDI`); nessuno scrive a un agente o a
+// un terminale, e nessuno risponde a un item.
 //
 // Una sola lettura fuori da lì, e solo se `bot list` dà almeno un bot su un server abbinato: il `localStorage` dell'app
 // di Orca (`depositoOrca`), per la foto profilo di quei bot, che la CLI non dà. Ne escono id, nome e avatar; niente altro.
 //
 // I server Orca abbinati sono spenti finché non si accendono dal menu «Paired servers» del pannello. Accesi, lo stesso
-// elenco di comandi va anche a loro (`--environment <nome>`): quello che riguarda un bot, letture e scelte, va al
+// elenco di comandi va anche a loro (`--environment <nome>`): quello che riguarda un bot va al
 // computer dove quel bot vive, o non parte.
 import { EDIZIONE } from './edizione'
 import { execFile } from 'node:child_process'
@@ -25,8 +20,7 @@ import { lstat, open, readdir, readFile, realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { posix, win32 } from 'node:path'
 import { botDeiServer, INIZIO_CHIAVI, soloBotDeiServer, vociDelRegistro, vociDellaTabella, type BotDiServer, type Voce } from './deposito'
-import { avatarDi, botUnici, ID_CHAT, leggiAgente, leggiSforzo, NOME_SERVER, OGGETTO_REGOLA, oggettoScelta, serverDi, serverLetto, serverNoti, soloAutomazione, soloCorsa, type CliGrezza, type FotoBot, type FotoSua, type ServerNoto, type SforzoWorker, type StatoLetto } from './norma'
-import type { SceltaInviata } from './protocol'
+import { avatarDi, botUnici, ID_CHAT, leggiAgente, leggiSforzo, NOME_SERVER, OGGETTO_REGOLA, serverDi, serverLetto, serverNoti, soloAutomazione, soloCorsa, type CliGrezza, type FotoBot, type FotoSua, type ServerNoto, type SforzoWorker, type StatoLetto } from './norma'
 
 /** Gli unici comandi che il plugin lancia. `{bot}` è l'id di un bot preso da `bot list`: il nome può cambiare e portare un'emoji, l'id no. */
 export const COMANDI = {
@@ -51,20 +45,12 @@ export const COMANDI = {
   // `launch.effective` della risposta. In sottofondo, una volta per consegna, solo per le consegne di questo computer che
   // `worker-list` elenca con l'agente (vedi `chiediSforzi`).
   sforzo: ['orchestration', 'worker-show', '--dispatch', '{consegna}', '--full'],
-  // Un item della coda letto un attimo prima di mandare una scelta: la domanda è ancora quella? `{item}` è il suo numero.
-  item1: ['bot', 'item', 'show', '{item}'],
   // Un clic su «open chat» o «answer in <bot>'s chat»: dà a quella chat (`{chat}`, un id di `bot chats` o di un item) la sua
   // linguetta nella casa del bot `{bot}` e la porta davanti. Non manda niente al bot. Solo da un clic, mai da un giro.
   chatApri: ['bot', 'chats', 'open', '{chat}', '--bot', '{bot}', '--focus'],
-  // I soli comandi che scrivono: una scelta della coda, al bot scelto nel menu «Send choices to»
-  // (`{bot}`), come messaggio di stato. `scelta` va nella chat dell'item `{item}`, quando l'item è di quel
-  // bot; `sceltaChat` nella sua chat Home, quando l'item è di un altro bot (con la coda di tutti i bot).
-  // Il corpo arriva sullo standard input (`--body-file -`), mai sulla riga di comando.
-  scelta: ['orchestration', 'send', '--from', EDIZIONE.mittente ?? 'regia', '--to', 'bot:{bot}', '--item', '{item}', '--type', 'status', '--subject', '{oggetto}', '--body-file', '-'],
-  // La regola di un bot della gerarchia, nella sua chat Home, come messaggio di stato: solo da «Apply to bots», dopo
+  // Il solo comando che scrive. La regola di un bot della gerarchia, nella sua chat Home, come messaggio di stato: solo da «Apply to bots», dopo
   // l'anteprima e la conferma. L'oggetto è fisso (`OGGETTO_REGOLA`), il corpo arriva sullo standard input.
   regola: ['orchestration', 'send', '--from', EDIZIONE.mittente ?? 'regia', '--to', 'bot:{bot}', '--type', 'status', '--subject', OGGETTO_REGOLA, '--body-file', '-'],
-  ...(EDIZIONE.scelteAllaCoda ? {} : { sceltaChat: ['orchestration', 'send', '--from', EDIZIONE.mittente ?? 'regia', '--to', 'bot:{bot}', '--type', 'status', '--subject', '{oggetto}', '--body-file', '-'] })
 } as const
 export type NomeComando = keyof typeof COMANDI
 
@@ -155,34 +141,6 @@ export const SCADENZA_LETTURA_MS = 30_000
 /** Dopo che `bot list` o la lettura di un bot non hanno risposto, per quanto non li si richiede: ogni giro costerebbe la scadenza intera. */
 export const RIPROVA_BOT_MS = 60_000
 
-/** La chiave di una scelta presa prima di mandarla, o perché non si può prendere. */
-export type Presa =
-  | { libera: true; partita: () => Promise<void>; forse: () => Promise<void>; lascia: () => Promise<void> }
-  | { libera: false; gia?: SceltaInviata; motivo?: string }
-
-/**
- * Un registro delle scelte della coda condiviso tra più processi che le mandano: la stessa scelta (stessa
- * chiave) parte da uno solo, e una di cui non si sa se è partita non si rimanda finché la domanda è aperta.
- * Facoltativo: senza, vale solo la memoria del worker.
- */
-export type RegistroScelte = {
-  /** Le scelte che risultano partite, per chiave. */
-  leggi: () => Promise<Record<string, SceltaInviata>>
-  /** Segna come partita una scelta mandata prima che ci fosse il registro. */
-  ricorda: (chiave: string, scelta: SceltaInviata) => Promise<void>
-  /** Prima di mandare: prende la chiave. */
-  prendi: (chiave: string, scelta: SceltaInviata) => Promise<Presa>
-  /**
-   * Toglie le scelte per cui `daTogliere` dice sì (la loro domanda non è più aperta). Restituisce le chiavi di
-   * quelle che stanno ancora partendo: si tolgono più tardi.
-   */
-  dimentica: (daTogliere: (chiave: string, quando: number) => boolean) => Promise<string[]>
-  /** Il worker dice, a ogni giro, che usa questo registro. */
-  presenza: () => Promise<void>
-  /** Qualcuno lo ha detto da poco? */
-  presenzaRecente: () => Promise<boolean>
-}
-
 export type Dipendenze = {
   casa: string
   /** Su che macchina si cerca la CLI. Senza: quella vera. */
@@ -192,7 +150,7 @@ export type Dipendenze = {
   adesso: () => number
   /** Lancia `orca <argomenti> --json` e restituisce il testo stampato. */
   lancia: (eseguibile: string, argomenti: string[], scadenzaMs?: number) => Promise<string>
-  /** Come `lancia`, ma scrive `ingresso` sullo standard input del comando. Solo per `scelta` e `sceltaChat`. */
+  /** Come `lancia`, ma scrive `ingresso` sullo standard input del comando. Solo per `regola`. */
   lanciaCon: (eseguibile: string, argomenti: string[], ingresso: string) => Promise<string>
   leggiFile: (percorso: string) => Promise<string>
   /** I nomi dentro una cartella. */
@@ -211,8 +169,6 @@ export type Dipendenze = {
    * o null se non si sa. `guasto` avvisa che lo sguardo si è perso. Lancia un errore se la cartella non c'è.
    */
   osserva: (cartella: string, cambia: (nome: string | null) => void, guasto: () => void) => { chiudi: () => void }
-  /** Il registro condiviso delle scelte, per quella cartella di casa. Assente: non ce n'è uno. */
-  registro?: (casa: string) => RegistroScelte
   /** La lingua del pannello condivisa con chi lo mostra fuori da Orca, per quella cartella di casa. Assente: non c'è. */
   lingua?: (casa: string) => LinguaCondivisa
 }
@@ -274,7 +230,6 @@ export const comandoLink = (link: string, sistema: string = process.platform): s
 export function dipendenzeVere(): Dipendenze {
   return {
     casa: homedir(),
-    registro: EDIZIONE.registro,
     lingua: EDIZIONE.lingua,
     vivo: (pid) => {
       try {
@@ -355,8 +310,7 @@ function aServer(comando: string, server?: string): string[] {
 
 export function argomentiDi(comando: NomeComando, bot?: string, server?: string): string[] {
   const modello: readonly string[] = COMANDI[comando]
-  // `item1`, `scelta` e `sceltaChat` hanno i loro controlli: passano solo da `argomentiCon`; `sforzo` da `argomentiSforzo`; `regola` da `argomentiRegola`.
-  if (modello.includes('{item}') || modello.includes('{oggetto}')) throw new Error(`${comando} needs argomentiCon`)
+  // Questi hanno i loro controlli: `sforzo` passa solo da `argomentiSforzo`; `regola` da `argomentiRegola`.
   if (comando === 'regola') throw new Error('regola needs argomentiRegola')
   if (modello.includes('{consegna}')) throw new Error(`${comando} needs argomentiSforzo`)
   if (modello.includes('{chat}')) throw new Error(`${comando} needs argomentiChat`)
@@ -422,21 +376,6 @@ export function linkItem(bot: string, numero: number): string {
 }
 
 /**
- * Gli argomenti di `item1`, `scelta` e `sceltaChat`, coi segnaposto riempiti e controllati: il bot è un
- * UUID, l'item un numero, l'oggetto è quello di `messaggioScelta` (testo fisso col numero dell'item).
- * Nient'altro entra.
- */
-export function argomentiCon(comando: 'item1' | 'scelta' | 'sceltaChat', valori: { bot?: string; item: number; oggetto?: string; server?: string }): string[] {
-  const item = String(valori.item)
-  if (!NUMERO_ITEM.test(item)) throw new Error(`invalid item number for ${comando}`)
-  if (comando !== 'item1' && (!valori.bot || !ID_BOT.test(valori.bot))) throw new Error(`invalid bot id for ${comando}`)
-  if (comando !== 'item1' && valori.oggetto !== oggettoScelta(valori.item)) throw new Error(`unexpected subject for ${comando}`)
-  const modello: readonly string[] | undefined = COMANDI[comando]
-  if (!modello) throw new Error(`${comando} is not a command`)
-  return [...modello.map((a) => (a === '{item}' ? item : a === 'bot:{bot}' ? `bot:${valori.bot}` : a === '{oggetto}' ? String(valori.oggetto) : a)), ...aServer(comando, valori.server), '--json']
-}
-
-/**
  * La CLI di Orca su Linux, dove si chiama `orca-ide`: un `orca` nel PATH è il lettore di schermo di GNOME, e non si
  * lancia mai. In ordine: lo script che Orca tiene nella cartella dei suoi dati (`ORCA_USER_DATA_PATH`, che Orca dà
  * ai worker dalla 1.4.280, e `~/.config/orca` per quelle prima), la CLI dentro l'app installata, `~/.local/bin`.
@@ -462,7 +401,7 @@ export function cliDiLinux(
 }
 
 /**
- * Gli eseguibili della CLI da provare, in ordine, per i giri in lettura e per una scelta: quello delle impostazioni,
+ * Gli eseguibili della CLI da provare, in ordine, per i giri in lettura e per un comando fuori dai giri: quello delle impostazioni,
  * la CLI dell'app (`ORCA_APP` solo su macOS, `orca.exe` col percorso intero su Windows, `cliDiLinux` su Linux), poi
  * il nome nel PATH: `orca`, su Linux `orca-ide`.
  */
@@ -479,29 +418,8 @@ export function eseguibileBuono(dip: Dipendenze, percorsoOrca: string, mem: Memo
   return mem.buono && tutti.includes(mem.buono) ? mem.buono : tutti[0]
 }
 
-/** Un item letto adesso (`bot item show <numero>`) dal computer che lo ha (`server`: un server abbinato), o un errore. */
-export async function leggiItem(dip: Dipendenze, eseguibile: string, numero: number, server?: string): Promise<any> {
-  const dati = JSON.parse(await dip.lancia(eseguibile, argomentiCon('item1', { item: numero, server })))
-  if (!dati?.ok) throw new Error(String(dati?.error?.message ?? dati?.error?.code ?? 'response not ok'))
-  return dati.result?.item ?? null
-}
-
-/** Come finisce il motivo di un invio che forse è arrivato lo stesso. */
-export const FORSE = 'Check the chat before trying again: the choice may have reached it.'
-
 /** Il motivo di un invio non riuscito, per lo schermo: corto, su una riga. */
 const motivoCorto = (t: unknown): string => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 160).replace(/[.\s]+$/, '')
-
-/**
- * Manda la scelta al bot: un solo tentativo, con un solo eseguibile, perché un secondo tentativo dopo un
- * invio riuscito a metà la manderebbe due volte. `nellItem`: nella chat dell'item (l'item è di quel bot; così
- * se non si dice), altrimenti nella sua chat Home. Restituisce null se Orca l'ha presa, altrimenti cosa dire: «non è partito
- * niente» quando Orca l'ha rifiutata o il comando non è partito, «forse è partita» quando il comando è stato
- * fermato a metà o ha risposto qualcosa che non si legge.
- */
-export async function mandaScelta(dip: Dipendenze, eseguibile: string, x: { bot: string; numero: number; oggetto: string; corpo: string; nellItem?: boolean; server?: string }): Promise<string | null> {
-  return manda(dip, eseguibile, () => argomentiCon(x.nellItem === false ? 'sceltaChat' : 'scelta', { bot: x.bot, item: x.numero, oggetto: x.oggetto, server: x.server }), x.corpo, FORSE)
-}
 
 /** Un messaggio mandato con la CLI, un tentativo solo: null se Orca l'ha preso, altrimenti cosa dire (con `forse` in fondo se può essere arrivato lo stesso). */
 async function manda(dip: Dipendenze, eseguibile: string, argomenti: () => string[], corpo: string, forse: string): Promise<string | null> {

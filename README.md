@@ -25,7 +25,7 @@ Orca answers with what the plugin would be granted and a command to approve it: 
 ## What you get
 
 - **Overview**: a diagram of who hands work to whom, from you to your bots, their workers and the pull requests. Below it, the recent messages in one list.
-- **Queue**: the questions to decide now, with their options, then every open item by priority and deadline. A click sends your choice to a bot only if you picked one to receive it.
+- **Queue**: the questions to decide now, with their options, then every open item by priority and deadline. A button on each question opens the item in Orca, where you answer.
 - **Office**: a map with one room per project and one avatar per bot and agent, showing who works, who waits on you and who has an error.
 - **To do**: your own list, in the order you want, with entries linked to chats.
 - **Automations**: what Orca runs by itself, the next run, how the last one went and its result.
@@ -46,7 +46,7 @@ Also:
 - It reads the Orca CLI, `~/.orca/bots` and the bots' pictures from the Orca app, and no file of your projects. Other sources, such as a state file, an audit sandbox or a paired server, are [listed in the reference](docs/reference.md#what-it-reads).
 - The instructions of an automation, its event content, its run output and its error text never reach the panel, the log or a notification. The "result" in Automations is the start of the bot's last reply, shown in the panel only.
 - The text of chats and of mail between agents is shown in the panel, cut short, and is never stored or logged. One notification can quote it: the reminder of a long wait names the item, or gives a short line of what the agent asks. Your to-do list stays in the plugin's own storage.
-- No telemetry and no network requests of its own. It sends nothing to a bot unless you pick one in the Queue and click an option.
+- No telemetry and no network requests of its own. It sends nothing to a bot.
 
 ## More
 

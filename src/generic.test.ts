@@ -186,16 +186,8 @@ function finte(file: Record<string, string> = {}, sandbox?: Record<string, strin
   const cli = demoCli(NOW) as Record<string, unknown>
   const homes = demoHomes() as Record<string, unknown>
   const lanci: string[][] = [], letti: string[] = [], guardati: string[] = [], timer: { ms: number; fn: () => void }[] = [], elencati: string[] = [], byte: string[] = []
-  // The only commands that write (a choice sent to the bot of the «Send choices to» menu): arguments and standard input.
+  // The only command that writes (the rule of a bot of the hierarchy): arguments and standard input.
   const invii: { argomenti: string[]; ingresso: string }[] = []
-  // `bot item show <n>`: the item as the demo lists it, with its owner, as Orca gives it.
-  const item1 = (n: string) => {
-    for (const b of Object.values(BOTS)) {
-      const i = ((cli[`bot item list --bot ${b.id}`] as any)?.items ?? []).find((x: any) => String(x.number) === n)
-      if (i) return { item: { ...i, owner: { botId: b.id, name: b.name } }, events: [] }
-    }
-    return undefined
-  }
   const link_: string[] = []
   const nelSb = (p: string) => (sandbox && p.startsWith(SB + '/') ? sandbox[p.slice(SB.length + 1)] : undefined)
   const dip: Dipendenze = {
@@ -205,8 +197,6 @@ function finte(file: Record<string, string> = {}, sandbox?: Record<string, strin
     lancia: async (_eseguibile, argomenti) => {
       lanci.push(argomenti)
       const chiave = argomenti.filter((a) => a !== '--json').join(' ')
-      const uno = /^bot item show (\d+)$/.exec(chiave)
-      if (uno && item1(uno[1])) return JSON.stringify({ ok: true, result: item1(uno[1]) })
       if (!(chiave in cli)) throw new Error('no such command in the demo: ' + chiave)
       return JSON.stringify({ ok: true, result: cli[chiave] })
     },
@@ -711,44 +701,6 @@ test('change 1, kept list: a `bot list` that hangs after it answered shows the l
   assert.deepEqual(g.parziale, { secondi: 30, da: NOW })
 })
 
-test('change 2: a choice sent to a paired server\'s bot is not forgotten while the list is partial, and a second click sends nothing', async () => {
-  const QUILL = 'a0000000-0000-4000-8000-000000000099'
-  const s = { lenta: false, vacia: false }
-  const { f } = muertos((c) => s.lenta && c === 'bot list')
-  const demo = f.dip.lancia
-  const sage = ((demoCli(NOW) as any)[`bot item list --bot ${BOTS.sage.id}`].items as any[])[0]
-  const suyo = { ...sage, uid: 'demo-q1', number: 61, title: 'Pick the cache size' }
-  // Quill: a bot of a paired server. Its item asks a question; `s.vacia`: the server answers an empty list for a while.
-  f.dip.lancia = async (e, a, t) => {
-    const c = a.filter((x) => x !== '--json').join(' ')
-    if (c === 'bot list') return JSON.stringify({ ok: true, result: { bots: [...JSON.parse(await demo(e, a, t)).result.bots, { id: QUILL, name: 'Quill', agent: 'claude', paused: false, specialty: '' }] } })
-    if (c === `bot item list --bot ${QUILL}`) return JSON.stringify({ ok: true, result: { counts: {}, items: s.vacia ? [] : [suyo] } })
-    if (/^bot (work list|chats) --bot a0000000-0000-4000-8000-000000000099$/.test(c)) return JSON.stringify({ ok: true, result: { items: [], workspaces: [], chats: [] } })
-    if (c === 'bot item show 61') return JSON.stringify({ ok: true, result: { item: { ...suyo, owner: { botId: QUILL, name: 'Quill' } }, events: [] } })
-    return demo(e, a, t)
-  }
-  const { host, worker } = await monta(f, {}, scelto(BOTS.atlas))
-  const clic = { item: `${QUILL}:demo-q1`, evento: 'ev-s6', q: 0, o: 1 }
-  const clave = `${QUILL}:demo-q1:ev-s6:0`
-  await worker.request('regia.aggiorna')
-  assert.equal((await worker.request('regia.scelta', clic)).stato, 'inviata')
-  assert.equal(f.invii.length, 1)
-  // The paired server hangs, and what still answers from it is an empty queue: the list is partial.
-  s.lenta = true
-  s.vacia = true
-  const parcial = await worker.request('regia.aggiorna')
-  assert.ok(parcial.fonti.cli.parziale, 'the list is partial')
-  assert.equal(parcial.fonti.cli.errore, null)
-  // The choice is still remembered, in the picture and in the plugin's storage.
-  assert.ok(clave in ((host.data().storage['scelte.inviate'] ?? {}) as object), 'the sent choice was forgotten')
-  // The server answers again, and the same question is back: a second click sends nothing more.
-  s.lenta = false
-  s.vacia = false
-  await worker.request('regia.aggiorna')
-  assert.deepEqual(await worker.request('regia.scelta', clic), { stato: 'inviata', o: 1, quando: NOW, gia: true })
-  assert.equal(f.invii.length, 1)
-})
-
 test('change 3: a slow read of one bot is skipped for that bot only: the same read of the others goes on at the next round', async () => {
   const { f, log } = muertos((c) => c === `bot item list --bot ${ECHO}`)
   const mem = memoriaCli()
@@ -821,43 +773,6 @@ test('change 4: refresh asks `bot list` again every time, however recently it wa
   assert.equal(cuatro.fonti.cli.ok, true)
   assert.equal(cuatro.fonti.cli.parziale, undefined)
   assert.equal(cuatro.bot.length, 6)
-})
-
-test('a sent choice is forgotten only after a real read of its items, and a bot of another computer does not stop that', async () => {
-  // A bot of a paired server: `bot list` has it, and this computer cannot read its items.
-  const LONTANO = 'a0000000-0000-4000-8000-000000000077'
-  const f = finte()
-  const demo = f.dip.lancia
-  const stato = { chiusa: false, guasta: false }
-  f.dip.lancia = async (e, argomenti) => {
-    const c = argomenti.filter((a) => a !== '--json').join(' ')
-    if (c.includes(LONTANO)) return JSON.stringify({ ok: false, error: { code: 'invalid_argument', message: 'No bot named ' + LONTANO } })
-    if (c === `bot item list --bot ${BOTS.atlas.id}`) {
-      if (stato.guasta) throw new Error('Command failed: runtime_unavailable')
-      if (stato.chiusa) return JSON.stringify({ ok: true, result: { counts: {}, items: [] } })
-    }
-    const r = await demo(e, argomenti)
-    if (c !== 'bot list') return r
-    const lista = JSON.parse(r)
-    lista.result.bots.push({ id: LONTANO, name: 'Faraway', agent: 'claude', paused: false, specialty: '', server: { name: 'hub', on: 'hub' } })
-    return JSON.stringify(lista)
-  }
-  const sua = `${LONTANO}:demo-1:ev-1:0`
-  const { host, worker } = await monta(f, {}, { ...scelto(BOTS.atlas), 'scelte.inviate': { [sua]: { o: 0, quando: 1 } } })
-  const salvate = () => Object.keys((host.data().storage['scelte.inviate'] ?? {}) as object)
-  const chiave = `${DODICI.item}:ev-12:0`
-  await worker.request('regia.aggiorna')
-  assert.equal((await worker.request('regia.scelta', DODICI)).stato, 'inviata')
-  assert.deepEqual(salvate().sort(), [chiave, sua].sort())
-  // A read that goes wrong forgets nothing.
-  stato.guasta = true
-  await worker.request('regia.aggiorna')
-  assert.ok(salvate().includes(chiave))
-  // Read for real, and the question is gone: forgotten. The one about the other computer's bot stays.
-  stato.guasta = false
-  stato.chiusa = true
-  await worker.request('regia.aggiorna')
-  assert.deepEqual(salvate(), [sua])
 })
 
 test('worker, nothing configured: a full picture, no state file looked for, read-only commands only', async () => {
@@ -1267,7 +1182,6 @@ function dueComputer(nomi: { bot?: string; server?: { name: string; on: string }
       c === `bot item list --bot ${QUILL}` ? { items: stato.chiusa ? [] : [stato.evento ? { ...suo, question: { ...suo.question, eventId: stato.evento } } : suo] }
       : c === `bot work list --bot ${QUILL}` ? { workspaces: [] }
       : c === `bot chats --bot ${QUILL}` ? { chats: [] }
-      : c === 'bot item show 61' ? { item: { ...suo, owner: { botId: QUILL, name: nome } }, events: [] }
       : c === 'worktree ps --limit 300' ? { worktrees: [stato.aspetta ? { ...scheda, agents: [{ ...scheda.agents[0], state: 'waiting' }] } : scheda] }
       : c === 'automations list' ? { automations: [] }
       : c === 'orchestration inbox --limit 40 --full' ? { messages: [] }
@@ -1276,109 +1190,10 @@ function dueComputer(nomi: { bot?: string; server?: { name: string; on: string }
     if (!result) return JSON.stringify({ ok: false, error: { code: 'invalid_argument', message: 'No such thing on the server' } })
     return JSON.stringify({ ok: true, result })
   }
-  const mandate: string[][] = []
-  const manda = f.dip.lanciaCon
-  f.dip.lanciaCon = async (e, a, ingresso) => {
-    mandate.push(a)
-    return manda(e, a, ingresso)
-  }
-  return { ...f, stato, mandate, casa }
+  return { ...f, stato, casa }
 }
-const CLIC = { item: `${QUILL}:demo-q1`, evento: 'ev-s6', q: 0, o: 1 }
-const quill = { id: QUILL, name: 'Quill' }
-
-test('a choice on an item of a server bot is read and sent on that server, once', async () => {
-  const f = dueComputer()
-  const { host, worker } = await monta(f, {}, { ...scelto(quill), ...letti('hub') })
-  const q = await worker.request('regia.aggiorna')
-  const voce = q.coda.voci.find((v: any) => v.uid === CLIC.item)
-  assert.deepEqual(voce.server, { nome: 'hub', via: 'hub' })
-  assert.equal((await worker.request('regia.scelta', CLIC)).stato, 'inviata')
-  // The item is read again on the server, and the message goes out there, into the item's chat.
-  assert.ok(f.lanci.some((a) => senzaJson(a) === 'bot item show 61 --environment hub'))
-  assert.equal(f.mandate.length, 1)
-  assert.deepEqual(f.mandate[0].slice(-3), ['--environment', 'hub', '--json'])
-  assert.ok(f.mandate[0].includes('--item') && f.mandate[0].includes(`bot:${QUILL}`))
-  assert.deepEqual(host.data().storage['scelte.inviate'], { [`${CLIC.item}:ev-s6:0`]: { o: 1, quando: NOW, server: 'hub' } })
-  assert.deepEqual(await worker.request('regia.scelta', CLIC), { stato: 'inviata', o: 1, quando: NOW, gia: true })
-  assert.equal(f.mandate.length, 1)
-})
-
-test('a choice never crosses computers: an item of a server is not sent to a bot here, nor one of here to a bot there', async () => {
-  // The menu has a bot of this computer, the item is on the server.
-  const f = dueComputer()
-  const a = await monta(f, {}, { ...scelto(BOTS.atlas), ...letti('hub') })
-  await a.worker.request('regia.aggiorna')
-  const uno = await a.worker.request('regia.scelta', CLIC)
-  assert.equal(uno.stato, 'errore')
-  assert.match(uno.motivo, /on the paired server “hub” and “Atlas” is on this computer.*Nothing was sent\./)
-  assert.deepEqual([f.mandate.length, f.lanci.filter((x) => x.includes('show')).length], [0, 0])
-  await a.worker.deactivate()
-  // The menu has the server's bot, the item is on this computer.
-  const g = dueComputer()
-  const b = await monta(g, {}, { ...scelto(quill), ...letti('hub') })
-  await b.worker.request('regia.aggiorna')
-  const due = await b.worker.request('regia.scelta', DODICI)
-  assert.equal(due.stato, 'errore')
-  assert.match(due.motivo, /on this computer and “Quill” is on the paired server “hub”/)
-  assert.deepEqual([g.mandate.length, g.lanci.filter((x) => x.includes('show')).length], [0, 0])
-  // A bot of this computer still gets this computer's items, with no server in the command.
-  await b.worker.request('regia.botScelte', { bot: BOTS.atlas.id })
-  assert.equal((await b.worker.request('regia.scelta', DODICI)).stato, 'inviata')
-  assert.ok(!g.mandate[0].includes('--environment'))
-})
-
-test('a choice sent to a server is not forgotten while that server is silent or switched off', async () => {
-  const f = dueComputer()
-  let ora = NOW
-  f.dip.adesso = () => ora
-  const { host, worker } = await monta(f, {}, { ...scelto(quill), ...letti('hub') })
-  const chiave = `${CLIC.item}:ev-s6:0`
-  await worker.request('regia.aggiorna')
-  assert.equal((await worker.request('regia.scelta', CLIC)).stato, 'inviata')
-  // Switched off: its items leave the queue, the memory of the choice stays.
-  await worker.request('regia.server', { server: '' })
-  ora += 5000
-  const spento = await worker.request('regia.aggiorna')
-  assert.equal(spento.coda.voci.some((v: any) => v.uid === CLIC.item), false)
-  assert.ok(chiave in (host.data().storage['scelte.inviate'] as object))
-  // A click that was already on screen sends nothing.
-  assert.notEqual((await worker.request('regia.scelta', CLIC)).stato, 'inviata')
-  // Switched on again while it is silent: nothing is forgotten either.
-  f.stato.muto = true
-  await worker.request('regia.server', { server: 'hub' })
-  ora += 5000
-  await worker.request('regia.aggiorna')
-  assert.ok(chiave in (host.data().storage['scelte.inviate'] as object))
-  // It answers again, with the same question: a click sends nothing more.
-  f.stato.muto = false
-  ora += 5000
-  await worker.request('regia.aggiorna')
-  assert.deepEqual(await worker.request('regia.scelta', CLIC), { stato: 'inviata', o: 1, quando: NOW, gia: true })
-  assert.equal(f.mandate.length, 1)
-  // It answers, but this computer's `bot list` leaves its bots out for a while: its bots stay, and the memory too.
-  f.stato.assente = true
-  ora += 5000
-  const assente = await worker.request('regia.aggiorna')
-  assert.equal(assente.coda.voci.some((v: any) => v.uid === CLIC.item), true)
-  assert.ok(chiave in (host.data().storage['scelte.inviate'] as object))
-  // The worker restarts while it is left out: there is nothing to keep on screen, and the memory stays then too.
-  const salvato = structuredClone(host.data().storage)
-  await worker.deactivate()
-  const g = dueComputer()
-  g.dip.adesso = () => ora
-  g.stato.assente = true
-  const poi = await monta(g, {}, salvato)
-  const senza = await poi.worker.request('regia.aggiorna')
-  assert.equal(senza.coda.voci.some((v: any) => v.uid === CLIC.item), false)
-  assert.ok(chiave in (poi.host.data().storage['scelte.inviate'] as object))
-  // Once the server was read whole and the question is gone, the choice is forgotten.
-  g.stato.assente = false
-  g.stato.chiusa = true
-  ora += 70_000
-  await poi.worker.request('regia.aggiorna')
-  assert.equal(chiave in (poi.host.data().storage['scelte.inviate'] as object), false)
-})
+/** The item of Quill, on the server, as the queue keys it. */
+const ITEM_QUILL = `${QUILL}:demo-q1`
 
 /** A round by time, as the panel gets them, not the Refresh button: the last timer booked fires. */
 async function giroATempo(f: Finte, worker: { request: (r: any) => Promise<any> }): Promise<any> {
@@ -1391,10 +1206,10 @@ test('a server that stops answering keeps its bots and their queue on screen, ma
   const f = dueComputer()
   let ora = NOW
   f.dip.adesso = () => ora
-  const { host, worker } = await monta(f, {}, { ...scelto(quill), ...letti('hub'), 'sollecito.minuti': 0 })
+  const { host, worker } = await monta(f, {}, { ...letti('hub'), 'sollecito.minuti': 0 })
   const V = await import('../panel/viste.js')
   const suo = (q: any) => q.bot.find((b: any) => b.id === QUILL)
-  const voce = (q: any) => q.coda.voci.some((v: any) => v.uid === CLIC.item)
+  const voce = (q: any) => q.coda.voci.some((v: any) => v.uid === ITEM_QUILL)
   const viste = (q: any): string => V.coda(q, ora, {}) + V.ufficio(q, ora, {})
   const sano = await worker.request('regia.aggiorna')
   assert.deepEqual([sano.bot.length, suo(sano).item.length, voce(sano)], [7, 1, true])
@@ -1415,9 +1230,6 @@ test('a server that stops answering keeps its bots and their queue on screen, ma
       assert.ok(V.fonti(q, zittoDa + 61_000).includes('Server hub is not answering'))
       assert.ok(V.coda(q, ora, {}).includes('not updated') && V.ufficio(q, ora, {}).includes('not updated'))
     }
-    // A click on what is kept reads the item on the server first: it does not answer, and nothing is sent.
-    assert.equal((await worker.request('regia.scelta', CLIC)).stato, 'errore')
-    assert.equal(f.mandate.length, 0)
     // Back within the minute: asked at once, read, and no longer marked.
     f.stato.muto = f.stato.assente = false
     const prima = alServer(f).length
@@ -1797,7 +1609,7 @@ test('a bot of a server with the same name as one here keeps its own workspaces,
   assert.deepEqual([la.foto, la.emoji, la.fotoSua], [null, null, null])
   // Two avatars in the Office, and each queue entry knows whose it is.
   assert.equal(q.progetti.flatMap((p: any) => p.agenti).filter((a: any) => a.bot && a.nome.startsWith('Atlas')).length, 2)
-  assert.deepEqual(q.coda.voci.filter((v: any) => v.bot === 'Atlas (hub)').map((v: any) => v.uid), [CLIC.item])
+  assert.deepEqual(q.coda.voci.filter((v: any) => v.bot === 'Atlas (hub)').map((v: any) => v.uid), [ITEM_QUILL])
 })
 
 // ---------- the panel never trusts a text it shows ----------
@@ -1911,11 +1723,10 @@ test('hostile text in any field of the picture comes out escaped in every view',
     if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, avvelena(v, k)]))
     return x
   }
-  const scelte = (q: any) => ({ ...q, invioScelte: { bot: 'Atlas' } })
-  for (const base of [quadro(), quadro({ codaBot: 'Atlas' }), quadro({ codaBot: 'Nobody' }), conStato(12 * MIN), quadro({}, { sandbox: sandboxDemo() }), scelte(quadro({ codaBot: 'Atlas' })), { ...quadro(), invioScelte: { manca: 'Nobody' } }]) {
+  for (const base of [quadro(), quadro({ codaBot: 'Atlas' }), quadro({ codaBot: 'Nobody' }), conStato(12 * MIN), quadro({}, { sandbox: sandboxDemo() })]) {
     const q = avvelena(base) as any
     // The lanes are keyed by project name: keep the keys consistent after poisoning.
-    const html = [V.fonti(q, NOW), V.piede(q), V.panoramica(q, NOW, {}), V.coda(q, NOW, { aperte: q.coda.voci.map((v: any) => v.uid) }), V.coda(q, NOW, { esiti: Object.fromEntries(q.coda.voci.filter((v: any) => v.domanda?.domande?.[0]?.opzioni?.length).flatMap((v: any) => [[`${v.uid}:${v.domanda.evento}:0`, { o: 0, stato: 'errore', motivo: veleno }]])) }), V.panoramica(q, NOW, { tutti: true }), V.ufficio(q, NOW, {}), V.ufficio(q, NOW, { lista: true }), V.ufficio(q, NOW, { scelto: 'term_demo_rate' }), V.incroci(q), JSON.stringify(V.schede(q)), ...(q.sandbox ? q.sandbox.prove.map((p: any) => V.schedaProva(q, NOW, { prova: p.id, registro: { stato: 'pronto', nome: p.registro, testo: p.comando } })) : [])].join('\n')
+    const html = [V.fonti(q, NOW), V.piede(q), V.panoramica(q, NOW, {}), V.coda(q, NOW, { aperte: q.coda.voci.map((v: any) => v.uid) }), V.coda(q, NOW, { pagine: Object.fromEntries(q.coda.voci.map((v: any) => [v.uid, veleno])) }), V.panoramica(q, NOW, { tutti: true }), V.ufficio(q, NOW, {}), V.ufficio(q, NOW, { lista: true }), V.ufficio(q, NOW, { scelto: 'term_demo_rate' }), V.incroci(q), JSON.stringify(V.schede(q)), ...(q.sandbox ? q.sandbox.prove.map((p: any) => V.schedaProva(q, NOW, { prova: p.id, registro: { stato: 'pronto', nome: p.registro, testo: p.comando } })) : [])].join('\n')
     assert.ok(html.length > 5000)
     for (const vivo of ['<img src=x', '<script>alert', 'onerror=alert(1)>']) assert.equal(html.includes(vivo), false, vivo)
     // It is there, escaped: the test would mean nothing if the text were simply dropped.
@@ -2094,17 +1905,11 @@ test('with a state file: an agent that touched a bot\'s files from a project sta
   assert.equal(q.conteggi.agenti, 2)
 })
 
-// ---------- the queue's options are buttons; a click sends a choice only to a bot the person picked ----------
+// ---------- the queue shows the options of a question; the answer is given in Orca ----------
 
 const ATLAS = BOTS.atlas.id
-/** Atlas's item 12, as the queue keys it when every bot's items are shown. */
-const DODICI = { item: `${ATLAS}:demo-12`, evento: 'ev-12', q: 0, o: 1 }
-/** The «Send choices to» menu set to a bot, as the plugin's storage keeps it. */
-const scelto = (b: { id: string; name: string }) => ({ 'scelte.bot': { id: b.id, nome: b.name } })
-
 test('the manifest adds nothing to what 0.8.4 contributed: same capabilities, execution, settings, commands, panels, events', async () => {
-  // The bot that receives choices is picked in the panel and kept in the plugin's storage, not in a setting:
-  // a new setting would count as more access, and Orca would ask everyone to approve the update again.
+  // What is picked in the panel is kept in the plugin's storage, not in a setting: a new setting would count as more access, and Orca would ask everyone to approve the update again.
   const { readFileSync } = await import('node:fs')
   const m = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8'))
   assert.equal(m.execution, 'trusted-worker')
@@ -2114,197 +1919,6 @@ test('the manifest adds nothing to what 0.8.4 contributed: same capabilities, ex
   assert.deepEqual(m.contributes.commands.map((x: { id: string }) => x.id), ['show'])
   // Nothing is left of the command that switched chat.
   assert.ok(!/previous'|chatDiPrima/.test(readFileSync(new URL('./worker.ts', import.meta.url), 'utf8')))
-})
-
-test('choices, no bot picked: a click sends nothing; the panel copies the answer and opens the chat', async () => {
-  const f = finte()
-  const { worker } = await monta(f)
-  const q = await worker.request('regia.aggiorna')
-  assert.equal(q.invioScelte, null)
-  assert.deepEqual(await worker.request('regia.scelta', DODICI), { stato: 'spento' })
-  // Nothing was even read: no `bot item show`, and nothing written.
-  assert.equal(f.lanci.some((a) => a[2] === 'show'), false)
-  assert.equal(f.invii.length, 0)
-  // The view: buttons that copy and open the chat of the bot that asked, and say so; the menu says nobody.
-  const V = await import('../panel/viste.js')
-  const html = V.coda(q, NOW)
-  const tasti: string[] = html.match(/<button type="button" class="scelta[^>]*>/g) ?? []
-  assert.ok(tasti.length >= 4, String(tasti.length))
-  for (const t of tasti) assert.ok(t.includes('data-apri=') && t.includes('Nothing is sent from here: copies your answer and opens'), t)
-  assert.ok(html.includes("Nothing is sent from here: a choice copies your answer and opens the bot's chat, where you answer."))
-  assert.ok(html.includes('<select data-bot-scelte data-k="bot-scelte"><option value="" selected>Send choices to: nobody: copy and open the chat</option>'))
-  assert.equal((html.match(/<option value="a0000000-[^"]*">Send choices to: /g) ?? []).length, 6)
-  assert.equal(V.testoRisposta(q.coda.voci.find((v: any) => v.uid === DODICI.item), 0, 1), 'Item 12: One more review round')
-})
-
-test('the Send choices to menu: a bot of Orca or nobody, kept in the plugin\'s storage; picking one sends nothing', async () => {
-  const f = finte()
-  const { host, worker } = await monta(f)
-  await worker.request('regia.aggiorna')
-  assert.deepEqual(await worker.request('regia.botScelte', { bot: ATLAS }), { invioScelte: { bot: 'Atlas', id: ATLAS } })
-  assert.deepEqual(host.data().storage['scelte.bot'], { id: ATLAS, nome: 'Atlas' })
-  assert.deepEqual((await worker.request('regia.quadro')).invioScelte, { bot: 'Atlas', id: ATLAS })
-  // Something that is not one of Orca's bots changes nothing.
-  for (const male of [{ bot: 'a0000000-0000-4000-8000-000000000099' }, { bot: 'Atlas' }, { bot: '--to' }, { bot: 7 }, null, 'x']) {
-    assert.ok('errore' in (await worker.request('regia.botScelte', male as any)), JSON.stringify(male))
-  }
-  assert.deepEqual(host.data().storage['scelte.bot'], { id: ATLAS, nome: 'Atlas' })
-  // Nobody: back to copy and open.
-  assert.deepEqual(await worker.request('regia.botScelte', { bot: '' }), { invioScelte: null })
-  assert.equal(host.data().storage['scelte.bot'], null)
-  assert.deepEqual(await worker.request('regia.scelta', DODICI), { stato: 'spento' })
-  assert.equal(f.invii.length, 0)
-  // The view with a bot picked: that bot selected, the line says where choices go.
-  const V = await import('../panel/viste.js')
-  const html = V.coda({ ...quadro(), invioScelte: { bot: 'Atlas', id: ATLAS } }, NOW)
-  assert.ok(html.includes(`<select data-bot-scelte data-k="bot-scelte" class="scelto"><option value="">Send choices to: nobody: copy and open the chat</option><option value="owner">Send choices to: the bot that asked</option><option value="${ATLAS}" selected>Send choices to: Atlas</option>`))
-})
-
-test('choices to the bot that owns the item: one status message in the item\'s chat, sent once', async () => {
-  const f = finte()
-  const { host, worker } = await monta(f, {}, scelto(BOTS.atlas))
-  const q = await worker.request('regia.aggiorna')
-  assert.deepEqual(q.invioScelte, { bot: 'Atlas', id: ATLAS })
-  const [a, b] = await Promise.all([worker.request('regia.scelta', DODICI), worker.request('regia.scelta', DODICI)])
-  assert.deepEqual(a, { stato: 'inviata', o: 1, quando: NOW })
-  assert.deepEqual(b, a)
-  assert.equal(f.invii.length, 1)
-  assert.deepEqual(f.invii[0].argomenti, ['orchestration', 'send', '--from', 'regia', '--to', `bot:${ATLAS}`, '--item', '12', '--type', 'status', '--subject', 'Regia Office · choice · item 12', '--body-file', '-', '--json'])
-  const righe = f.invii[0].ingresso.split('\n')
-  for (const r of ['Your owner chose this with one click in the Regia Office queue: no typed text.', 'Question: Ship the pricing page with the new copy?', 'Choice: B · «One more review round»', "Please record it on item 12 as your owner's answer."]) assert.ok(righe.includes(r), r)
-  assert.ok(righe.some((r) => r.startsWith('Item: 12 · ') && r.includes('Approve the pricing page copy')))
-  // Another click on the same question sends nothing more; the picture and the plugin's storage remember it.
-  assert.deepEqual(await worker.request('regia.scelta', { ...DODICI, o: 0 }), { stato: 'inviata', o: 1, quando: NOW, gia: true })
-  assert.equal(f.invii.length, 1)
-  assert.deepEqual((await worker.request('regia.quadro')).scelte, { [`${ATLAS}:demo-12:ev-12:0`]: { o: 1, quando: NOW } })
-  assert.deepEqual(host.data().storage['scelte.inviate'], { [`${ATLAS}:demo-12:ev-12:0`]: { o: 1, quando: NOW } })
-  // The view: buttons that send, and the line that says so.
-  const V = await import('../panel/viste.js')
-  const html = V.coda({ ...q, scelte: undefined }, NOW)
-  for (const t of html.match(/<button type="button" class="scelta[^>]*>/g) ?? []) assert.ok(!t.includes('data-apri=') && t.includes('Sends your choice to Atlas.'), t)
-  assert.ok(html.includes('A choice goes to Atlas to act on and update the item. If nothing happens, reply in its chat. Nothing is sent without your click.'))
-})
-
-test('choices to a bot that does not own the item: its Home chat, with the owner named', async () => {
-  const f = finte()
-  const { worker } = await monta(f, {}, scelto(BOTS.atlas))
-  await worker.request('regia.aggiorna')
-  const esito = await worker.request('regia.scelta', { item: `${BOTS.sage.id}:demo-6`, evento: 'ev-s6', q: 0, o: 0 })
-  assert.equal(esito.stato, 'inviata')
-  assert.deepEqual(f.invii[0].argomenti, ['orchestration', 'send', '--from', 'regia', '--to', `bot:${ATLAS}`, '--type', 'status', '--subject', 'Regia Office · choice · item 6', '--body-file', '-', '--json'])
-  assert.ok(f.invii[0].ingresso.split('\n').includes('Item of: Sage'))
-})
-
-/** Puts an item of the demo in a chat of a group of bots, as `bot item show` and `bot item list` give it. */
-const inUnGruppo = (f: Finte, bot: { id: string }, numero: number) => {
-  const i = ((f.cli[`bot item list --bot ${bot.id}`] as any)?.items ?? []).find((x: any) => x.number === numero)
-  assert.ok(i, `item ${numero}`)
-  i.chat = { id: 'bot-group-member-c0000000-0000-4000-8000-000000000001', kind: 'chat', title: 'OPS' }
-}
-
-test('choices to the bot that asked: each choice goes to the bot whose item it is, in the item\'s chat', async () => {
-  const f = finte()
-  const { host, worker } = await monta(f)
-  await worker.request('regia.aggiorna')
-  assert.deepEqual(await worker.request('regia.botScelte', { bot: 'owner' }), { invioScelte: { suo: true } })
-  assert.deepEqual(host.data().storage['scelte.bot'], { id: 'owner', nome: '' })
-  assert.deepEqual((await worker.request('regia.quadro')).invioScelte, { suo: true })
-  assert.equal((await worker.request('regia.scelta', DODICI)).stato, 'inviata')
-  assert.equal((await worker.request('regia.scelta', { item: `${BOTS.sage.id}:demo-6`, evento: 'ev-s6', q: 0, o: 0 })).stato, 'inviata')
-  assert.deepEqual(f.invii.map((x) => x.argomenti), [
-    ['orchestration', 'send', '--from', 'regia', '--to', `bot:${ATLAS}`, '--item', '12', '--type', 'status', '--subject', 'Regia Office · choice · item 12', '--body-file', '-', '--json'],
-    ['orchestration', 'send', '--from', 'regia', '--to', `bot:${BOTS.sage.id}`, '--item', '6', '--type', 'status', '--subject', 'Regia Office · choice · item 6', '--body-file', '-', '--json']
-  ])
-  // Each bot gets its own item: nobody is told the item is someone else's.
-  for (const x of f.invii) assert.ok(!x.ingresso.split('\n').some((r) => r.startsWith('Item of:')), x.ingresso)
-  // The view: the entry selected, each button names the bot whose item it is, and the line says so.
-  const V = await import('../panel/viste.js')
-  const q = { ...(await worker.request('regia.quadro')), scelte: undefined }
-  const html = V.coda(q, NOW)
-  assert.ok(html.includes('<option value="owner" selected>Send choices to: the bot that asked</option>'))
-  assert.ok(html.includes('A choice goes to the bot that asked, to act on and update the item. If nothing happens, reply in its chat. Nothing is sent without your click.'))
-  const tasti: string[] = html.match(/<button type="button" class="scelta[^>]*data-scelta="[^"]*"[^>]*>/g) ?? []
-  assert.ok(tasti.length >= 4, String(tasti.length))
-  for (const t of tasti) {
-    const uid = /data-scelta="([^"]*)"/.exec(t)![1]
-    const v = q.coda.voci.find((x: any) => x.uid === uid)
-    assert.ok(!t.includes('data-apri=') && t.includes(`Sends your choice to ${v.bot}.`), t)
-  }
-})
-
-test('choices to the bot that asked, with a paired server read: an item of this computer goes to its bot here, an item of the server to its bot there', async () => {
-  const f = dueComputer()
-  const { host, worker } = await monta(f, {}, { ...letti('hub'), 'scelte.bot': { id: 'owner', nome: '' } })
-  const q = await worker.request('regia.aggiorna')
-  assert.deepEqual(q.invioScelte, { suo: true })
-  assert.deepEqual(host.data().storage['scelte.bot'], { id: 'owner', nome: '' })
-  // The item of Atlas, here, goes to Atlas on this computer; the item of Quill, on hub, goes to Quill on hub.
-  assert.deepEqual(await worker.request('regia.scelta', DODICI), { stato: 'inviata', o: 1, quando: NOW })
-  assert.deepEqual(await worker.request('regia.scelta', { item: `${QUILL}:demo-q1`, evento: 'ev-s6', q: 0, o: 0 }), { stato: 'inviata', o: 0, quando: NOW })
-  assert.deepEqual(f.mandate, [
-    ['orchestration', 'send', '--from', 'regia', '--to', `bot:${ATLAS}`, '--item', '12', '--type', 'status', '--subject', 'Regia Office · choice · item 12', '--body-file', '-', '--json'],
-    ['orchestration', 'send', '--from', 'regia', '--to', `bot:${QUILL}`, '--item', '61', '--type', 'status', '--subject', 'Regia Office · choice · item 61', '--body-file', '-', '--environment', 'hub', '--json']
-  ])
-  // The view: each item's buttons name the bot whose item it is, here and on the server.
-  const V = await import('../panel/viste.js')
-  const html = V.coda({ ...q, scelte: undefined }, NOW)
-  assert.ok(html.includes('<option value="owner" selected>Send choices to: the bot that asked</option>'))
-  assert.ok(html.includes('Sends your choice to Atlas.'))
-  assert.ok(html.includes('Sends your choice to Quill.'), html.match(/Sends your choice to [^.]*\./g)?.join(' '))
-})
-
-test('choices to an item that lives in a chat of a group of bots: the bot\'s Home chat, since a group takes mail only from its members', async () => {
-  // To the bot that asked.
-  const f = finte()
-  inUnGruppo(f, BOTS.atlas, 12)
-  const { worker } = await monta(f, {}, { 'scelte.bot': { id: 'owner', nome: '' } })
-  await worker.request('regia.aggiorna')
-  assert.equal((await worker.request('regia.scelta', DODICI)).stato, 'inviata')
-  assert.deepEqual(f.invii[0].argomenti, ['orchestration', 'send', '--from', 'regia', '--to', `bot:${ATLAS}`, '--type', 'status', '--subject', 'Regia Office · choice · item 12', '--body-file', '-', '--json'])
-  const righe = f.invii[0].ingresso.split('\n')
-  assert.ok(righe.includes("Please record it on item 12 as your owner's answer."), f.invii[0].ingresso)
-  assert.ok(!righe.some((r) => r.startsWith('Item of:')), f.invii[0].ingresso)
-  await attivo?.deactivate()
-  attivo = undefined
-  // To a bot picked in the menu, for its own item: the same.
-  const g = finte()
-  inUnGruppo(g, BOTS.atlas, 12)
-  const m = await monta(g, {}, scelto(BOTS.atlas))
-  await m.worker.request('regia.aggiorna')
-  assert.equal((await m.worker.request('regia.scelta', DODICI)).stato, 'inviata')
-  assert.ok(!g.invii[0].argomenti.includes('--item'), g.invii[0].argomenti.join(' '))
-})
-
-test('choices to a picked bot that is gone: nothing is sent, and the panel says why', async () => {
-  const f = finte()
-  const { worker } = await monta(f, {}, { 'scelte.bot': { id: 'a0000000-0000-4000-8000-000000000099', nome: 'Quill' } })
-  const q = await worker.request('regia.aggiorna')
-  assert.deepEqual(q.invioScelte, { manca: 'Quill' })
-  const esito = await worker.request('regia.scelta', DODICI)
-  assert.equal(esito.stato, 'errore')
-  assert.match(esito.motivo, /“Quill” \(Send choices to\) is no longer one of Orca's bots: nothing was sent\./)
-  assert.equal(f.invii.length, 0)
-  const V = await import('../panel/viste.js')
-  const html = V.coda(q, NOW)
-  assert.ok(html.includes("“Quill”, chosen in Send choices to, is no longer one of Orca's bots, so nothing is sent: a choice copies your answer and opens the chat."))
-  for (const t of html.match(/<button type="button" class="scelta[^>]*>/g) ?? []) assert.ok(t.includes('data-apri='), t)
-  // Garbage in the storage counts as nobody.
-  for (const male of [{ id: 'Atlas', nome: 'Atlas' }, 'Atlas', 7, { nome: 'x' }]) {
-    const g = finte()
-    const m = await monta(g, {}, { 'scelte.bot': male })
-    assert.equal((await m.worker.request('regia.aggiorna')).invioScelte, null, JSON.stringify(male))
-    await attivo?.deactivate()
-    attivo = undefined
-  }
-})
-
-test('choices: a question that changed in Orca, or a request that is not well formed, sends nothing', async () => {
-  const f = finte()
-  const { worker } = await monta(f, {}, scelto(BOTS.atlas))
-  await worker.request('regia.aggiorna')
-  for (const chiesta of [{ ...DODICI, evento: 'ev-old' }, { ...DODICI, o: 5 }, { ...DODICI, item: `${ATLAS}:demo-404` }]) assert.equal((await worker.request('regia.scelta', chiesta)).stato, 'cambiata', JSON.stringify(chiesta))
-  for (const chiesta of [null, 'x', { ...DODICI, item: '--to' }, { ...DODICI, q: '0' }, { ...DODICI, o: 1.5 }]) assert.equal((await worker.request('regia.scelta', chiesta as any)).stato, 'errore', JSON.stringify(chiesta))
-  assert.equal(f.invii.length, 0)
 })
 
 test('the state file in docs/reference.md is one the plugin reads, context window included', () => {
@@ -2365,7 +1979,7 @@ test('an item that mentions a Create bot card gets a callout whose button opens 
   // which is where Orca shows the card. Never a terminal handle.
   assert.equal(v.chat, 'demo-chat-1')
   const atlas = { percorso: '/home/demo-server/.orca/bots/atlas', terminale: null, server: 'hub', bot: 'bot-atlas', chat: 'demo-chat-1' }
-  for (const classe of ['cb-apri', 'va collega']) {
+  for (const classe of ['cb-apri', 'voce-testa']) {
     const tutti = bersagli(html, classe)
     assert.ok(tutti.length > 0, classe)
     for (const b of tutti) assert.deepEqual(b, atlas)
@@ -2476,21 +2090,36 @@ test('«Answer in Orca» opens the page of the item with the link of Orca; when 
   const [viste, testi, cinese]: string[] = ['../panel/viste.js', '../panel/testi.js', '../panel/testi.zh-TW.js']
   const V = await import(viste), { impostaLingua } = await import(testi), { ZH_TW } = await import(cinese)
   const q = quadro(), h = V.coda(q, NOW) as string
-  const tasti = [...h.matchAll(/<button type="button" class="va collega pagina" data-apri="([^"]+)" data-pagina="([^"]+)"[^>]*>([^<]*)</g)]
+  const carte = (html: string): string[] => html.match(/<li class="dec [\s\S]*?<\/li>(?=<li class="dec |<\/ol>)/g) ?? []
+  const tasti = carte(h).flatMap((c) => [...c.matchAll(/<button type="button" class="tasto rispondi" data-apri="([^"]+)" data-pagina="([^"]+)"[^>]*>([^<]*)</g)])
   // One on every card of «Decide now», with the bot and the number of that item.
   assert.ok(q.coda.decidi.length > 1)
   assert.deepEqual(tasti.map((t) => [t[2], t[3]]), q.coda.decidi.map((u) => [u, 'Answer in Orca ›']))
   const mete = tasti.map((t) => JSON.parse(t[1].replaceAll('&quot;', '"')))
   assert.deepEqual(mete.map((m) => [m.bot, m.item]), q.coda.decidi.map((u) => { const v = q.coda.voci.find((x) => x.uid === u)!; return [q.bot.find((b) => b.nome === v.bot)!.id, v.numero] }))
-  // The buttons of the options and the link to the chat are still there, and go where they went.
-  assert.ok(h.includes('data-scelta=') && /(?:'|&#39;)s chat ›/.test(h))
-  assert.ok(![...h.matchAll(/class="scelta[^>]*>/g)].some((m) => m[0].includes('&quot;item&quot;')))
+  // It is the only thing to press on a card. The options are there, to read, with the recommended one marked.
+  for (const c of carte(h)) assert.equal(c.match(/<(?:button|select|input|a)\b|data-apri=|data-vai=|tabindex/g)?.length, 2, c)
+  assert.ok(carte(h)[0].includes('<ul class="opzioni"><li>') && h.includes('class="consigliata"'))
+  // The same item opened in its lane: read-only options, and the same way to answer.
+  const aperte = V.coda(q, NOW, { aperte: q.coda.decidi }) as string
+  assert.equal(aperte.split('data-k="pagina:voce:').length - 1, q.coda.voci.filter((v) => v.stato === 'needs_you').length)
+  // Nothing is left of what sent a choice to a bot, here or in the worker.
+  assert.ok(!/data-scelta|data-bot-scelte|Send choices|choice goes/.test(aperte))
+  for (const file of ['../panel/viste.js', '../panel/regia.js', './worker.ts', './fonti.ts']) assert.ok(!/regia\.scelta|regia\.botScelte|sceltaChat|invioScelte/.test(readFileSync(new URL(file, import.meta.url), 'utf8')), file)
+  // A bot of a paired server has no page to open from here: the button is the chat, and says so.
+  const lontano = structuredClone(q), via = { nome: 'hub', via: 'hub' }
+  for (const b of lontano.bot) b.server = via
+  for (const v of lontano.coda.voci) v.server = via
+  for (const c of carte(V.coda(lontano, NOW))) assert.ok(!c.includes('data-pagina') && !c.includes('Answer in Orca') && c.match(/<button/g)!.length === 1 && c.includes('&#39;s chat ›'), c)
 
   const f = finte(), { worker } = await monta(f, {})
   await worker.request('regia.aggiorna')
   const meta = { percorso: null, terminale: null, bot: ATLAS, item: 64 }, apri = (x: object) => worker.request('regia.apri', x as any) as Promise<any>
   assert.deepEqual(await apri(meta), { aperto: true, come: 'item' })
   assert.deepEqual([f.link, f.invii.length], [[`orca://bot/${ATLAS}?botItem=64`], 0])
+  const righe = () => worker.logs.map((r: any) => (typeof r === 'string' ? r : r.message ?? JSON.stringify(r))).filter((r: string) => r.includes('open item'))
+  assert.equal(righe().length, 1)
+  assert.ok(righe()[0].includes('open item 64: item page'))
   // The system does not open it: the chat. Nothing opens at all: said too.
   f.dip.apriLink = async () => { throw new Error('no app') }
   const CHAT = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', base = f.dip.lancia
@@ -2504,9 +2133,13 @@ test('«Answer in Orca» opens the page of the item with the link of Orca; when 
   assert.deepEqual([altrove.aperto, ignoto.aperto, (await apri({ ...meta, item: '1&x' })).aperto, f.link.length], [false, false, false, 1])
   assert.ok(altrove.motivo.includes('only for the bots of this computer') && ignoto.motivo.includes('the item was not found'))
 
+  // Every click left one line in the log: the number and how far it got, and nothing else of the item.
+  assert.equal(righe().length, 6)
+  assert.ok(righe()[1].includes('open item 64: chat, not the item page (the link to Orca did not open)') && righe()[2].includes('open item 64: nothing opened') && righe()[5].includes('open item ?: '), righe().join('\n'))
+
   // The card says it, escaped, and only that card; in Chinese in its own words.
   const uid = q.coda.decidi[0], con = (m: string) => V.coda(q, NOW, { pagine: { [uid]: m } }) as string
-  assert.equal(con(chat.motivo).split('pagina-no').length, 2)
+  assert.deepEqual(carte(con(chat.motivo)).map((c) => c.includes('pagina-no')), q.coda.decidi.map((u) => u === uid))
   assert.ok(con('<b>x').includes('&lt;b&gt;x') && !h.includes('pagina-no'))
   try {
     impostaLingua('zh-TW')
@@ -3027,8 +2660,8 @@ test('a chat link of a bot on a paired server runs `bot chats open` on that serv
   assert.deepEqual(lanciati.slice(prima), [['bot', 'chats', 'open', CHAT, '--bot', QUILL, '--focus', '--environment', 'hub', '--json']])
   assert.deepEqual(aperti, [CASA_QUILL])
   // «answer in Quill's chat» on its item goes to the same server, with the item's own chat when Orca gives it, the Home chat otherwise.
-  const voce = q.coda.voci.find((v: any) => v.uid === CLIC.item)
-  const versoQuill = [...V.coda(q, NOW, {}).matchAll(/data-apri="([^"]*)"/g)].map((m) => JSON.parse(m[1].replace(/&quot;/g, '"'))).filter((b: any) => b.bot === QUILL && !b.item)
+  const voce = q.coda.voci.find((v: any) => v.uid === ITEM_QUILL)
+  const versoQuill = [...V.coda(q, NOW, {}).matchAll(/data-apri="([^"]*)"/g)].map((m) => JSON.parse(m[1].replace(/&quot;/g, '"'))).filter((b: any) => b.bot === QUILL)
   assert.ok(versoQuill.length > 0)
   for (const b of versoQuill) assert.deepEqual(b, { percorso: f.casa, terminale: null, server: 'hub', bot: QUILL, chat: voce.chat ?? CHAT })
   // A server whose Orca does not have the command: the home opens as before, and the note says why.
