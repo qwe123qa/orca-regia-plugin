@@ -1,5 +1,10 @@
 # Changelog
 
+## Regia Office 1.0.4
+
+- **Office map**: the titles of the rooms and the names under the avatars use the sizes of the Overview diagram, so longer names fit; they are set again at once when the panel is resized.
+- **Teams**: only an Orca group chat makes a team, named after it. Bots outside a group chat are "other bots"; mail between bots and shared projects no longer put a bot in a team.
+
 ## Regia Office 1.0.3
 
 - **Overview diagram**: the bots and the workers are no longer three in a row. How many fit in a row follows the width of the panel and how many there are: one row when they fit, with narrower cards, else rows of about the same length. It is laid out again when the panel is resized, and the names get a little smaller on narrow cards, never under 13px.
