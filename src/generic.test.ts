@@ -5189,3 +5189,17 @@ test('the words of the Office map are as big as those of the diagram, and the na
   // The whole name is in the box that shows on hover.
   assert.ok(V.ufficio(q, NOW, { larghezza: 520 }).includes('data-info="03 客戶官網改版與後台報表整合專案"'))
 })
+
+test('a change of width redraws the overview and the Office map only, and on the map it touches nothing but the words', async () => {
+  const viste: string = '../panel/viste.js', V = await import(viste)
+  const q = quadro() as any
+  q.progetti = [{ nome: 'shop', schede: [{}], agenti: ['errore', 'errore', 'errore', 'aspetta te', 'al lavoro'].map((stato, i) => ({ nome: `agent number ${i}`, agente: 'Claude Code', titolo: '', bot: false, stato, da: NOW - 9 * 3600_000, terminale: `m${i}`, cartella: '', percorso: '/x', subAttivi: 1, dettaglio: '' })) }]
+  const festa = [{ k: 'x', bot: '', server: '', stanze: ['shop'] }]
+  const mappa = (larghezza: number) => (V.ufficio(q, NOW, { larghezza, provaFuoco: true, feste: festa }) as string)
+  const a = mappa(400), b = mappa(560), senza = (h: string) => h.replace(/<text class="(nome-stanza|conta-stanza|chi)".*?<\/text>/g, '')
+  assert.ok(a !== b && /class="incendio/.test(a) && /class="scoppio/.test(a) && /class="esp-v/.test(a))
+  assert.equal(senza(a), senza(b))
+  const regia = readFileSync(new URL('../panel/regia.js', import.meta.url), 'utf8')
+  assert.ok(regia.includes("const segueLarghezza = () => vista === 'panoramica' || (vista === 'ufficio' && !scelte.lista)"))
+  assert.ok(regia.includes('if (ridisponi || !segueLarghezza()) return') && regia.includes('larghezza: (largaVista = larghezzaDiagramma())'))
+})

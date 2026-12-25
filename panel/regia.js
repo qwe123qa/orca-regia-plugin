@@ -242,16 +242,17 @@ function larghezzaDiagramma() {
   const px = el.clientWidth - parseFloat(stile.paddingLeft) - parseFloat(stile.paddingRight) - 14
   return px > 0 ? Math.floor(px / 8) * 8 : 0
 }
-// Il pannello si allarga o si stringe: il diagramma si ridispone, al massimo una volta per fotogramma.
+// Il pannello si allarga o si stringe: il diagramma si ridispone, e le scritte della mappa dell'Office tornano alla loro
+// misura, al massimo una volta per fotogramma. `rattoppa` cambia solo quelle: fuoco, fuochi e Zzz non ripartono.
+// `largaVista`: la larghezza dell'ultimo disegno. Le altre viste, e l'elenco dell'Office, non ne dipendono.
 let largaVista = 0, ridisponi = 0
+const segueLarghezza = () => vista === 'panoramica' || (vista === 'ufficio' && !scelte.lista)
 if (globalThis.ResizeObserver) new ResizeObserver(() => {
-  if (ridisponi || vista !== 'panoramica') return
+  if (ridisponi || !segueLarghezza()) return
   ridisponi = requestAnimationFrame(() => {
     ridisponi = 0
     const adesso = larghezzaDiagramma()
-    if (!adesso || adesso === largaVista) return
-    largaVista = adesso
-    disegna()
+    if (adesso && adesso !== largaVista && segueLarghezza()) disegna()
   })
 }).observe($('vista'))
 function disegna() {
@@ -280,7 +281,7 @@ function disegnaQuadro(quadro, ora) {
   metti($('scr'), V.piede(quadro, ora, letti?.valore), 'piede')
   const q = { ...senzaGuaste(quadro), prefModelli }
   if (vista === 'ufficio' && !scelte.lista && !document.hidden) accendiFeste()
-  metti($('vista'), VISTE[vista](q, ora, { ...scelte, todo: todo?.valore ?? [], letti: letti?.valore, nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()], espressioni, feste: feste.inFesta, provaFuoco: Boolean(timerProva), larghezza: larghezzaDiagramma() }), 'vista')
+  metti($('vista'), VISTE[vista](q, ora, { ...scelte, todo: todo?.valore ?? [], letti: letti?.valore, nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()], espressioni, feste: feste.inFesta, provaFuoco: Boolean(timerProva), larghezza: (largaVista = larghezzaDiagramma()) }), 'vista')
   // Un menu già toccato non segue più l'attributo `selected`: gli si dice qual è la chat scelta.
   for (const menu of document.querySelectorAll('[data-todo-chat]')) if (menu.value !== menu.dataset.sceltaDi) menu.value = menu.dataset.sceltaDi
   // La scheda della prova scelta sta sotto ogni vista: dal vivo finché gira, col registro quando è finita.
