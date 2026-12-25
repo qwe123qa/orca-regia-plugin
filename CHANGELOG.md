@@ -1,5 +1,11 @@
 # Changelog
 
+## Regia Office 1.0.2
+
+- **Planned items**: the Queue counts them in a fourth number, next to today, to decide and in progress. Each planned item is also added to the To do list by itself, with a link to its chat, and is checked when the item is started, done or canceled. An entry you delete is not added again. This happens while the panel is open.
+- **Queue filters**: under "By bot" only the menu of the bots is left; the four numbers filter too, alone or together with it. The legend of the priorities is gone, and an item without a priority mark has no dot. A dot says what it means when you hover it.
+- **To do**: when a change cannot be saved, the list goes back to what is stored, with a note.
+
 ## Regia Office 1.0.1
 
 - **A click on a worker that is a chat opens that chat.** Before, Orca refused to focus it as a terminal, the plugin opened the workspace instead and said nothing, so the click looked dead. When the chat cannot be opened, the workspace opens and a line at the top of the panel says why.
