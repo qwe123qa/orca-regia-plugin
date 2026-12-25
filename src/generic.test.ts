@@ -4793,13 +4793,15 @@ const ilTodo = async (): Promise<any> => { const dove: string = '../panel/todo.j
 const contaId = () => { let n = 0; return () => `n${++n}` }
 /** One bot with those items, read for real in this picture unless `altro` says otherwise. */
 const conPrevisti = (item: object[], tutti: object[] = [], altro: object = {}) => ({ ...quadroDi(cliDiUnBot({ item, tutti })), itemLetti: [B1], ...altro })
+/** The same picture, read at that time. */
+const lettoAlle = (q: any, quando: number) => ({ ...q, fonti: { ...q.fonti, cli: { ...q.fonti.cli, quando } } })
 const mandaAvanti = (D: any, id = contaId()) => (q: any, s: any, ora = NOW) => D.prossimoGiro(q, s.lista, s.messi, ora, id)
 
 test('planned to do (a, e): every planned item gets one entry, with its title, its chat and the word planned; the ones already there at the start too', async () => {
   const D = await ilTodo()
   const q = conPrevisti([voceItem('1', 'planned'), voceItem('2', 'planned'), voceItem('3', 'in_progress'), voceItem('4', 'needs_you')]), va = mandaAvanti(D)
   const s = va(q, { lista: [], messi: {} })
-  assert.deepEqual(s.lista.map((v: any) => [v.testo, v.chat.id, v.item, v.auto, v.fatta]), [['Item 1', S2, `${B1}:1`, true, null], ['Item 2', S2, `${B1}:2`, true, null]])
+  assert.deepEqual(s.lista.map((v: any) => [v.testo, v.chat.id, v.item, v.auto, v.fatta]), [['Item 1', S2, `${B1}:1`, 2, null], ['Item 2', S2, `${B1}:2`, 2, null]])
   // The same words and link as the button of the queue.
   const { testo, chat } = D.daAltrove(q, 'voce', `${B1}:1`)
   assert.deepEqual([s.lista[0].testo, s.lista[0].chat], [testo, chat])
@@ -4812,13 +4814,88 @@ test('planned to do (a, e): every planned item gets one entry, with its title, i
   assert.equal(segni(D.aggiungi([], { id: 'm', testo: 'by hand' }, NOW)), 0)
 })
 
+test('planned to do: only what has been planned and still for five minutes, with no worker on it, is added', async () => {
+  const D = await ilTodo()
+  const T0 = NOW, vuoto = { lista: [], messi: {} }
+  assert.equal(D.ATTESA_PREVISTO_MS, 5 * MIN)
+  const nato = (stato: string, altro: object = {}) => conPrevisti([voceItem('1', stato, { createdAt: T0, lastActivityAt: T0, ...altro })])
+  // Planned for ten seconds, then a worker takes it: never added, however long it goes on.
+  const va = mandaAvanti(D)
+  let s: any = vuoto
+  for (const [stato, dopo] of [['planned', 0], ['planned', 9_000], ['in_progress', 10_000], ['in_progress', 20 * MIN]] as const) s = va(lettoAlle(nato(stato, stato === 'planned' ? {} : { lastActivityAt: T0 + 10_000 }), T0 + dopo), s, T0 + dopo)
+  assert.deepEqual(s, vuoto)
+  // Planned and still: added at five minutes, not before. Back to planned: the five minutes start from that change, not from its birth.
+  const quanti = (q: any, ora: number) => va(lettoAlle(q, ora), vuoto, ora).lista.length
+  assert.deepEqual([quanti(nato('planned'), T0 + 5 * MIN - 1), quanti(nato('planned'), T0 + 5 * MIN)], [0, 1])
+  const tornato = nato('planned', { lastActivityAt: T0 + 60 * MIN })
+  assert.deepEqual([quanti(tornato, T0 + 64 * MIN), quanti(tornato, T0 + 65 * MIN)], [0, 1])
+  // A panel just opened may get a picture read ten seconds after the birth, twenty minutes ago: it says nothing of now.
+  assert.equal(va(lettoAlle(nato('planned'), T0 + 10_000), vuoto, T0 + 20 * MIN).lista.length, 0)
+  // No last change: its birth.
+  assert.deepEqual([4, 5].map((m) => quanti(nato('planned', { lastActivityAt: null }), T0 + m * MIN)), [0, 1])
+  // A worker on it, working or waiting for an answer: no. One that has finished, or a plain link: yes.
+  const con = (l: object) => quanti(nato('planned', { links: [{ kind: 'dispatch', ref: 'ctx_1', title: 'w', ...l }] }), T0 + 60 * MIN)
+  assert.deepEqual([con({ state: 'working', startedAt: T0 }), con({ state: 'waiting', startedAt: T0, settledAt: null }), con({ state: 'completed', startedAt: T0, settledAt: T0 + MIN }), con({ kind: 'pr', state: 'open' })], [0, 0, 1, 1])
+})
+
+test('planned to do: with no time at all from Orca, it counts from when the panel first saw it planned', async () => {
+  const D = await ilTodo()
+  const q = (stato: string) => conPrevisti([voceItem('1', stato, { createdAt: null, lastActivityAt: null })])
+  const dati: Record<string, any> = {}, c = await D.cassettoTodo({ storage: magazzino(dati), turno: async (fai: any) => fai(() => true), nuovoId: contaId() })
+  const quanti: number[] = []
+  // Started in the middle: it starts over.
+  for (const [stato, m] of [['planned', 0], ['in_progress', 3], ['planned', 4], ['planned', 8], ['planned', 9]] as const) {
+    await c.previsti(lettoAlle(q(stato), NOW + m * MIN), NOW + m * MIN)
+    quanti.push(c.valore.length)
+  }
+  assert.deepEqual(quanti, [0, 0, 0, 0, 1])
+})
+
+test('planned to do: entries added by the earlier rule are looked at once: out if they would not enter now; those added by hand all stay', async () => {
+  const D = await ilTodo()
+  const voce = (id: string, altro: object = {}) => ({ id, testo: id, nata: NOW, fatta: null, chat: null, ...altro })
+  const k = (n: number) => `${B1}:${n}`, ieri = (n: number, altro: object = {}) => voce(`auto ${n}`, { item: k(n), auto: true, ...altro })
+  // 1 still planned; 2 just born; 3 started; 4 done; 5 has a worker; 6 cannot be known; 7, 8 and 9 by hand, on items that would not enter.
+  const mano = [voce('typed'), voce('from the queue', { item: k(7) }), voce('from the queue, done', { item: k(8), fatta: NOW + 1 }), voce('same item', { item: k(3) }), voce('typed and done', { fatta: NOW + 2 })]
+  const dati: Record<string, any> = {
+    todo: [ieri(3), mano[0], ieri(1), mano[1], ieri(2), mano[2], ieri(4), ieri(5), mano[3], ieri(6), mano[4], ieri(9, { fatta: NOW + 3 })],
+    todoAuto: Object.fromEntries([1, 2, 3, 4, 5, 6, 9].map((n) => [k(n), NOW]))
+  }
+  const quadro = (uno = 'planned', altro: object = {}) => conPrevisti([
+    voceItem('1', uno), voceItem('2', 'planned', { createdAt: NOW, lastActivityAt: NOW }), voceItem('3', 'in_progress'), voceItem('7', 'in_progress'), voceItem('9', 'in_progress'),
+    voceItem('5', 'planned', { links: [{ kind: 'dispatch', ref: 'ctx_1', title: 'w', state: 'working', startedAt: NOW }] })
+  ], [chiuso('4', 'done'), chiuso('8', 'done')], { itemLetti: [], ...altro })
+  const m = magazzino(dati)
+  let scritte = 0
+  const storage = { ...m, set: async (c: string, v: unknown) => { scritte++; await m.set(c, v) } }
+  const apri = () => D.cassettoTodo({ storage, turno: async (fai: any) => fai(() => true), nuovoId: contaId() })
+  const prima = await apri()
+  // The CLI is silent: nothing is touched.
+  const muto = quadro()
+  await prima.previsti({ ...muto, fonti: { ...muto.fonti, cli: { ...muto.fonti.cli, ok: false } } }, NOW)
+  assert.deepEqual([prima.valore.length, scritte], [12, 0])
+  await prima.previsti(quadro(), NOW)
+  assert.deepEqual(dati.todo.map((v: any) => [v.id, v.auto]), [['typed', undefined], ['auto 1', 2], ['from the queue', undefined], ['from the queue, done', undefined], ['same item', undefined], ['auto 6', true], ['typed and done', undefined]])
+  assert.deepEqual(dati.todo.filter((v: any) => !v.auto), mano)
+  // Once: another opening writes nothing, and what is started afterwards is checked, not taken out.
+  const fatte = scritte, poi = await apri()
+  await poi.previsti(quadro(), NOW)
+  assert.equal(scritte, fatte)
+  await poi.previsti(quadro('in_progress'), NOW + 9)
+  assert.deepEqual([dati.todo.length, dati.todo[1].id, dati.todo[1].fatta], [7, 'auto 1', NOW + 9])
+  // The one that was only too young is not forgotten: it enters when its time comes. The unknown one goes when it is known.
+  await poi.previsti(lettoAlle(quadro('in_progress', { itemLetti: [B1] }), NOW + 5 * MIN), NOW + 5 * MIN)
+  assert.deepEqual(dati.todo.filter((v: any) => v.item && !mano.some((x) => x.id === v.id)).map((v: any) => v.testo), ['auto 1', 'Item 2'])
+  assert.deepEqual(dati.todo.filter((v: any) => mano.some((x) => x.id === v.id)), mano)
+})
+
 test('planned to do (b): it is moved, edited and deleted like any other, and a deleted one never comes back', async () => {
   const D = await ilTodo()
   const q = conPrevisti([voceItem('1', 'planned'), voceItem('2', 'planned')]), va = mandaAvanti(D)
   const s = va(q, { lista: [], messi: {} })
   const mosse = D.riscrivi(D.posa(s.lista, 'n2', 'n1'), 'n1', 'my words')
   assert.equal(va(q, { ...s, lista: mosse }).lista, mosse)
-  assert.deepEqual(mosse.map((v: any) => [v.id, v.testo, v.auto]), [['n2', 'Item 2', true], ['n1', 'my words', true]])
+  assert.deepEqual(mosse.map((v: any) => [v.id, v.testo, v.auto]), [['n2', 'Item 2', 2], ['n1', 'my words', 2]])
   const senza = D.togli(mosse, 'n1')
   assert.equal(va(q, { ...s, lista: senza }).lista, senza)
   // Checked by hand and cleared: not back either, also when it is started and then planned again.
