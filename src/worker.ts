@@ -16,6 +16,7 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import { apriChat, CASE_BOT, comandiARotazione, dipendenzeVere, dividiPercorso, eseguibileBuono, espandi, FILE_DI_CASA, ID_BOT, ID_CHAT, leggiCliAGiri, leggiFoto, leggiFotoDeiServer, leggiItem, leggiMotore, leggiRegistro, leggiSandbox, leggiSchedeDi, mandaRegola, mandaScelta, memoriaCli, memoriaDeposito, SANDBOX, FORSE, type Dipendenze, type Presa } from './fonti'
 import { botScelteDa, chatDiGruppo, chiaveScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, legamiDa, legamiTra, linguaDiAdesso, linguaPannello, linguaSceltaDa, messaggioScelta, regolePerBot, squadreDi, teamDa, testoAvvisoViolazioni, unisciLegami, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, voceBarra, type FotoBot, type Legame, type ParteCli, type Squadre } from './norma'
 import { falliteNuove, finita, MINUTI_PREDEFINITI, minutiSollecitoDa, sollecita, sollecitiDa, sollecitoDi, statoFalliteDa, testoFallite, testoSollecito, type Solleciti, type StatoFallite } from './promemoria'
+import { CHIAVE_LETTI, lettiDa, nonLetti, type Letti } from '../panel/letti.js'
 import { EDIZIONE } from './edizione'
 import { impostazioniDa, NOME, type Impostazioni } from './opzioni'
 import { parole } from './testi'
@@ -94,6 +95,10 @@ const CHIAVE_VIOLAZIONI = 'gerarchia.avvisate'
 const TUTTI_I_SERVER: ServerScelto = { via: '*', nome: '' }
 /** Come finisce, col registro condiviso, il motivo di un invio che forse è arrivato. */
 const FORSE_E_BASTA = 'Check the chat: the choice may have reached it. The Regia will not send it again for this question: if it is not there, answer there.'
+
+/** «3 unread», in fondo alla voce della barra di stato. Né il colore né il riquadro cambiano: non è una cosa che aspetta. */
+const NON_LETTI: Record<LinguaPannello, (n: number) => string> = { en: (n) => `${n} unread`, 'zh-TW': (n) => `${n} 則未讀` }
+export const conNonLetti = <V extends { text: string }>(voce: V, n: number, lingua: LinguaPannello): V => (n ? { ...voce, text: `${voce.text} · ${NON_LETTI[lingua](n)}` } : voce)
 
 let ferma: (() => void) | null = null
 
@@ -342,6 +347,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
 
     // La barra di stato si tocca solo quando cambia; il pannello viene avvisato a ogni giro, così sa
     // sempre quanto sono freschi i dati.
+    await leggiLetti()
     await aggiornaBarra(nuovo)
     await avvisaViolazioni(nuovo, imp.avvisi)
     for (const avviso of avvisi) if (avviso) await orca.host.call('notifications.show', avviso).catch((e) => orca.log('avviso: ' + messaggio(e)))
@@ -349,9 +355,20 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     return nuovo
   }
 
+  // I messaggi letti: li scrive il pannello, qui si leggono soltanto (a ogni giro, e appena cambiano).
+  let letti: Letti | undefined
+  async function leggiLetti(): Promise<void> {
+    try {
+      letti = lettiDa(await orca.storage.get(CHIAVE_LETTI))
+    } catch {
+      // Lo storage non risponde: vale quello che si sapeva.
+    }
+  }
+
   /** La voce nella barra di stato, nella lingua di `linguaWorker`: si riscrive solo se è cambiata. */
   async function aggiornaBarra(q: Quadro): Promise<void> {
-    const voce = voceBarra(q, NOME, await linguaWorker())
+    const lingua = await linguaWorker()
+    const voce = conNonLetti(voceBarra(q, NOME, lingua), nonLetti(q, letti), lingua)
     if (JSON.stringify(voce) === barra) return
     try {
       await orca.host.call('statusBar.update', { id: VOCE, ...voce })
@@ -483,6 +500,8 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   try {
     ;(orca.storage as { onDidChange?: (fn: (cambio: { key?: string } | null) => void) => unknown }).onDidChange?.((cambio) => {
       if (!cambio || typeof cambio.key !== 'string' || cambio.key === CHIAVE_MODELLI) etichette = undefined
+      // Un messaggio appena letto nel pannello: il numero nella barra scende subito.
+      if (!cambio || typeof cambio.key !== 'string' || cambio.key === CHIAVE_LETTI) void leggiLetti().then(() => (viva && quadro ? aggiornaBarra(quadro) : undefined))
     })
   } catch {
     // Un Orca senza questo evento: la scelta arriva al prossimo giro completo.

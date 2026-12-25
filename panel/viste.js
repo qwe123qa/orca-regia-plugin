@@ -4,6 +4,7 @@ import { EDIZIONE } from './edizione.js'
 import * as AUTO from './automazioni.js'
 import { espressioneDi, espressioneViva, legendaEspressioni, parolaEspressione, sogliaSonno } from './espressioni.js'
 import * as CTX from './contesto.js'
+import { daLeggere, nonLetti } from './letti.js'
 import { chiaveItem, tastoDaFare } from './todo.js'
 import { ERRORI_FUOCO, fiamme, fuochi } from './effetti.js'
 import { LINGUE, T, lingua } from './testi.js'
@@ -424,6 +425,8 @@ export function contiTabellone(q) {
   const g = gruppiTabellone(q)
   return { agenti: g.tutti.length, lavoro: g.lavoro.length, aspettano: g.aspettano.length, errori: g.errori.length, ...CTX.conti(g), fornitori: g.fornitori.map((f) => ({ id: f.id, nome: f.nome, lavoro: f.lavoro.length, agenti: f.agenti })) }
 }
+export * from './letti.js'
+
 /** Quanti errori ci sono: quelli dei bot e degli agenti che hanno avviato, e gli agenti in errore dell'Office che non sono di nessun bot. */
 export function contaErrori(q) {
   const contati = new Set(q.bot.flatMap((b) => (b.figli || []).filter((x) => x.stato === 'errore').map((x) => x.apri?.terminale)).filter(Boolean))
@@ -431,12 +434,23 @@ export function contaErrori(q) {
   return q.bot.reduce((n, b) => n + (b.errori || 0), 0) + sciolti
 }
 /** La riga in fondo, come la barra di stato della prova 2: il riassunto in una frase. Il primo pezzo porta alla coda; se
- *  qualcosa aspetta da più del tempo scelto nelle preferenze (`q.sollecito`), lo dice per prima cosa, in ambra, e gli errori vengono subito dopo: in un pannello stretto il resto si taglia. */
-export function piede(q, ora = q.quando) {
+ *  qualcosa aspetta da più del tempo scelto nelle preferenze (`q.sollecito`), lo dice per prima cosa, in ambra, e gli errori vengono subito dopo: in un pannello stretto il resto si taglia.
+ *  `letti`: il registro dei messaggi letti; quelli da leggere portano all'elenco nella Overview. */
+export function piede(q, ora = q.quando, letti = undefined) {
   const c = contiTabellone(q), n = q.coda.decidi.length, oggi = q.coda.oggi
   const coda = n || oggi ? [n ? T.piede.toDecide(n) : '', oggi ? T.piede.today(oggi) : ''].filter(Boolean).join(' · ') : T.piede.nothing
   const errori = contaErrori(q), tardi = q.sollecito
   const rossi = errori ? `<span class="c-errore vivo">${segno('errore')} ${plurale(errori, ...T.n.error)}</span>` : ''
+  const nuovi = nonLetti(q, letti)
+  if (nuovi) {
+    // Con messaggi da leggere la riga è in pezzi (regia.css): errori e non letti restano interi, il resto si accorcia, la coda della riga per prima.
+    const p = '<span class="sep"> · </span>'
+    const attesa = tardi ? `<b class="tardi">${segno('aspetta')} ${T.piede.waiting(durata(Math.max(0, ora - tardi.dal) / 1000))}</b>` : ''
+    const vaiCoda = `<button type="button" class="vai-coda corto"${azVai('coda')} title="${T.piede.goTo(laCoda(q.coda))}">${coda}</button>`
+    const daVedere = `<button type="button" class="vai-coda"${azVai('recenti')} data-k="piede:recenti" title="${T.piede.goRecent}">${T.flussi.nUnread(nuovi)}</button>`
+    const resto = `<span class="resto"> · ${plurale(c.agenti, ...T.n.agent)} · ${T.piede.working(c.lavoro)}${q.fonti.motore.spento ? '' : ` · ${plurale(q.incroci.length, ...T.n.overlap)}`}</span>`
+    return `<span class="pezzi">${(tardi ? [attesa, rossi, vaiCoda, daVedere] : [vaiCoda, rossi, daVedere]).filter(Boolean).join(p)}${resto}</span>`
+  }
   return `${tardi ? `<b class="tardi">${segno('aspetta')} ${T.piede.waiting(durata(Math.max(0, ora - tardi.dal) / 1000))}</b> · ${rossi ? `${rossi} · ` : ''}` : ''}<button type="button" class="vai-coda"${azVai('coda')} title="${T.piede.goTo(laCoda(q.coda))}">${coda}</button>${rossi && !tardi ? ` · ${rossi}` : ''} · ${plurale(c.agenti, ...T.n.agent)} · ${T.piede.working(c.lavoro)}${q.fonti.motore.spento ? '' : ` · ${plurale(q.incroci.length, ...T.n.overlap)}`}`
 }
 
@@ -445,7 +459,6 @@ export function schede(q, daFare = 0) {
   return [
     ['panoramica', T.schede.overview, q.bot.length, ''],
     ['coda', T.schede.queue, q.coda.decidi.length, q.coda.decidi.length ? 'aspetta' : ''],
-    ['flussi', T.schede.flows, q.messaggi.length + (q.conversazioni || []).length, ''],
     ['ufficio', T.schede.office, contiTabellone(q).agenti, ''],
     ['todo', T.schede.todo, daFare, ''],
     AUTO.scheda(q),
@@ -1936,17 +1949,17 @@ function menuServer(q) {
 }
 
 /**
- * Dall'alto: il diagramma, poi le schede dei bot. La coda in breve sta nella scheda del bot che la tiene; intera, nella vista «Coda».
+ * Dall'alto: il diagramma, poi i messaggi recenti. Le schede dei bot stanno nell'Office, la coda intera nella vista «Coda».
  * In fondo il menu «Paired servers», se ci sono server abbinati. (Il template di colore si sceglie nel riquadro «[ prefs ]».)
  */
 export function panoramica(q, ora, vista = {}) {
   return `<h2>${T.who} <small>${T.panoramica.between(q.coda.diTutti ? '' : `${e(q.coda.bot)}, `)}</small></h2>
     ${diagramma(q, ora, vista)}
-    ${tabelle(q, ora, vista)}
+    ${recenti(q, ora, vista)}
     ${menuServer(q)}`
 }
 
-// ---------- Flussi ----------
+// ---------- i messaggi recenti ----------
 export const TIPI = vive(() => ({
   handoff: [T.flussi.type.handoff, 'lavoro', '→'],
   question: [T.flussi.type.question, 'aspetta', '?'],
@@ -1959,23 +1972,28 @@ export const TIPI = vive(() => ({
 const chiChiede = (c) => ({ persona: TU() ? TU().nome : T.diagramma.you, automazione: c.daNome ? T.flussi.from.automationNamed(c.daNome) : T.flussi.from.automation, orca: 'Orca', bot: c.daNome || T.flussi.from.bot, worker: T.flussi.from.worker, ignota: T.flussi.from.unknown })[c.origine] || T.flussi.from.unknown
 
 /**
- * I messaggi recenti in un elenco solo, dal più nuovo, nella vista «Flows». Ci stanno le chat aperte dei bot
+ * I messaggi recenti in un elenco solo, dal più nuovo, nella Overview sotto il diagramma. Ci stanno le chat aperte dei bot
  * (`q.conversazioni`: l'ultima richiesta e l'ultima risposta di ognuna, un clic apre quella chat) e la posta tra agenti
- * (`q.messaggi`). `vista.fonte`: «chat», «agenti» o tutto; `vista.tipo`: un tipo di posta solo, e allora le chat non ci sono.
+ * (`q.messaggi`). `vista.letti`: il registro dei letti; chi non lo è ha il punto e il testo in grassetto. `vista.fonte`: «chat», «agenti» o tutto; `vista.tipo`: un tipo di posta solo, e allora le chat non ci sono.
  */
 export function recenti(q, ora, vista = {}) {
   const tipo = vista.tipo || '', fonte = tipo ? 'agenti' : vista.fonte === 'chat' || vista.fonte === 'agenti' ? vista.fonte : ''
   const chat = q.conversazioni || [], perId = new Map(q.bot.map((b) => [b.id, b]))
+  const nuove = new Map(daLeggere(q, vista.letti))
+  const punto = (k) => (nuove.has(k) ? `<i class="punto" role="img" aria-label="${T.flussi.unread}" title="${T.flussi.unread}"></i>` : '')
+  const letta = (k) => (nuove.has(k) ? ` data-letta="${e(k)}" data-letta-ora="${nuove.get(k)}"` : '')
   const rigaPosta = (m) => {
+    const k0 = 'p:' + m.id, da = nuove.has(k0)
     const [nome, k, d] = TIPI[m.tipo] || [m.tipo, 'fermo', SEGNI.fermo]
     const oggetto = /^(Re: )?Question$/.test(m.oggetto) ? '' : m.oggetto
-    return `<li><span class="segno c-${k}" role="img" aria-label="${e(nome)}" title="${e(nome)}">${d}</span>
+    // La posta non ha una chat da aprire: finché non è letta, un clic la segna letta.
+    return `<li${da ? ' class="conv nuova"' : ''}>${da ? `<button type="button" class="conv-r" data-k="${e(k0)}"${letta(k0)} title="${T.flussi.markRead}">` : ''}${punto(k0)}<span class="segno c-${k}" role="img" aria-label="${e(nome)}" title="${e(nome)}">${d}</span>
       <span class="chi taglia c-${k}">${e(m.da.nome)}<span class="freccia">→</span>${e(m.a.nome)}</span><span class="ora">${giornoOra(m.quando, ora)}</span>
-      <span class="testo">${oggetto ? `<b>${e(oggetto)}.</b> ` : ''}${e(m.primaRiga)}</span></li>`
+      <span class="testo">${oggetto ? `<b>${e(oggetto)}.</b> ` : ''}${e(m.primaRiga)}</span>${da ? '</button>' : ''}</li>`
   }
   const rigaChat = (c) => {
-    const b = perId.get(c.bot), nome = b ? nomeBreve(b) : c.nome, chi = chiChiede(c), k = c.inCorso ? 'lavoro' : 'menta'
-    return `<li class="conv${c.origine === 'persona' ? ' mia' : ''}"><button type="button" class="conv-r" data-k="chat:${e(c.id)}"${azApri(chatDi(b, c.id), 'bot:' + c.nome)} title="${T.tabellone.openChat}"><span class="segno c-${k}" role="img" aria-label="${T.flussi.chat}" title="${T.flussi.chat}">↔</span>
+    const b = perId.get(c.bot), nome = b ? nomeBreve(b) : c.nome, chi = chiChiede(c), k = c.inCorso ? 'lavoro' : 'menta', k0 = 'c:' + c.id
+    return `<li class="conv${c.origine === 'persona' ? ' mia' : ''}${nuove.has(k0) ? ' nuova' : ''}"><button type="button" class="conv-r" data-k="chat:${e(c.id)}"${azApri(chatDi(b, c.id), 'bot:' + c.nome)}${letta(k0)} title="${T.tabellone.openChat}">${punto(k0)}<span class="segno c-${k}" role="img" aria-label="${T.flussi.chat}" title="${T.flussi.chat}">↔</span>
       <span class="chi taglia c-${k}">${e(chi)}<span class="freccia">↔</span>${b ? suServer(b) : ''}${e(nome)}${c.titolo ? `<span class="stanza-chat"> · ${e(c.titolo)}</span>` : ''}</span><span class="ora">${giornoOra(c.quando, ora)}</span>
       ${c.richiesta ? `<span class="testo"><b>${e(chi)}${T.flussi.colon}</b>${e(c.richiesta)}</span>` : c.nascosta ? `<span class="testo"><i>${T.automazioni.hidden}</i></span>` : ''}${c.inCorso ? `<span class="testo c-lavoro vivo">${T.flussi.answering(e(nome))}</span>` : c.risposta ? `<span class="testo"><b>${e(nome)}${T.flussi.colon}</b>${e(c.risposta)}</span>` : ''}</button>${tastoDaFare('chat', c.id, c.titolo || nome, 'conv')}</li>`
   }
@@ -1987,19 +2005,12 @@ export function recenti(q, ora, vista = {}) {
   const quanti = chat.length + q.messaggi.length
   const tasto = (id, nome, n) => `<button type="button" data-filtro-fonte="${id}" data-k="fonte:${id || 'tutto'}" aria-pressed="${fonte === id}"><i></i>${nome} <b>${n}</b></button>`
   const tipi = Object.keys(TIPI).map((t) => [t, q.messaggi.filter((m) => m.tipo === t).length]).filter(([, n]) => n)
-  return `<h2>${T.flussi.recent} <small class="num">${quanti}</small></h2>
+  return `<h2 id="recenti" tabindex="-1">${T.flussi.recent} ${nuove.size ? `<small class="nuovi">${T.flussi.nUnread(nuove.size)}</small><button type="button" class="tasto tutte-schede" data-letti-tutti data-k="letti-tutti">${T.flussi.markAll}</button>` : ''}<small class="num">${quanti}</small></h2>
     ${quanti ? `<div class="filtri legenda" role="group" aria-label="${T.flussi.sourceLabel}">${tasto('', T.flussi.all, quanti)}${tasto('chat', T.flussi.chats, chat.length)}${tasto('agenti', T.flussi.agents, q.messaggi.length)}</div>
     ${fonte !== 'chat' && tipi.length ? `<div class="filtri legenda tipi-posta" role="group" aria-label="${T.flussi.typeLabel}">${tipi.map(([t, n]) => `<button type="button" class="c-${TIPI[t][1]}" data-filtro-tipo="${tipo === t ? '' : t}" data-k="tipo:${t}" aria-pressed="${tipo === t}"><i></i>${TIPI[t][0]} <b>${n}</b></button>`).join('')}</div>` : ''}
     ${tutte.length ? `<ul class="posta">${mostrate.map((x) => x.html()).join('')}</ul>` : `<p class="niente">${T.flussi.noneHere}</p>`}
     ${tutte.length > 8 ? `<button class="piu tasto" type="button" data-tutti="${vista.tutti ? '' : '1'}">${vista.tutti ? T.flussi.showLast8 : T.flussi.showAll(tutte.length)}</button>` : ''}` : `<p class="niente">${q.fonti.cli.ok ? T.flussi.noMessages : T.flussi.cliSilent}</p>`}
     ${comeSiLegge(T.flussi.note)}`
-}
-
-/** La vista «Flows»: il diagramma, poi i messaggi recenti. */
-export function flussi(q, ora, vista = {}) {
-  return `<h2>${T.who}</h2>
-    ${diagramma(q, ora, vista)}
-    ${recenti(q, ora, vista)}`
 }
 
 // ---------- Ufficio ----------
@@ -2052,8 +2063,15 @@ function scrivania(a, ora, n = 0, fotoBot = new Map(), q = null, prove = null) {
  * valgono per tutte e due. `vista.scelto`: l'agente di cui è aperta la scheda sotto la mappa.
  * `vista.espressioni` (false: spente): vedi espressioni.js; spegne anche i fuochi di `vista.feste` (gli item appena
  * finiti) e le fiamme (effetti.js).
+ * Sotto, in tutti e due i modi, le schede dei bot.
  */
 export function ufficio(q, ora, vista = {}) {
+  return `${stanzeUfficio(q, ora, vista)}
+    ${tabelle(q, ora, vista)}`
+}
+
+/** Le stanze: la mappa o l'elenco, con i filtri sopra e la nota sotto. */
+function stanzeUfficio(q, ora, vista) {
   const filtro = vista.stato || ''
   // Chi lavora e aspetta insieme lo porta scritto (`insieme`): resta nel filtro del suo stato, e si disegna coi due.
   const insieme = conInsieme(q)

@@ -800,6 +800,16 @@ h2 + .zona { border-top: 0; padding-top: 0; }
 .piede .scr:has(.tardi) { background: color-mix(in srgb, var(--ambra) 22%, var(--riga-piede)); color: var(--ambra); box-shadow: 0 0 0 1px var(--ambra) inset; }
 .piede .scr .c-errore { color: var(--rosso); }
 .piede .orol { color: var(--tenue); font-variant-numeric: tabular-nums; }
+/* Con messaggi da leggere la riga è in pezzi: errori e non letti non si tagliano mai. Se non ci sta, sparisce prima il resto
+   (agenti, al lavoro), poi si accorciano le cose da decidere, e per ultima l'attesa. Stretto, l'orologio lascia il suo posto. */
+.piede .scr #scr:has(> .pezzi) { flex: 1; }
+.piede .scr .pezzi { display: flex; align-items: baseline; min-width: 0; }
+.piede .scr .pezzi > * { flex: none; white-space: pre; }
+.piede .scr .pezzi > .tardi, .piede .scr .pezzi > .corto { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.piede .scr .pezzi > .tardi ~ .corto { flex-shrink: 1000; min-width: 5ch; }
+.piede .scr .pezzi > .resto { flex: 0 100000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 380px) { .piede:has(.pezzi) .orol { display: none; } }
+@media (max-width: 440px) { .piede:has(.pezzi .tardi) .orol { display: none; } }
 @keyframes lamp { 0%, 49.99% { opacity: 1; } 50%, 100% { opacity: 0; } }
 
 /* ---------- La gerarchia visiva ----------
@@ -879,11 +889,17 @@ details.nota summary:hover, details.nota[open] summary { color: var(--menta); }
 details.nota p { margin-top: 6px; font-size: 11.5px; color: var(--testo2); }
 .diagramma + .legenda.fili + details.nota { margin-top: 8px; }
 
-/* --- Flows --- */
+/* --- i messaggi recenti --- */
 /* I messaggi: chi scrive a chi è il titolo della riga, l'ora è una nota. */
 .posta .ora { color: var(--tenue); font-size: 11px; }
 .posta .chi .freccia { color: var(--tenue); }
 .piu.tasto { margin-top: 12px; }
+/* Non letto: un punto pieno davanti alla riga, nel margine, e il testo in grassetto. */
+.posta li.nuova { position: relative; }
+.posta .punto { position: absolute; left: -8px; top: 11px; width: 6px; height: 6px; border-radius: 50%; background: var(--menta); }
+.posta li.nuova .testo, .posta li.nuova .stanza-chat { font-weight: 700; color: var(--testo); }
+h2 small.nuovi { color: var(--menta); font-weight: 700; }
+.tutte-schede + .num { margin-left: 0; }
 
 /* --- Office --- */
 .filtri.legenda { margin-bottom: 10px; }

@@ -10,7 +10,7 @@
 //   handoff          交接            message          訊息            overlap  重疊
 //   context window   上下文視窗      context          上下文          cache    快取
 //   effort           推理強度        model            模型            token    token（保留英文）
-//   Overview         總覽            Flows            流程            Office   辦公室
+//   Overview         總覽            Office           辦公室
 //   Hierarchy        階層            level            層級            team     團隊
 //   state file       狀態檔          paired server    已配對伺服器    sandbox  沙箱
 //   run (sandbox)    執行            attempt          嘗試            log      記錄檔
@@ -136,11 +136,12 @@ export const ZH_TW = {
     today: (n) => `今天 ${n} 項`,
     nothing: '沒有待決定的事',
     goTo: (laCoda) => `前往${laCoda}`,
+    goRecent: '前往最近的訊息',
     working: (n) => `${n} 個工作中`,
     // How long the oldest one has waited, past the time of the preferences.
     waiting: (d) => `最久已等 ${d}`
   },
-  schede: { overview: '總覽', queue: '佇列', flows: '流程', office: '辦公室', overlaps: '重疊', automations: '自動化', todo: '待辦', hierarchy: '階層' },
+  schede: { overview: '總覽', queue: '佇列', office: '辦公室', overlaps: '重疊', automations: '自動化', todo: '待辦', hierarchy: '階層' },
 
   todo: {
     title: '待辦',
@@ -281,7 +282,7 @@ export const ZH_TW = {
     kindOf: (nome, tipo, padre) => `${nome} · ${padre} 的${tipo}`,
     gone: '已離開',
     moreStartedBy: (x, padre) => `由 ${padre} 啟動的 ${x}`,
-    listedBelow: '它們列在下方它的卡片裡',
+    listedBelow: '它們列在辦公室裡它的卡片上',
     startedBy: (x, padre) => `${padre} 啟動了 ${x}`
   },
 
@@ -533,12 +534,16 @@ export const ZH_TW = {
     from: { automation: '自動化', automationNamed: (n) => `自動化「${n}」`, bot: '另一個機器人', worker: '工作者', unknown: '來源不明' },
     type: { handoff: '交接', question: '提問', status: '狀態', worker_done: '工作完成', escalation: '受阻' },
     recent: '最近的訊息',
+    unread: '未讀',
+    nUnread: (n) => `${n} 則未讀`,
+    markRead: '標為已讀',
+    markAll: '全部標為已讀',
     all: '全部',
     showLast8: '只顯示最近 8 則',
     showAll: (n) => `顯示全部 ${n} 則`,
     noMessages: '還沒有與機器人的對話，代理程式之間也沒有訊息。',
     cliSilent: '訊息來自 Orca CLI，它現在沒有回應。',
-    note: '「對話」列出機器人每個未關閉聊天室的最新一問一答，點擊即可開啟該聊天。只有 Orca 標明是真人提出的才寫「你」；已經沒在執行的聊天，Orca 不會記錄是誰問的。代理程式之間的郵件顯示主旨和第一行，名稱是推斷出來的：Orca 的郵件只記錄終端機和工作階段。'
+    note: '「對話」列出機器人每個未關閉聊天室的最新一問一答，點擊即可開啟該聊天。只有 Orca 標明是真人提出的才寫「你」；已經沒在執行的聊天，Orca 不會記錄是誰問的。代理程式之間的郵件顯示主旨和第一行，名稱是推斷出來的：Orca 的郵件只記錄終端機和工作階段。圓點代表未讀：點擊那則訊息，或在那個聊天再說話，就算已讀。你直接在 Orca 裡看過的，Regia 無從得知。'
   },
 
   espressioni: {

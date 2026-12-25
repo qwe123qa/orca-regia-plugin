@@ -9,7 +9,7 @@ import { componi, componiCoda, leggiTitolo, normaCli, normaMotore, normaSandbox,
 import { impostazioniDa, NEUTRE, NOME, type Opzioni } from './opzioni'
 import { falliteNuove, finita, sollecita, statoFalliteDa, testoFallite, testoSollecito } from './promemoria'
 import { parole } from './testi'
-import { avvia, deactivate, GIRO_A_RIPOSO_MS, GIRO_CLI_MS } from './worker'
+import { avvia, conNonLetti, deactivate, GIRO_A_RIPOSO_MS, GIRO_CLI_MS } from './worker'
 
 const NOW = Date.UTC(2026, 5, 10, 12, 0, 0)
 const con = (o: Partial<Opzioni>): Opzioni => ({ ...NEUTRE, ...o })
@@ -1392,7 +1392,7 @@ test('a server that stops answering keeps its bots and their queue on screen, ma
   const V = await import('../panel/viste.js')
   const suo = (q: any) => q.bot.find((b: any) => b.id === QUILL)
   const voce = (q: any) => q.coda.voci.some((v: any) => v.uid === CLIC.item)
-  const viste = (q: any): string => V.coda(q, ora, {}) + V.panoramica(q, ora, {})
+  const viste = (q: any): string => V.coda(q, ora, {}) + V.ufficio(q, ora, {})
   const sano = await worker.request('regia.aggiorna')
   assert.deepEqual([sano.bot.length, suo(sano).item.length, voce(sano)], [7, 1, true])
   assert.ok(!viste(sano).includes('not updated'))
@@ -1410,7 +1410,7 @@ test('a server that stops answering keeps its bots and their queue on screen, ma
       assert.ok(typeof zittoDa === 'number' && zittoDa <= ora && ora - zittoDa <= 10_000, String(zittoDa))
       assert.ok(!V.fonti(q, ora).includes('Server hub is not answering'))
       assert.ok(V.fonti(q, zittoDa + 61_000).includes('Server hub is not answering'))
-      assert.ok(V.coda(q, ora, {}).includes('not updated') && V.panoramica(q, ora, {}).includes('not updated'))
+      assert.ok(V.coda(q, ora, {}).includes('not updated') && V.ufficio(q, ora, {}).includes('not updated'))
     }
     // A click on what is kept reads the item on the server first: it does not answer, and nothing is sent.
     assert.equal((await worker.request('regia.scelta', CLIC)).stato, 'errore')
@@ -1809,7 +1809,7 @@ const conStato = (age: number, altro: Record<string, unknown> = {}) => {
 }
 const tutteLeViste = async (q: any, ora = NOW): Promise<string> => {
   const V = await import('../panel/viste.js')
-  return [V.fonti(q, ora), V.piede(q), V.panoramica(q, ora, {}), V.coda(q, ora, {}), V.flussi(q, ora, {}), V.ufficio(q, ora, {}), V.ufficio(q, ora, { lista: true }), V.incroci(q)].join('\n')
+  return [V.fonti(q, ora), V.piede(q), V.panoramica(q, ora, {}), V.coda(q, ora, {}), V.ufficio(q, ora, {}), V.ufficio(q, ora, { lista: true }), V.incroci(q)].join('\n')
 }
 const ALLARMI = ['State file stopped', 'state file stopped', 'not updated', 'motore-fermo', 'non-agg', 'stato-vecchio', 'vecchia', 'Engine']
 
@@ -1912,7 +1912,7 @@ test('hostile text in any field of the picture comes out escaped in every view',
   for (const base of [quadro(), quadro({ codaBot: 'Atlas' }), quadro({ codaBot: 'Nobody' }), conStato(12 * MIN), quadro({}, { sandbox: sandboxDemo() }), scelte(quadro({ codaBot: 'Atlas' })), { ...quadro(), invioScelte: { manca: 'Nobody' } }]) {
     const q = avvelena(base) as any
     // The lanes are keyed by project name: keep the keys consistent after poisoning.
-    const html = [V.fonti(q, NOW), V.piede(q), V.panoramica(q, NOW, {}), V.coda(q, NOW, { aperte: q.coda.voci.map((v: any) => v.uid) }), V.coda(q, NOW, { esiti: Object.fromEntries(q.coda.voci.filter((v: any) => v.domanda?.domande?.[0]?.opzioni?.length).flatMap((v: any) => [[`${v.uid}:${v.domanda.evento}:0`, { o: 0, stato: 'errore', motivo: veleno }]])) }), V.flussi(q, NOW, { tutti: true }), V.ufficio(q, NOW, {}), V.ufficio(q, NOW, { lista: true }), V.ufficio(q, NOW, { scelto: 'term_demo_rate' }), V.incroci(q), JSON.stringify(V.schede(q)), ...(q.sandbox ? q.sandbox.prove.map((p: any) => V.schedaProva(q, NOW, { prova: p.id, registro: { stato: 'pronto', nome: p.registro, testo: p.comando } })) : [])].join('\n')
+    const html = [V.fonti(q, NOW), V.piede(q), V.panoramica(q, NOW, {}), V.coda(q, NOW, { aperte: q.coda.voci.map((v: any) => v.uid) }), V.coda(q, NOW, { esiti: Object.fromEntries(q.coda.voci.filter((v: any) => v.domanda?.domande?.[0]?.opzioni?.length).flatMap((v: any) => [[`${v.uid}:${v.domanda.evento}:0`, { o: 0, stato: 'errore', motivo: veleno }]])) }), V.panoramica(q, NOW, { tutti: true }), V.ufficio(q, NOW, {}), V.ufficio(q, NOW, { lista: true }), V.ufficio(q, NOW, { scelto: 'term_demo_rate' }), V.incroci(q), JSON.stringify(V.schede(q)), ...(q.sandbox ? q.sandbox.prove.map((p: any) => V.schedaProva(q, NOW, { prova: p.id, registro: { stato: 'pronto', nome: p.registro, testo: p.comando } })) : [])].join('\n')
     assert.ok(html.length > 5000)
     for (const vivo of ['<img src=x', '<script>alert', 'onerror=alert(1)>']) assert.equal(html.includes(vivo), false, vivo)
     // It is there, escaped: the test would mean nothing if the text were simply dropped.
@@ -1966,8 +1966,8 @@ test('the sandbox, when it runs: a fenced room, a lock on who is inside, the cou
   assert.ok(mappa.includes('✓ md-render · 2 blocked'))
   const lista = V.ufficio(q, NOW, { lista: true })
   assert.ok(lista.includes('<fieldset class="stanza recinto">') && lista.includes('left-pad-fork') && lista.includes('csv-tool') && lista.includes('md-render'))
-  // Sage's card in the Overview carries the lock and the button to its run.
-  const pan = V.panoramica(q, NOW, {})
+  // Sage's card, under the rooms, carries the lock and the button to its run.
+  const pan = V.ufficio(q, NOW, {})
   const sage = pan.slice(pan.indexOf('data-bot="Sage"'), pan.indexOf('</article>', pan.indexOf('data-bot="Sage"')))
   assert.ok(sage.includes('class="lucch"') && sage.includes('class="in-sbx"'))
   // The run card: live while it runs, the log once it ended.
@@ -3230,13 +3230,139 @@ test('the chat a click on a bot opens: the one waiting longest, else the one at 
   assert.deepEqual(chatIn(V.coda(due, NOW, {}), /<button type="button" class="voce-testa" data-apri="([^"]+)"/g).sort(), [[B1, S4], [B1, S5]])
 })
 
-test('the recent messages are in Flows and not in the Overview, nor is the queue; no scoreboard, no squares, no bright light', async () => {
+const ilCassetto = () => import('../panel/cassetto.js')
+const leViste = () => import('../panel/viste.js')
+
+test('unread messages: what a bot said last and was not opened; the first run starts from zero, and only ids and times are kept', async () => {
+  const V = await leViste()
+  const { cassetto } = await ilCassetto()
+  const c = (id: string, quando: number, altro = {}) => ({ id, bot: 'b', nome: 'Uno', titolo: 'T' + id, quando, origine: 'persona', richiesta: 'SECRET ask', risposta: 'SECRET answer', ...altro })
+  const m = (id: string, quando: number, ruolo = 'worker') => ({ id, tipo: 'status', da: { nome: 'w', ruolo }, a: { nome: 'x', ruolo: 'bot' }, oggetto: 'SECRET', primaRiga: 'SECRET', quando })
+  const base = quadro() as any
+  const q = (conversazioni: any[], messaggi: any[] = [], altro = {}) => ({ ...base, quando: 1000, conversazioni, messaggi, ...altro })
+  // The first time everything there is read, but only once Orca has answered.
+  const vuoto = V.lettiDa(null), prima = q([c('a', 900), c('z', 1005)], [m('1', 800)])
+  assert.equal(V.nonLetti(prima, vuoto), 0)
+  assert.equal(V.lettiAlGiro({ ...prima, fonti: { ...base.fonti, cli: { ...base.fonti.cli, ok: false } } }, vuoto), vuoto)
+  const partito = V.lettiAlGiro(prima, vuoto)
+  assert.deepEqual([partito, V.nonLetti(prima, partito)], [{ da: 1005, voci: {} }, 0])
+  assert.equal(V.lettiAlGiro(prima, partito), partito)
+  // Then: a new answer, a chat still being answered, one with no answer, an old one, mail of a worker, mail of Orca.
+  const dopo = q([c('a', 2000), c('b', 2100, { inCorso: true }), c('d', 2200, { risposta: '' }), c('e', 900), c('f', 2300, { origine: 'automazione' })], [m('2', 2400), m('3', 2500, 'sistema')])
+  assert.equal(V.nonLetti(dopo, partito), 3)
+  const html = V.recenti(dopo, 3000, { letti: partito })
+  assert.deepEqual([html.split('class="punto"').length - 1, html.split(' nuova"').length - 1], [3, 3])
+  assert.ok(html.includes('3 unread') && html.includes('data-letti-tutti'))
+  assert.match(html, /data-apri="[^"]*" data-ripiego="[^"]*" data-letta="c:a" data-letta-ora="2000"|data-vai="[^"]*" data-letta="c:a" data-letta-ora="2000"/)
+  assert.ok(html.includes('data-letta="p:2"') && !html.includes('data-letta="p:3"'))
+  // One click: one less, and it is still read when the panel is opened again. The next answer is new.
+  const dati: Record<string, any> = { letti: partito }
+  const storage = { get: async (k: string) => structuredClone(dati[k]), set: async (k: string, x: unknown) => void (dati[k] = structuredClone(x)) }
+  const apri = () => cassetto({ storage, chiave: V.CHIAVE_LETTI, pulisci: V.lettiDa })
+  assert.equal(await (await apri()).cambia((x: any) => V.segnaLetti(x, [['c:a', 2000]])), true)
+  const riaperto = (await apri()).valore
+  assert.equal(V.nonLetti(dopo, riaperto), 2)
+  assert.ok(!V.recenti(dopo, 3000, { letti: riaperto }).includes('data-letta="c:a"'))
+  assert.equal(V.nonLetti(q([c('a', 2001)]), riaperto), 1)
+  // The person wrote again: read up to there, whatever was there before; the answer that follows is not.
+  const scritto = V.lettiAlGiro(q([c('a', 2600, { inCorso: true })]), partito)
+  assert.deepEqual([V.nonLetti(q([c('a', 2000)]), scritto), V.nonLetti(q([c('a', 2700)]), scritto)], [0, 1])
+  // All of them at once: no count, no button, no dot.
+  const tutti = V.segnaTutti(dopo, partito), pulito = V.recenti(dopo, 3000, { letti: tutti })
+  assert.equal(V.nonLetti(dopo, tutti), 0)
+  assert.ok(!/data-letti-tutti|class="punto"|class="nuovi"|data-letta/.test(pulito))
+  assert.equal(V.segnaTutti(dopo, tutti), tutti)
+  // It never grows past 500, and what falls out stays read. No text is ever kept.
+  const tante = q(Array.from({ length: 700 }, (_, i) => c('n' + i, 5000 + i))), pieno = V.segnaTutti(tante, tutti)
+  assert.equal(Object.keys(pieno.voci).length, 500)
+  assert.equal(V.nonLetti(tante, pieno), 0)
+  assert.ok(!/SECRET/.test(JSON.stringify([dati, pieno, tutti, scritto])))
+  for (const rotto of [null, 'x', [], { da: 'x', voci: [] }, { da: -1, voci: { 'c:a': 'x', altro: 3 } }]) assert.deepEqual(V.lettiDa(rotto), { da: null, voci: {} })
+})
+
+test('the unread count is one: status bar, line at the bottom and Overview; it goes down at once, and changes neither colour nor notifications', async () => {
+  const V = await leViste()
+  // A plugin storage that tells its listeners, as Orca's does when the panel writes.
+  const conta = async (iniziali: Record<string, unknown>) => {
+    const f = finte(), dati = structuredClone(iniziali), ascolta: ((c: { key: string }) => void)[] = []
+    const storage = { get: async (k: string) => structuredClone(dati[k] ?? null), set: async (k: string, x: unknown) => void (dati[k] = structuredClone(x)), delete: async (k: string) => void delete dati[k], onDidChange: (fn: any) => (ascolta.push(fn), { dispose() {} }) }
+    const host = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false }, 'notifications.show': { delivered: true }, 'statusBar.update': { ok: true } } })
+    const worker = await mountWorker({ default: (orca: any) => avvia(Object.create(orca, { storage: { value: storage } }), f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+    attivo = worker
+    const q = (await checked(worker).request('regia.aggiorna')) as any
+    const scrivi = async (letti: unknown) => {
+      dati.letti = letti
+      for (const fn of ascolta) fn({ key: 'letti' })
+      await new Promise((ok) => setTimeout(ok, 20))
+    }
+    return { q, scrivi, worker, barra: () => host.callsOf('statusBar.update').at(-1) as any, avvisi: () => host.callsOf('notifications.show') }
+  }
+  for (const [lingua, dice] of [['en', (n: number) => `${n} unread`], ['zh-TW', (n: number) => `${n} 則未讀`]] as const) {
+    // Before the panel has ever been opened there is no starting point: nothing is unread.
+    const senza = await conta({ 'lingua.orca': lingua })
+    assert.ok(!/unread|未讀/.test(senza.barra().text))
+    const voce = senza.barra(), avvisi = senza.avvisi()
+    await senza.worker.deactivate()
+    const inizio = { da: 1, voci: {} }, a = await conta({ 'lingua.orca': lingua, letti: inizio }), n = V.nonLetti(a.q, inizio)
+    assert.ok(n >= 1, String(n))
+    // Last in the text; the rest, colour included, is as it was, and so are the notifications.
+    assert.deepEqual(a.barra(), { ...voce, text: `${voce.text} · ${dice(n)}` })
+    assert.deepEqual(a.avvisi(), avvisi)
+    const uguali = (letti: any, quanti: number) => {
+      const piede = V.piede(a.q, NOW, letti), pan = V.panoramica(a.q, NOW, { letti })
+      assert.equal(/data-vai="recenti"[^>]*>(\d+) unread</.exec(piede)?.[1] ?? '0', String(quanti))
+      assert.equal(/class="nuovi">(\d+) unread</.exec(pan)?.[1] ?? '0', String(quanti))
+      assert.equal(a.barra().text, quanti ? `${voce.text} · ${dice(quanti)}` : voce.text)
+    }
+    uguali(inizio, n)
+    // One message clicked in the panel, then all of them: no new round is needed.
+    const uno = V.segnaLetti(inizio, [V.daLeggere(a.q, inizio)[0]])
+    await a.scrivi(uno)
+    uguali(uno, n - 1)
+    const tutti = V.segnaTutti(a.q, uno)
+    await a.scrivi(tutti)
+    uguali(tutti, 0)
+    assert.equal(a.barra().tone, voce.tone)
+    assert.deepEqual(a.avvisi(), avvisi)
+    await a.worker.deactivate()
+  }
+  // Errors and unread messages are pieces of their own, never cut; with nothing unread the line is as before.
+  const conto = quadro() as any, fermo = { ...conto, bot: conto.bot.map((b: any, i: number) => (i ? b : { ...b, errori: 1 })), sollecito: { dal: NOW - 60 * MIN, chi: 'x', titolo: 'y' } }
+  for (const x of [conto, fermo]) {
+    const con = V.piede(x, NOW, { da: 1, voci: {} }), senza = V.piede(x, NOW)
+    assert.ok(con.startsWith('<span class="pezzi">') && !senza.includes('pezzi') && !senza.includes('recenti'))
+    const testo = (h: string) => h.replace(/<[^>]*>/g, '')
+    assert.equal(testo(con).replace(/ · \d+ unread/, ''), testo(senza))
+    assert.ok(con.indexOf('data-vai="recenti"') < con.indexOf('class="resto"') && !/class="[^"]*corto[^"]*"[^>]*recenti/.test(con))
+  }
+  assert.match(V.piede(fermo, NOW, { da: 1, voci: {} }), /class="tardi".*c-errore.*data-vai="coda".*data-vai="recenti"/)
+  // Red and amber stay what they were.
+  for (const tone of ['danger', 'warning', 'neutral']) assert.deepEqual(conNonLetti({ text: 'Regia', tone }, 2, 'en'), { text: 'Regia · 2 unread', tone })
+  assert.ok(V.panoramica(quadro(), NOW, {}).includes('<h2 id="recenti"'))
+})
+
+test('the recent messages are in the Overview under the diagram, the bot cards in the Office under the rooms, and Flows is gone; no scoreboard, no squares, no bright light', async () => {
   const V = await import('../panel/viste.js')
   const q = quadro() as any
   for (const vista of [{}, { fonte: 'chat' }, { fonte: 'agenti', tutti: true }]) {
     const elenco = V.recenti(q, NOW, vista)
-    assert.ok(elenco.includes('data-filtro-fonte="chat"') && !/data-filtro-fonte|class="posta"|Recent messages/.test(V.panoramica(q, NOW, vista)) && V.flussi(q, NOW, vista).includes(elenco))
+    const pan = V.panoramica(q, NOW, vista)
+    assert.ok(elenco.includes('data-filtro-fonte="chat"') && pan.indexOf(elenco) > pan.indexOf('class="diagramma'))
+    assert.ok(pan.includes('class="diagramma') && !/data-schede-bot|class="bots"/.test(pan))
   }
+  // As a map and as a list: the cards come last, all of them, with the button that opens or folds them.
+  for (const vista of [{}, { lista: true }, { stato: 'errore' }]) {
+    const uff = V.ufficio(q, NOW, vista), schede = V.tabelle(q, NOW, vista)
+    assert.ok(schede.includes('data-schede-bot') && uff.endsWith(schede) && uff.indexOf('data-ufficio-lista') < uff.indexOf(schede))
+    assert.ok(!uff.includes('data-filtro-fonte'))
+  }
+  assert.deepEqual(V.schede({ ...q, fonti: { ...q.fonti, motore: { ...q.fonti.motore, spento: true } } }).map((x: any) => x[0]).filter((id: string) => id !== 'contesto'), ['panoramica', 'coda', 'ufficio', 'todo', 'automazioni'])
+  assert.equal((V as any).flussi, undefined)
+  // In the panel: no view by that name (an unknown one is the Overview), and the way to a bot's card leads to the Office.
+  const regia = readFileSync(new URL('../panel/regia.js', import.meta.url), 'utf8')
+  const vai = regia.slice(regia.indexOf("const nome = dove.startsWith('bot:')"), regia.indexOf('async function apriInOrca'))
+  assert.ok(!/flussi:/.test(regia) && regia.includes("d.vista in VISTE ? d.vista : 'panoramica'"))
+  assert.ok(vai.includes("vista = 'ufficio'") && !vai.includes("vista = 'panoramica'"))
   assert.ok(!V.panoramica(q, NOW, {}).includes('id="coda"') && V.coda(q, NOW, {}).includes('id="decidi"'))
   assert.equal((V as any).tabellone, undefined)
   // Workers have a card on a wire; only sub-agents hang under a bot, as dots.
@@ -3303,13 +3429,13 @@ test('the recent messages: the open chats of the bots and the mail between agent
   assert.deepEqual(sue.map((c: any) => [c.titolo, c.origine, c.daNome, c.richiesta, c.risposta]), [['Hook', 'automazione', undefined, '', ''], ['Home', 'persona', undefined, 'my <last> ask', 'the answer'], ['Mail', 'bot', 'Due', 'Hello', 'hi'], ['Old one', 'ignota', undefined, 'who knows', 'nobody']])
   // They are not mail: neither the messages of today nor the teams see them.
   assert.equal(q.messaggi.length, 1)
-  const html = V.flussi(q, NOW, {})
+  const html = V.panoramica(q, NOW, {})
   const posti = ['· Hook', '· Home', '· Mail', 'Take this', '· Old one'].map((t) => html.indexOf(t))
   assert.ok(posti.every((p, i) => p > 0 && (!i || p > posti[i - 1])), posti.join())
   assert.equal((html.match(/class="conv mia"/g) ?? []).length, 1)
   assert.ok(html.includes('my &lt;last&gt; ask') && html.includes('unknown sender') && html.includes('Uno is answering'))
   assert.ok(html.includes(`&quot;chat&quot;:&quot;${S1}&quot;`) && html.includes('&quot;chat&quot;:&quot;c4&quot;'))
-  const soloChat = V.flussi(q, NOW, { fonte: 'chat' }), soloAgenti = V.flussi(q, NOW, { fonte: 'agenti' }), tipo = V.flussi(q, NOW, { tipo: 'handoff' })
+  const soloChat = V.panoramica(q, NOW, { fonte: 'chat' }), soloAgenti = V.panoramica(q, NOW, { fonte: 'agenti' }), tipo = V.panoramica(q, NOW, { tipo: 'handoff' })
   assert.ok(soloChat.includes('· Home') && !soloChat.includes('Take this') && !soloChat.includes('data-filtro-tipo'))
   for (const x of [soloAgenti, tipo]) assert.ok(!x.includes('· Home') && x.includes('Take this') && x.includes('data-filtro-tipo'))
 })
@@ -3608,7 +3734,7 @@ test('while the automations cannot be read, only what Orca says a person wrote i
     assert.ok(!/PRIVATE|abcdef123456|no mark at all/.test(JSON.stringify(q)))
     assert.deepEqual(visto(q), [['ignota', '', true], ['ignota', '', true]])
     assert.deepEqual([nova(q).ultimaRichiesta, nova(q).nascosta], ['', true])
-    assert.ok(V.flussi(q, NOW, { fonte: 'chat', tutti: true }).includes('automations cannot be read'))
+    assert.ok(V.panoramica(q, NOW, { fonte: 'chat', tutti: true }).includes('automations cannot be read'))
     assert.ok(V.tabelle(q, NOW, { schedeBot: { [BOTS.nova.id]: true } }).includes('automations cannot be read'))
   }
   // Never read, both commands failing: the view of the automations does not say there are none.
@@ -4105,7 +4231,7 @@ test('the result on the card of an automation: the reply as plain text and its c
 const magazzino = (dati: Record<string, any>) => ({ get: async (k: string) => structuredClone(dati[k] ?? null), set: async (k: string, v: unknown) => void (dati[k] = structuredClone(v)) })
 
 test('the plugin storage: nothing is written before a first good reading, writes keep their order, another window is followed', async () => {
-  const { cassetto } = await import('../panel/cassetto.js')
+  const { cassetto } = await ilCassetto()
   const pulisci = (x: any) => (Array.isArray(x) ? x : [])
   const dati: Record<string, any> = { k: ['old'] }
   let rotto = true, sente: any = null
@@ -4134,14 +4260,14 @@ test('the key of an item added to the to-do list finds it, from the queue of one
     const chiavi = [...V.coda(q, NOW, {}).matchAll(/data-todo="da-voce" data-id="([^"]+)"/g)].map((m: any) => m[1])
     assert.ok(chiavi.length > 3)
     // Pinning is gone: no button on the queue nor on the cards.
-    assert.ok(!/fissa/.test(V.coda(q, NOW, {}) + V.panoramica(q, NOW, { schedeBot: Object.fromEntries(q.bot.map((b: any) => [b.id, true])) })))
+    assert.ok(!/fissa/.test(V.coda(q, NOW, {}) + V.ufficio(q, NOW, { schedeBot: Object.fromEntries(q.bot.map((b: any) => [b.id, true])) })))
     for (const k of chiavi) assert.ok(itemDi(q, k).i, k)
     await worker.deactivate()
   }
 })
 
 test('to do: add, edit, order, check, clear; kept across a restart; the link opens its chat and says when it is closed', async () => {
-  const { cassetto } = await import('../panel/cassetto.js')
+  const { cassetto } = await ilCassetto()
   const D = await import('../panel/todo.js')
   const V = await import('../panel/viste.js')
   const chat = [{ id: S1, title: 'Home', home: true, lastAsked: 'a', lastSaid: 'b', lastActivityAt: NOW - MIN }, { id: S2, title: 'Side', lastAsked: 'c', lastSaid: 'd', lastActivityAt: NOW - 9 * MIN }]
@@ -4188,7 +4314,7 @@ const idChat = (i: number) => `55555555-0000-4000-8000-0000000000${10 + i}`
 const sceltaNelMenu = (h: string) => [...h.matchAll(/<option value="([^"]*)" selected>([^<]*)</g)].map((m) => [m[1], m[2]])
 
 test('to do: a dragged line lands where it is left, among the open ones only, and the order is in the storage at once', async () => {
-  const { cassetto } = await import('../panel/cassetto.js')
+  const { cassetto } = await ilCassetto()
   const { cadeDavanti } = await import('../panel/trascina.js')
   const D = await import('../panel/todo.js')
   const righe = [{ id: 'a', alto: 0, basso: 40 }, { id: 'c', alto: 40, basso: 80 }]
@@ -4241,7 +4367,7 @@ test('to do menu: a chat picked by hand stays picked and visible when the others
 })
 
 test('to do: editing changes the linked chat, on completed entries too; untouched it stays, also when closed', async () => {
-  const { cassetto } = await import('../panel/cassetto.js')
+  const { cassetto } = await ilCassetto()
   const D = await import('../panel/todo.js')
   const q = trentuno((_, i) => (i === 19 ? { closed: true } : {}))
   const prima = D.legameDi(trentuno(), idChat(19))

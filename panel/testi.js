@@ -132,11 +132,12 @@ const TESTI = {
     today: (n) => `${n} today`,
     nothing: 'nothing to decide',
     goTo: (laCoda) => `Go to ${laCoda}`,
+    goRecent: 'Go to the recent messages',
     working: (n) => `${n} working`,
     // How long the oldest one has waited, past the time of the preferences.
     waiting: (d) => `waiting ${d}`
   },
-  schede: { overview: 'Overview', queue: 'Queue', flows: 'Flows', office: 'Office', overlaps: 'Overlaps', automations: 'Automations', todo: 'To do', hierarchy: 'Hierarchy' },
+  schede: { overview: 'Overview', queue: 'Queue', office: 'Office', overlaps: 'Overlaps', automations: 'Automations', todo: 'To do', hierarchy: 'Hierarchy' },
 
   todo: {
     title: 'To do',
@@ -283,7 +284,7 @@ const TESTI = {
     kindOf: (nome, tipo, padre) => `${nome} · ${tipo} of ${padre}`,
     gone: 'gone',
     moreStartedBy: (x, padre) => `${x} started by ${padre}`,
-    listedBelow: 'they are listed in its card below',
+    listedBelow: 'they are listed in its card, in the Office',
     startedBy: (x, padre) => `${x} started by ${padre}`
   },
 
@@ -428,7 +429,7 @@ const TESTI = {
     parole: {}
   },
 
-  // The bot cards (Overview).
+  // The bot cards (Office).
   bot: {
     collapse: (n) => `Collapse ${n}`,
     collapseShort: 'collapse',
@@ -471,7 +472,7 @@ const TESTI = {
     between: (lead) => `between you, ${lead}the bots and the workers`
   },
 
-  // Flows.
+  // The recent messages (Overview).
   flussi: {
     chat: 'chat with a bot',
     chats: 'conversations',
@@ -484,12 +485,16 @@ const TESTI = {
     from: { automation: 'Automation', automationNamed: (n) => `Automation «${n}»`, bot: 'another bot', worker: 'a worker', unknown: 'unknown sender' },
     type: { handoff: 'handoff', question: 'question', status: 'status', worker_done: 'work done', escalation: 'blocker' },
     recent: 'Recent messages',
+    unread: 'unread',
+    nUnread: (n) => `${n} unread`,
+    markRead: 'Mark as read',
+    markAll: 'mark all as read',
     all: 'all',
     showLast8: 'Show only the last 8',
     showAll: (n) => `Show all ${n}`,
     noMessages: 'No conversations with the bots, and no messages between agents.',
     cliSilent: 'Messages come from the Orca CLI, which is not answering right now.',
-    note: 'Conversations show, for each open chat of a bot, the last request and the last answer; a click opens that chat. “You” is written only when Orca says a person asked; for a chat Orca no longer runs, it does not say who did. Mail between agents shows subject and first line, and its names are inferred: Orca\'s mail only records terminals and sessions.'
+    note: 'Conversations show, for each open chat of a bot, the last request and the last answer; a click opens that chat. “You” is written only when Orca says a person asked; for a chat Orca no longer runs, it does not say who did. Mail between agents shows subject and first line, and its names are inferred: Orca\'s mail only records terminals and sessions. A dot marks what you have not read: it goes when you click the message or write in that chat again. Regia cannot tell what you read directly in Orca.'
   },
 
   automazioni: {

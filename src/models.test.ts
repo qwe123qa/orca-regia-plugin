@@ -152,7 +152,7 @@ test('panel words: short and long labels, Claude ids read as names, and nothing 
 test('the views show platform and model on cards, bots, children, the queue and tooltips, as the preferences say', async () => {
   const V = await import('../panel/viste.js')
   const q = quadro()
-  const viste = (qq: any) => [V.panoramica(qq, NOW, {}), V.coda(qq, NOW, {}), V.flussi(qq, NOW, {}), V.ufficio(qq, NOW, {}), V.ufficio(qq, NOW, { lista: true }), V.ufficio(qq, NOW, { scelto: diTerminale(qq, 'term_demo_rate').chiave })].join('\n')
+  const viste = (qq: any) => [V.panoramica(qq, NOW, {}), V.coda(qq, NOW, {}), V.ufficio(qq, NOW, {}), V.ufficio(qq, NOW, { lista: true }), V.ufficio(qq, NOW, { scelto: diTerminale(qq, 'term_demo_rate').chiave })].join('\n')
   const tutto = viste(q)
   // The Office list and the picked agent's card: the short label, the long one in the title.
   assert.ok(tutto.includes('title="Claude Code · claude-opus-5-5">Claude · Opus 5.5</span>'), 'office card')
@@ -223,7 +223,7 @@ test('the state file keeps the last word on the effort; Orca fills it only for t
 test('the effort shows in the long label, in titles and in tooltips; the short label leaves it out', async () => {
   const V = await import('../panel/viste.js')
   const q = conSforzi()
-  const viste = (qq: any) => [V.panoramica(qq, NOW, {}), V.coda(qq, NOW, {}), V.flussi(qq, NOW, {}), V.ufficio(qq, NOW, {}), V.ufficio(qq, NOW, { lista: true }), V.ufficio(qq, NOW, { scelto: diTerminale(qq, 'term_demo_rate').chiave })].join('\n')
+  const viste = (qq: any) => [V.panoramica(qq, NOW, {}), V.coda(qq, NOW, {}), V.ufficio(qq, NOW, {}), V.ufficio(qq, NOW, { lista: true }), V.ufficio(qq, NOW, { scelto: diTerminale(qq, 'term_demo_rate').chiave })].join('\n')
   const corta = viste(q)
   assert.ok(corta.includes('title="Claude Code · claude-opus-5-5 · effort xhigh">Claude · Opus 5.5</span>'), 'short label, long title')
   assert.ok(corta.includes('title="Codex · gpt-5-codex · effort high">Codex · gpt-5-codex</span>'), 'codex')

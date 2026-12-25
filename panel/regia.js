@@ -15,7 +15,7 @@ import { avviaLingua, sezioneLingua } from './lingua.js'
 
 const api = globalThis.orca
 const $ = (id) => document.getElementById(id)
-const VISTE = { panoramica: V.panoramica, coda: V.coda, flussi: V.flussi, ufficio: V.ufficio, todo: TODO.vistaTodo, automazioni, contesto: V.contesto, incroci: V.incroci }
+const VISTE = { panoramica: V.panoramica, coda: V.coda, ufficio: V.ufficio, todo: TODO.vistaTodo, automazioni, contesto: V.contesto, incroci: V.incroci }
 
 // Fermo: lo chiede il sistema («riduci movimento») oppure l'impostazione «Animations: off» del plugin, che
 // arriva col quadro e mette la classe `fermo` sulla pagina (il CSS ferma tutto anche lì).
@@ -38,13 +38,15 @@ let vista = 'panoramica'
 // Della coda anche `esiti`: le scelte premute in questo pannello (copiate, in invio, non riuscite, cambiate), per
 // V.chiaveScelta; quelle già inviate le sa il worker (`quadro.scelte`). Spariscono quando la domanda cambia
 // o la voce esce dalla coda.
-// Della Overview: `schedeBot`, le schede dei bot aperte o richiuse a mano (per id, nello storage del plugin), e `mostra`,
+// Dell'Office anche `schedeBot`, le schede dei bot aperte o richiuse a mano (per id, nello storage del plugin: la chiave ha ancora il nome di quando stavano nella Overview), e `mostra`,
 // la scheda a cui si è appena arrivati dal diagramma.
 const scelte = { scavalco: '', lista: false, scelto: '', tipo: '', fonte: '', auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, schedeBot: {}, mostra: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false }
 const CHIAVE_CHIUSE = 'coda.corsieChiuse'
 const CHIAVE_SCHEDE = 'panoramica.schedeBot'
 // Le cose da fare: solo nello storage del plugin (cassetto.js), montate in fondo.
 let todo = null
+// I messaggi letti: anche loro solo nello storage del plugin (viste.js: `lettiDa`).
+let letti = null
 // Piattaforma e modello sulle schede: mostrarli o no, in breve o per intero (models.js; nello storage del pannello).
 let prefModelli = { ...PREF_MODELLI }
 // Gli agenti avviati dai bot che sono appena nati, che hanno appena finito o che non ci sono più: per un
@@ -208,9 +210,17 @@ document.addEventListener('error', (evento) => {
   disegna()
 }, true)
 
+/** Un quadro nuovo: si parte coi letti la prima volta, e le chat dove si è appena scritto sono lette (viste.js). */
+let lettiDi = null
+function guardaLetti() {
+  if (!letti || !quadro || lettiDi === quadro) return
+  const q = lettiDi = quadro
+  void letti.cambia((v) => V.lettiAlGiro(q, v))
+}
 function disegna() {
   // Una riga in mano resta in mano: si ridisegna quando la si lascia.
   if (!quadro || trascina.attivo()) return
+  guardaLetti()
   // Le poche frasi fisse che il worker scrive nei dati vanno nella lingua scelta; i clic lavorano sul quadro com'è.
   disegnaQuadro(V.nellaLingua(quadro), Date.now())
 }
@@ -220,7 +230,7 @@ function disegnaQuadro(quadro, ora) {
   const schede = V.schede(quadro, TODO.daFare(todo?.valore ?? []).length)
   if (quadro.fonti.motore.spento && !schede.some(([id]) => id === vista)) vista = 'panoramica'
   // Intanto la sua scheda resta, al suo posto: se no nessuna è selezionata, e Overlaps scivola dove stava Context.
-  if (vista === 'contesto' && !schede.some(([id]) => id === vista)) schede.splice(6, 0, ['contesto', T.contesto.tab, 0, ''])
+  if (vista === 'contesto' && !schede.some(([id]) => id === vista)) schede.splice(5, 0, ['contesto', T.contesto.tab, 0, ''])
   metti($('fonti'), V.fonti(quadro, ora), 'fonti')
   metti(
     $('schede'),
@@ -229,10 +239,10 @@ function disegnaQuadro(quadro, ora) {
       .join('<span class="p" aria-hidden="true">·</span>'),
     'schede'
   )
-  metti($('scr'), V.piede(quadro, ora), 'piede')
+  metti($('scr'), V.piede(quadro, ora, letti?.valore), 'piede')
   const q = { ...senzaGuaste(quadro), prefModelli }
   if (vista === 'ufficio' && !scelte.lista && !document.hidden) accendiFeste()
-  metti($('vista'), VISTE[vista](q, ora, { ...scelte, todo: todo?.valore ?? [], nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()], espressioni, feste: feste.inFesta }), 'vista')
+  metti($('vista'), VISTE[vista](q, ora, { ...scelte, todo: todo?.valore ?? [], letti: letti?.valore, nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()], espressioni, feste: feste.inFesta }), 'vista')
   // Un menu già toccato non segue più l'attributo `selected`: gli si dice qual è la chat scelta.
   for (const menu of document.querySelectorAll('[data-todo-chat]')) if (menu.value !== menu.dataset.sceltaDi) menu.value = menu.dataset.sceltaDi
   // La scheda della prova scelta sta sotto ogni vista: dal vivo finché gira, col registro quando è finita.
@@ -394,7 +404,12 @@ function lampo(el) {
   spegni.set(el, setTimeout(() => el.classList.remove('lampo'), 1800))
 }
 
-/** `dove` è «coda» (la vista Queue, da capo e senza filtri) oppure «bot:Nome» (la sua scheda nella Panoramica). */
+/** Quanto spazio lasciare sopra a dove si arriva: la testata resta ferma in alto. */
+function sottoTestata() {
+  const testa = document.querySelector('.testa')
+  return (getComputedStyle(testa).position === 'sticky' ? testa.offsetHeight : 0) + 12
+}
+/** `dove`: «coda» (la vista Queue, da capo e senza filtri), «recenti» (i messaggi recenti nella Overview) o «bot:Nome» (la sua scheda nell'Office). */
 function vai(dove) {
   if (dove === 'coda') {
     vista = 'coda'
@@ -408,17 +423,27 @@ function vai(dove) {
     cima.focus({ preventScroll: true })
     return true
   }
+  if (dove === 'recenti') {
+    // Tutti, senza filtri: quello da leggere non deve restare nascosto.
+    vista = 'panoramica'
+    scelte.fonte = scelte.tipo = ''
+    disegna()
+    const titolo = $('recenti')
+    if (!titolo) return false
+    scrollTo({ top: Math.max(0, titolo.getBoundingClientRect().top + scrollY - sottoTestata()), behavior: fermo ? 'auto' : 'smooth' })
+    lampo(titolo)
+    titolo.focus({ preventScroll: true })
+    return true
+  }
   const nome = dove.startsWith('bot:') ? dove.slice(4) : ''
-  vista = 'panoramica'
+  // Le schede dei bot stanno nell'Office, sotto le stanze.
+  vista = 'ufficio'
   // Se la sua scheda è richiusa si apre: ci si è andati per leggerla.
   scelte.mostra = quadro?.bot.find((b) => b.nome === nome)?.id ?? ''
   disegna()
   const scheda = [...document.querySelectorAll('[data-bot]')].find((x) => x.dataset.bot === nome)
   if (!scheda) return false
-  // Sotto la testata che resta ferma in alto.
-  const testa = document.querySelector('.testa')
-  const sopra = (getComputedStyle(testa).position === 'sticky' ? testa.offsetHeight : 0) + 12
-  scrollTo({ top: Math.max(0, scheda.getBoundingClientRect().top + scrollY - sopra), behavior: fermo ? 'auto' : 'smooth' })
+  scrollTo({ top: Math.max(0, scheda.getBoundingClientRect().top + scrollY - sottoTestata()), behavior: fermo ? 'auto' : 'smooth' })
   lampo(scheda)
   scheda.focus({ preventScroll: true })
   return true
@@ -656,6 +681,12 @@ document.addEventListener('click', async (evento) => {
   if (!el) return
   const d = el.dataset
   nascondiFumetto()
+  // Un messaggio premuto è letto, e lo è anche una chat aperta da qualsiasi altro punto del pannello.
+  if (d.letta) void letti?.cambia((v) => V.segnaLetti(v, [[d.letta, Number(d.lettaOra)]]))
+  else if (d.apri) {
+    const chat = JSON.parse(d.apri).chat, c = chat && quadro?.conversazioni?.find((x) => x.id === chat)
+    if (c) void letti?.cambia((v) => V.segnaLetti(v, [['c:' + c.id, c.quando]]))
+  }
   if (d.todo) {
     await faTodo(d.todo, d.id)
   } else if ('scelta' in d) {
@@ -698,7 +729,7 @@ document.addEventListener('click', async (evento) => {
     // Le corsie richiuse si ricordano. Se lo storage non risponde, valgono fino alla chiusura del pannello.
     void api.storage?.set(CHIAVE_CHIUSE, scelte.chiuse).catch(() => {})
   } else if ('schedaBot' in d) {
-    // Una scheda della Overview si apre o si richiude, e si ricorda (se lo storage non risponde, fino alla chiusura del pannello).
+    // La scheda di un bot si apre o si richiude, e si ricorda (se lo storage non risponde, fino alla chiusura del pannello).
     scelte.mostra = ''
     scelte.schedeBot = { ...scelte.schedeBot, [d.schedaBot]: el.getAttribute('aria-expanded') !== 'true' }
     ricordaSchede()
@@ -720,6 +751,9 @@ document.addEventListener('click', async (evento) => {
   } else if ('filtroAuto' in d) {
     scelte.auto = d.filtroAuto
     disegna()
+  } else if ('lettiTutti' in d) {
+    const q = quadro
+    if (q) await letti?.cambia((v) => V.segnaTutti(q, v))
   } else if ('tutti' in d) {
     scelte.tutti = Boolean(d.tutti)
     disegna()
@@ -1021,6 +1055,7 @@ const sollecitoPref = {
 const sezEspressioni = await sezioneEspressioni({ storage: api.storage, cambiate: (v, daFuori) => { espressioni = v; disegna(); if (daFuori) prefs?.ridisegna() } })
 espressioni = sezEspressioni.vedi
 todo = await cassetto({ storage: api.storage, chiave: TODO.CHIAVE_TODO, pulisci: TODO.todoDa, cambiate: () => disegna() })
+letti = await cassetto({ storage: api.storage, chiave: V.CHIAVE_LETTI, pulisci: V.lettiDa, cambiate: () => disegna() })
 // Gli item fissati delle versioni di prima: non si leggono più, e si buttano.
 void api.storage?.delete?.('fissati')?.catch(() => {})
 prefs = montaPrefs({ tasto: $('prefs'), riquadro: $('pref-riquadro'), sezioni: [linguaPref, sollecitoPref, sezEspressioni.sezione, sezModelli.sezione, coloriPref] })
