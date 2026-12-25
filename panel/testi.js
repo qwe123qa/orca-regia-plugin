@@ -136,7 +136,47 @@ const TESTI = {
     // How long the oldest one has waited, past the time of the preferences.
     waiting: (d) => `waiting ${d}`
   },
-  schede: { overview: 'Overview', queue: 'Queue', flows: 'Flows', office: 'Office', overlaps: 'Overlaps', automations: 'Automations', hierarchy: 'Hierarchy' },
+  schede: { overview: 'Overview', queue: 'Queue', flows: 'Flows', office: 'Office', overlaps: 'Overlaps', automations: 'Automations', todo: 'To do', hierarchy: 'Hierarchy' },
+
+  // On top of every view but the Automations: the recent chats and the pinned items.
+  cima: {
+    recent: 'Recent chats',
+    pinned: 'Pinned items',
+    pin: 'Pin on top',
+    unpin: 'Unpin',
+    done: 'done',
+    canceled: 'canceled',
+    gone: 'no longer there',
+    updated: (fa) => `updated ${fa}`,
+    lastSaid: 'Last said: ',
+    nothingSaid: 'nothing said in its chat yet, or the chat is closed',
+    full: 'Five items are pinned already: unpin one first.',
+    notOpen: 'It is no longer there.',
+    notSaved: 'Not saved: the plugin storage does not answer. Try again.'
+  },
+  todo: {
+    title: 'To do',
+    placeholder: 'What is there to do? Enter adds it',
+    linkTo: 'Linked chat',
+    noLink: 'No linked chat',
+    pickAgain: 'The chat you picked is closed: pick another one, or “No linked chat”.',
+    add: 'Add',
+    addFrom: 'Add to the to-do list',
+    addedToast: 'Added to the to-do list.',
+    full: 'The to-do list is full: clear the completed ones first.',
+    added: (fa) => `added ${fa}`,
+    linkGone: 'chat closed',
+    edit: 'Edit',
+    save: 'Save',
+    cancel: 'Leave as it was',
+    remove: 'Delete',
+    up: 'Move up',
+    down: 'Move down',
+    completed: 'Completed',
+    clear: 'Clear completed',
+    empty: 'Nothing to do',
+    emptyHint: 'Write it above, or add it from a chat or from the queue.'
+  },
 
   // Agent statistics (model, effort, context, cache, sub-agents).
   stat: {
@@ -532,16 +572,15 @@ const TESTI = {
   },
 
   // Office.
-  // The faces of the office map: too long a wait sleeps, a finished one raises a hand, an error smokes.
+  // The faces of the office map: too long a wait sleeps, an error smokes.
   espressioni: {
     asleep: 'dozed off',
     asleepFor: (d) => `dozed off, waiting on you for ${d}`,
-    handUp: 'hand up, just finished',
     smoking: 'smoking',
-    legend: { asleep: 'Zzz: waiting on you for too long', handUp: 'hand up: just finished', smoking: 'smoke: error' },
-    help: (n) => `Who has waited on you for more than ${n} minutes dozes off; who has just finished keeps a hand up for a minute; who has an error smokes until it is gone.`,
+    legend: { asleep: 'Zzz: waiting on you for too long', smoking: 'smoke: error' },
+    help: (n) => `Who has waited on you for more than ${n} minutes dozes off; who has an error smokes until it is gone. An item that closes as done sets off fireworks in its room; with more than 3 errors at once, the rooms that have one catch fire.`,
     prefsHead: 'Office',
-    show: 'Office expressions and gestures'
+    show: 'Office expressions and effects'
   },
   ufficio: {
     workingFor: (d) => `working · ${d}`,

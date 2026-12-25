@@ -278,7 +278,7 @@ async function monta(f: Finte, settings: Record<string, unknown> = {}, storage: 
     settings,
     storage
   })
-  const worker = await mountWorker({ default: (orca) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+  const worker = await mountWorker({ default: (orca) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show', 'previous'] })
   attivo = worker
   return { host, worker: checked(worker) }
 }
@@ -947,7 +947,7 @@ test('worker: the pause runs from the end of a slow round, and an Orca event add
   let trattieni: Promise<void> | undefined
   const host = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false }, 'statusBar.update': { ok: true }, 'notifications.show': { delivered: true } } })
   const lento = (orca: any) => avvia({ ...orca, settings: { ...orca.settings, get: async (chiave: string) => (await trattieni, orca.settings.get(chiave)) } }, f.dip)
-  const worker = await mountWorker({ default: lento, deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+  const worker = await mountWorker({ default: lento, deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show', 'previous'] })
   attivo = worker
   const evento = () => worker.emit('agent.status.changed', { workspaceId: null, paneKey: 'p1', state: 'working', receivedAt: ora })
   // A panel is open. The first round took many seconds, and the next one is still a whole pause away.
@@ -1529,7 +1529,7 @@ test('a click on something of a server opens it on that server, or opens nothing
   const workspaces = [{ id: 'qui', kind: 'folder', name: 'x', path: f.casa, branch: null, hostId: 'local' }, { id: 'sul-server', kind: 'folder', name: 'x', path: f.casa, branch: null, hostId: 'runtime:hub-id' }]
   const monta2 = async (elenco: unknown[], storage: Record<string, unknown>) => {
     const host = mockHost({ results: { 'workspace.list': { workspaces: elenco, truncated: false }, 'terminal.focus': { focused: false }, 'workspace.open': { opened: true }, 'commands.run': { ran: true }, 'notifications.show': { delivered: true }, 'statusBar.update': { ok: true } }, settings: {}, storage })
-    const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+    const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show', 'previous'] })
     attivo = worker
     return { host, worker: checked(worker) }
   }
@@ -1580,7 +1580,7 @@ test('a click on something of a server opens it on that server, or opens nothing
 test('the mark of a paired server sits next to every bot and agent that lives on one, and nowhere else', async () => {
   const f = dueComputer()
   const host = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false }, 'terminal.focus': { focused: false }, 'workspace.open': { opened: true }, 'commands.run': { ran: true }, 'notifications.show': { delivered: true }, 'statusBar.update': { ok: true } }, settings: {}, storage: letti('hub') })
-  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show', 'previous'] })
   attivo = worker
   const q = await checked(worker).request('regia.aggiorna')
   const V = await import('../panel/viste.js')
@@ -1632,7 +1632,7 @@ async function montaApri(apri: (id: string) => unknown, f: ReturnType<typeof due
     settings: {},
     storage: letti('hub')
   })
-  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show', 'previous'] })
   attivo = worker
   return { worker, aperti }
 }
@@ -1805,7 +1805,7 @@ test('when workspace.list omits paired-server tabs, a click opens the remote wor
     settings: {},
     storage: letti('hub')
   })
-  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show', 'previous'] })
   attivo = worker
   const q = await worker.request('regia.aggiorna')
   const lui = q.bot.find((b: any) => b.nome === 'Quill')
@@ -2165,6 +2165,7 @@ test('the manifest adds nothing to what 0.8.4 contributed: same capabilities, ex
   assert.deepEqual(m.capabilities.map((c: { kind: string }) => c.kind).sort(), ['agent:read', 'notifications:show', 'settings:own', 'storage:own', 'workspace:read', 'workspace:write'])
   assert.deepEqual(m.contributes.settings.map((x: { key: string }) => x.key), ['queueBot', 'titleFormat', 'laneOrder', 'animations', 'notifications', 'refreshSeconds', 'expectedBots', 'stateFile', 'orcaCli'])
   assert.deepEqual(Object.keys(m.contributes).sort(), ['commands', 'events', 'panels', 'settings', 'statusBarItems'])
+  assert.deepEqual(m.contributes.commands.map((x: { id: string }) => x.id), ['show', 'previous'])
 })
 
 test('choices, no bot picked: a click sends nothing; the panel copies the answer and opens the chat', async () => {
@@ -3860,7 +3861,7 @@ test('worker: when it cannot write down that it has reminded, it does not remind
   void host
   await worker.deactivate()
   const f = finte(), m = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false }, 'statusBar.update': { ok: true }, 'notifications.show': { delivered: true } } })
-  const w = await mountWorker({ default: (orca: any) => avvia({ ...orca, storage: { ...orca.storage, get: async () => null, set: async () => { throw new Error('disk full') } } }, f.dip), deactivate }, { host: m, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+  const w = await mountWorker({ default: (orca: any) => avvia({ ...orca, storage: { ...orca.storage, get: async () => null, set: async () => { throw new Error('disk full') } } }, f.dip), deactivate }, { host: m, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show', 'previous'] })
   attivo = w
   const q = (await w.request('regia.aggiorna')) as any
   assert.ok(q.sollecito, 'the colour does not need the storage')
@@ -3923,7 +3924,7 @@ test('worker: a failed run is notified once, without its text; old ones never; t
 
 const omino = (nome: string, stato: string, da: number | null, altro: object = {}) => ({ nome, bot: false, stato, dettaglio: '', daSecondi: null, da, agente: 'Claude Code', scheda: '', inSfondo: false, modello: '', sforzo: '', contesto: null, finestra: null, contestoPct: null, cacheScade: null, ruolo: '', inOrca: true, terminale: 't-' + nome, cartella: '/code/shop', domanda: '', tocca: [], subAttivi: 0, subConclusi: null, chiave: 't-' + nome, ...altro }) as any
 
-test('who dozes, raises a hand or smokes: the threshold, one face each, and the error first', async () => {
+test('who dozes or smokes: the threshold, one face each, and the error first', async () => {
   const { espressioneDi, sogliaSonno } = await import('../panel/espressioni.js')
   const q = (altro: object = {}) => ({ quando: NOW, attese: [], sollecitoMinuti: 30, ...altro }) as any
   const di = (a: any, altro: object = {}, dati: object = {}) => espressioneDi(a, { q: q(altro), ora: NOW, progetto: 'shop', ...dati } as any)?.k
@@ -3942,60 +3943,36 @@ test('who dozes, raises a hand or smokes: the threshold, one face each, and the 
   const uno = omino('Uno', 'fermo', NOW - 50 * MIN, { bot: true })
   assert.equal(di(uno, { attese: item }, { bot: { id: B1 } }), 'dorme')
   assert.equal(di(uno, { attese: item }, { bot: { id: B2 } }), undefined)
-  // One face: the error, then the sleep, then the hand.
-  const mani = { mani: ['t-a'] }
-  assert.equal(di(omino('a', 'errore', NOW), { attese: sua }, mani), 'fuma')
-  assert.equal(di(omino('a', 'fermo', NOW), { attese: sua }, mani), 'dorme')
-  assert.equal(di(omino('a', 'fermo', NOW), {}, mani), 'mano')
-  assert.equal(di(omino('a', 'al lavoro', NOW), {}, mani), undefined)
-  // A bot whose workers are still at it has not finished; a state that is not updated has no face.
-  assert.equal(di(omino('a', 'fermo', NOW), {}, { ...mani, occupato: true }), undefined)
+  // One face: the error, then the sleep. Who has just finished has none.
+  assert.equal(di(omino('a', 'errore', NOW), { attese: sua }), 'fuma')
+  assert.equal(di(omino('a', 'fermo', NOW), { attese: sua }), 'dorme')
+  assert.equal(di(omino('a', 'fermo', NOW)), undefined)
+  // A state that is not updated has no face.
   assert.equal(di(omino('a', 'errore', NOW, { statoVecchio: true })), undefined)
 })
 
-test('a raised hand: only from work to done, for a minute from when it finished, never for what was done before', async () => {
-  const { maniAlzate, MANO_MS } = await import('../panel/espressioni.js')
-  const uno = (stato: string, da: number | null) => new Map([['a', { stato, da }]])
-  const vuoto = new Map()
-  // The panel has just opened: nothing, however recent.
-  assert.equal(maniAlzate(null, uno('fermo', NOW - 1000), vuoto, NOW).size, 0)
-  const su = maniAlzate(uno('al lavoro', NOW - MIN), uno('fermo', NOW - 5000), vuoto, NOW)
-  assert.deepEqual([...su], [['a', NOW - 5000 + MANO_MS]])
-  // Still up at the next pictures, then down.
-  assert.equal(maniAlzate(uno('fermo', NOW - 5000), uno('fermo', NOW - 5000), su, NOW + 50_000).size, 1)
-  assert.equal(maniAlzate(uno('fermo', NOW - 5000), uno('fermo', NOW - 5000), su, NOW + 55_000).size, 0)
-  // Back to work: down at once.
-  assert.equal(maniAlzate(uno('fermo', NOW - 5000), uno('al lavoro', NOW), su, NOW + 1000).size, 0)
-  // The panel was hidden for an hour: what finished meanwhile is not replayed, also when the hour is not known.
-  assert.equal(maniAlzate(uno('al lavoro', NOW - 90 * MIN), uno('fermo', NOW - 50 * MIN), vuoto, NOW, 60 * MIN).size, 0)
-  assert.equal(maniAlzate(uno('al lavoro', null), uno('fermo', null), vuoto, NOW, 60 * MIN).size, 0)
-  // From waiting to done is not finishing a job; nor is an agent that was not there.
-  assert.equal(maniAlzate(uno('aspetta te', NOW), uno('fermo', NOW), vuoto, NOW).size, 0)
-  assert.equal(maniAlzate(new Map(), uno('fermo', NOW), vuoto, NOW).size, 0)
-})
-
-test('the office map draws the three faces without moving anything; switched off it is as before; the list uses the same words', async () => {
+test('the office map draws the two faces without moving anything; switched off it is as before; the list uses the same words', async () => {
   const V = await import('../panel/viste.js')
   const base = quadroDi(cliDiUnBot({ schede: [progetto([])] }))
   const agenti = [omino('zed', 'aspetta te', NOW - 45 * MIN), omino('hal', 'fermo', NOW - 5000), omino('fum', 'errore', NOW - MIN), omino('new', 'aspetta te', NOW - MIN)]
   const q = { ...base, progetti: [{ nome: 'shop', schede: ['main'], agenti }] }
-  const con = V.ufficio(q, NOW, { mani: ['t-hal'] }), senza = V.ufficio(q, NOW, { mani: ['t-hal'], espressioni: false })
-  // Two cuts of the map: three Z, one hand and three puffs each.
+  const con = V.ufficio(q, NOW, {}), senza = V.ufficio(q, NOW, { espressioni: false })
+  // Two cuts of the map: three Z and three puffs each.
   const quanti = (h: string, c: string) => h.split(`class="esp-v ${c}`).length - 1
-  assert.deepEqual([quanti(con, 'zeta'), quanti(con, 'mano'), quanti(con, 'sbuffo')], [6, 2, 6])
+  assert.deepEqual([quanti(con, 'zeta'), quanti(con, 'sbuffo')], [6, 6])
   // The sleeper loses its «?», the new one keeps it; the «!» stays.
   assert.equal(con.split('class="nuvola-v"').length - 1, 2)
   assert.equal(con.split('>!</text>').length, senza.split('>!</text>').length)
-  assert.ok(con.includes('dozed off') && con.includes('hand up, just finished') && con.includes('more than 30 minutes'))
+  assert.ok(con.includes('dozed off') && !/hand up/.test(con) && con.includes('more than 30 minutes'))
   // Off: none of it, not even in the legend.
   assert.ok(!/esp-v|esp-l|dozed|smok|hand up/.test(senza))
   assert.equal(senza.split('class="nuvola-v"').length - 1, 4)
   // Same size, same places.
   const misure = (h: string) => [...h.matchAll(/viewBox="0 0 (?:340|900) [\d.]+"|class="anello" x="[\d.]+" y="[\d.]+"/g)].map((m) => m[0])
   assert.deepEqual(misure(con), misure(senza))
-  const lista = V.ufficio(q, NOW, { lista: true, mani: ['t-hal'] })
-  assert.ok(['dozed off', 'hand up, just finished', 'smoking'].every((t) => lista.includes(t)) && !lista.includes('esp-v'))
-  assert.ok(!/dozed|hand up|smoking/.test(V.ufficio(q, NOW, { lista: true, mani: ['t-hal'], espressioni: false })))
+  const lista = V.ufficio(q, NOW, { lista: true })
+  assert.ok(['dozed off', 'smoking'].every((t) => lista.includes(t)) && !lista.includes('esp-v'))
+  assert.ok(!/dozed|hand up|smoking/.test(V.ufficio(q, NOW, { lista: true, espressioni: false })))
 })
 
 test('the switch of the office faces: on by default, kept in the panel storage, and only transform and opacity move', async () => {
@@ -4009,10 +3986,280 @@ test('the switch of the office faces: on by default, kept in the panel storage, 
   assert.equal((await sezioneEspressioni({ storage, cambiate: () => {} } as any)).vedi, false)
   assert.equal((await sezioneEspressioni({ storage: { get: async () => { throw new Error('no') } }, cambiate: () => {} } as any)).vedi, true)
   const css = readFileSync(new URL('../panel/regia.css', import.meta.url), 'utf8')
-  for (const nome of ['ronfa', 'saluta', 'fuma']) {
+  for (const nome of ['ronfa', 'fuma', 'arde', 'scoppia']) {
     const corpo = new RegExp(`@keyframes ${nome} \\{(.*)\\}\\n`).exec(css)![1]
     assert.deepEqual([...corpo.matchAll(/([a-z-]+):/g)].map((m) => m[1]).filter((p) => p !== 'transform' && p !== 'opacity'), [])
   }
+})
+
+// ---------- the effects of the office map: fireworks for an item that is done, fire past three errors ----------
+
+const voceItem = (uid: string, stato: string, altro: object = {}) => ({ uid, number: Number(uid), title: `Item ${uid}`, status: stato, createdAt: NOW - 60 * MIN, lastActivityAt: NOW - 5 * MIN, chat: { id: S2 }, ...altro })
+const chiuso = (uid: string, stato: string, altro: object = {}) => voceItem(uid, stato, { closedAt: NOW - 1000, ...altro })
+
+test('fireworks: once when an open item is done, never for what was done before the panel opened, nor for a canceled one', async () => {
+  const { finiti } = await import('../panel/effetti.js')
+  const con = (item: object[], tutti: object[]) => quadroDi(cliDiUnBot({ item, tutti }))
+  const prima = con([voceItem('7', 'in_progress'), voceItem('8', 'needs_you'), voceItem('9', 'in_progress')], [chiuso('5', 'done')])
+  // The first picture: item 5 is done already, and nothing goes off.
+  let r = finiti(null, prima)
+  assert.deepEqual(r.festa, [])
+  // Gone from the open ones, not yet among the closed ones (an earlier reading): nothing yet.
+  const manca = con([], [voceItem('7', 'in_progress')])
+  r = finiti(r.visti, manca)
+  assert.deepEqual(r.festa, [])
+  // 7 is done, 8 was canceled, 9 is done but an hour ago (the panel was hidden meanwhile).
+  const dopo = con([], [chiuso('7', 'done'), chiuso('8', 'canceled'), chiuso('9', 'done', { closedAt: NOW - 60 * MIN }), chiuso('5', 'done')])
+  r = finiti(r.visti, dopo)
+  assert.deepEqual(r.festa.map((x: any) => [x.k, x.bot]), [[`${B1}:7`, 'Uno']])
+  // Never again: at the next picture, opened again, and done again.
+  for (const q of [dopo, prima, dopo]) assert.deepEqual((r = finiti(r.visti, q)).festa, [])
+  // A panel opened now replays nothing.
+  assert.deepEqual(finiti(finiti(null, dopo).visti, dopo).festa, [])
+})
+
+test('fireworks go off in the room of the project, or on the bot when no room matches; fire only past three errors; both follow the switch', async () => {
+  const V = await import('../panel/viste.js')
+  const { centriFesta } = await import('../panel/effetti.js')
+  const base = quadroDi(cliDiUnBot({ schede: [progetto([])] }))
+  const con = (errori: number) => ({ ...base, bot: base.bot.map((b: any) => ({ ...b, figli: [] })), progetti: [
+    { nome: 'Bots', schede: [], agenti: [omino('Uno', 'fermo', NOW, { bot: true, terminale: null })] },
+    { nome: 'shop', schede: ['main'], agenti: [omino('ok', 'al lavoro', NOW), ...Array.from({ length: errori }, (_, i) => omino('e' + i, 'errore', NOW))] },
+    { nome: 'blog', schede: ['main'], agenti: [omino('calm', 'al lavoro', NOW)] }] })
+  const f = { k: 'x', bot: 'Uno', server: '', stanze: ['Shop'] }
+  const quante = (h: string, c: string) => h.split(`class="${c}`).length - 1
+  const tre = V.ufficio(con(3), NOW, {}), quattro = V.ufficio(con(4), NOW, {})
+  assert.deepEqual([V.contaErrori(con(3)), V.contaErrori(con(4))], [3, 4])
+  assert.equal(quante(tre, 'fiamma'), 0)
+  // Two cuts of the map, one room each (the one with the errors), three strips a room.
+  assert.equal(quante(quattro, 'fiamma'), 6)
+  assert.deepEqual([...quattro.matchAll(/class="stanza-m[^"]*brucia" data-stanza="([^"]+)"/g)].map((m: any) => m[1]), ['shop', 'shop'])
+  // Who works in the burning room keeps typing, and nothing changes place.
+  assert.equal(quante(quattro, 'batte-v'), 12)
+  const misure = (h: string) => [...h.matchAll(/viewBox="0 0 (?:340|900) [\d.]+"|class="anello" x="[\d.]+" y="[\d.]+"/g)].map((m) => m[0])
+  assert.deepEqual(misure(quattro), misure(V.ufficio(con(4), NOW, { espressioni: false })))
+  const festa = V.ufficio(con(4), NOW, { feste: [f] })
+  assert.equal(quante(festa, 'scoppio'), 6)
+  assert.deepEqual(misure(festa), misure(quattro))
+  assert.ok(!/fiamma|scoppio|brucia/.test(V.ufficio(con(4), NOW, { feste: [f], espressioni: false })))
+  // The flames and the sparks stay clear of the names, in every room and in both cuts.
+  for (const largo of [false, true]) {
+    const stanze = V.pianta(con(4).progetti.map((p: any) => ({ nome: p.nome, schede: 1, agenti: p.agenti.map((a: any) => ({ ...a, chiave: a.nome })) })), largo).stanze
+    const dentro = (st: any, x: number, y: number) => x > st.x && x < st.x + st.w && y > st.y && y < st.y + st.h
+    const shop = stanze.find((x: any) => x.nome === 'shop'), bots = stanze.find((x: any) => x.nome === 'Bots')
+    for (const st of stanze) for (const p of st.posti.filter((x: any) => x.seduto)) assert.ok(p.y + p.lato + 12.5 <= st.y + st.h - 10.3)
+    for (const [x, y] of centriFesta(f, stanze)) assert.ok(dentro(shop, x, y) && shop.posti.every((p: any) => y + 15 <= p.y + p.lato + 3 || y - 15 >= p.y + p.lato + 12))
+    assert.ok(centriFesta({ ...f, stanze: ['elsewhere'] }, stanze).every(([x, y]: number[]) => dentro(bots, x, y)))
+    assert.deepEqual(centriFesta({ ...f, stanze: [], bot: 'Nobody' }, stanze), [])
+  }
+})
+
+// ---------- pinned items, recent chats, to do ----------
+
+/** The storage of the plugin as the panel sees it; `dati` outlives the panel, as in a restart. */
+const magazzino = (dati: Record<string, any>) => ({ get: async (k: string) => structuredClone(dati[k] ?? null), set: async (k: string, v: unknown) => void (dati[k] = structuredClone(v)) })
+
+test('the plugin storage: nothing is written before a first good reading, writes keep their order, another window is followed', async () => {
+  const { cassetto } = await import('../panel/cassetto.js')
+  const pulisci = (x: any) => (Array.isArray(x) ? x : [])
+  const dati: Record<string, any> = { k: ['old'] }
+  let rotto = true, sente: any = null
+  const buono = magazzino(dati)
+  const storage = { ...buono, get: async (k: string) => { if (rotto) throw new Error('no'); return buono.get(k) }, onDidChange: (f: any) => void (sente = f) }
+  const c = await cassetto({ storage, chiave: 'k', pulisci } as any)
+  assert.equal(await c.cambia((l: any) => [...l, 'new']), false)
+  assert.deepEqual(dati.k, ['old'])
+  rotto = false
+  assert.equal(await c.cambia((l: any) => [...l, 'new']), true)
+  await Promise.all([c.cambia((l: any) => [...l, 'a']), c.cambia((l: any) => [...l, 'b'])])
+  assert.deepEqual([dati.k, c.valore], [['old', 'new', 'a', 'b'], ['old', 'new', 'a', 'b']])
+  dati.k = ['from elsewhere']
+  sente({ key: 'k' })
+  await new Promise((ok) => setTimeout(ok, 5))
+  assert.deepEqual(c.valore, ['from elsewhere'])
+})
+
+test('pinned items: five at most, kept across a restart, done stays, canceled and vanished are told apart; the click opens the chat of the item', async () => {
+  const { cassetto } = await import('../panel/cassetto.js')
+  const C = await import('../panel/cima.js')
+  const V = await import('../panel/viste.js')
+  const chat = [{ id: S1, title: 'Home', home: true }, { id: S2, title: 'Side', lastSaid: 'Cart fixed, tests next', lastAsked: 'go', lastActivityAt: NOW - 2 * MIN }]
+  const con = (item: object[], tutti: object[] = []) => quadroDi(cliDiUnBot({ chat, item, tutti }))
+  const sei = ['1', '2', '3', '4', '5', '6'].map((u) => voceItem(u, 'in_progress'))
+  const q = con(sei)
+  const dati: Record<string, any> = {}
+  const apri = () => cassetto({ storage: magazzino(dati), chiave: C.CHIAVE_FISSATI, pulisci: C.fissatiDa } as any)
+  let c = await apri()
+  const esiti: string[] = []
+  for (const i of sei as any[]) await c.cambia((l: any) => { const r = C.commuta(l, q, `${B1}:${i.uid}`); esiti.push(r.esito); return r.lista })
+  assert.deepEqual(esiti, ['fissato', 'fissato', 'fissato', 'fissato', 'fissato', 'pieno'])
+  // Restart: a new panel reads the same five. What the bot said is not in the storage.
+  c = await apri()
+  assert.deepEqual(c.valore.map((p: any) => p.k), ['1', '2', '3', '4', '5'].map((u) => `${B1}:${u}`))
+  assert.ok(!JSON.stringify(dati).includes('Cart fixed'))
+  const html = C.cima(q, NOW, { fissati: c.valore })
+  assert.equal(html.split('class="fis ').length - 1, 5)
+  assert.ok(html.includes('Item 1') && html.includes('Cart fixed, tests next') && html.includes('in progress') && html.includes('updated 2 min ago'))
+  assert.ok(html.includes(`&quot;bot&quot;:&quot;${B1}&quot;,&quot;chat&quot;:&quot;${S2}&quot;`))
+  // 1 done, 2 canceled, 3 nowhere, 4 not read again yet, 5 open.
+  const dopo = con([sei[4]], [chiuso('1', 'done'), chiuso('2', 'canceled'), sei[3]])
+  assert.deepEqual(c.valore.map((p: any) => C.statoFissato(p, dopo)), ['done', 'canceled', 'sparito', 'in_progress', 'in_progress'])
+  await c.cambia((l: any) => C.aggiornaFissati(l, dopo))
+  c = await apri()
+  // Months later 1 is out of the last fifty closed ones: still pinned, still done. Nothing to rewrite.
+  const tardi = con([], [])
+  assert.deepEqual(c.valore.map((p: any) => C.statoFissato(p, tardi)), ['done', 'canceled', 'sparito', 'sparito', 'sparito'])
+  assert.equal(C.aggiornaFissati(c.valore, tardi), c.valore)
+  const vecchi = C.cima(tardi, NOW, { fissati: c.valore })
+  assert.ok(vecchi.includes('no longer there') && vecchi.split('data-fissa=').length - 1 === 5)
+  // The CLI is silent: nobody is declared gone.
+  assert.equal(C.statoFissato(c.valore[2], { ...tardi, fonti: { ...tardi.fonti, cli: { ...tardi.fonti.cli, ok: false } } }), 'in_progress')
+  await c.cambia((l: any) => C.commuta(l, tardi, `${B1}:3`).lista)
+  assert.equal(dati[C.CHIAVE_FISSATI].length, 4)
+  // Nothing pinned takes no room; the buttons are on the queue and on the items of the cards.
+  assert.ok(!C.cima(q, NOW, {}).includes('fissati'))
+  assert.ok(V.coda(q, NOW, {}).includes(`data-fissa="${B1}:1"`) && V.panoramica(q, NOW, { schedeBot: { [B1]: true } }).includes(`data-fissa="${B1}:1"`))
+})
+
+test('the key of a pinned item is the same from the queue of one bot, from the queue of all and from the cards', async () => {
+  const V = await import('../panel/viste.js')
+  const f = finte()
+  for (const settings of [{}, { queueBot: 'Atlas' }]) {
+    const { worker } = await monta(f, settings)
+    const q = await worker.request('regia.aggiorna')
+    const { itemDi } = await import('../panel/cima.js')
+    const chiavi = [...V.coda(q, NOW, {}).matchAll(/data-fissa="([^"]+)"/g)].map((m: any) => m[1])
+    assert.ok(chiavi.length > 3)
+    for (const k of chiavi) assert.ok(itemDi(q, k).i, k)
+    await worker.deactivate()
+  }
+})
+
+test('recent chats: six, the newest first across the bots, with what waits and what works; each opens its own chat', async () => {
+  const C = await import('../panel/cima.js')
+  const ore = [9, 1, 7, 3, 5, 2, 8, 4]
+  const chat = ore.map((m, i) => ({ id: `44444444-0000-4000-8000-00000000000${i}`, title: `Chat ${m}`, lastAsked: 'x', lastSaid: 'y', lastActivityAt: NOW - m * MIN }))
+  const q = quadroDi(cliDiUnBot({ chat: [...chat, { ...chat[1], id: S2, title: 'Closed one', closed: true, lastActivityAt: NOW }], item: [voceItem('1', 'needs_you', { chat: { id: chat[3].id } })], casa: [agenteGrezzo(chat[1].id, 'working', { stateStartedAt: NOW - MIN })] }))
+  const html = C.cima(q, NOW, {})
+  assert.deepEqual([...html.matchAll(/aria-label="Uno · Chat (\d)([^"]*)"/g)].map((m) => m[1] + m[2]), ['1, working', '2', '3, waiting on you', '4', '5', '7'])
+  assert.deepEqual([...html.matchAll(/&quot;chat&quot;:&quot;([^&]+)&quot;/g)].map((m) => m[1]), [1, 5, 3, 7, 4, 2].map((i) => chat[i].id))
+})
+
+test('the command: to the second most recent chat, then back to the first, and forward again', async () => {
+  const f = finte()
+  const lancia = f.dip.lancia
+  f.dip.lancia = async (e, x, ...r) => {
+    if (x[1] !== 'chats' || x[2] !== 'open') return lancia(e, x, ...r)
+    f.lanci.push(x)
+    return JSON.stringify({ ok: true, result: { chatId: x[3], focused: true } })
+  }
+  const { worker } = await monta(f)
+  const q = await worker.request('regia.aggiorna')
+  const [prima, seconda] = [...q.conversazioni!].sort((x, y) => (y.quando ?? 0) - (x.quando ?? 0))
+  const aperte = () => f.lanci.filter((a) => a[1] === 'chats' && a[2] === 'open').map((a) => a[3])
+  for (let i = 0; i < 3; i++) await worker.command('previous')
+  assert.deepEqual(aperte(), [seconda.id, prima.id, seconda.id])
+})
+
+test('to do: add, edit, order, check, clear; kept across a restart; the link opens its chat and says when it is closed', async () => {
+  const { cassetto } = await import('../panel/cassetto.js')
+  const D = await import('../panel/todo.js')
+  const V = await import('../panel/viste.js')
+  const chat = [{ id: S1, title: 'Home', home: true, lastAsked: 'a', lastSaid: 'b', lastActivityAt: NOW - MIN }, { id: S2, title: 'Side', lastAsked: 'c', lastSaid: 'd', lastActivityAt: NOW - 9 * MIN }]
+  const con = (chats: object[]) => quadroDi(cliDiUnBot({ chat: chats, item: [voceItem('7', 'needs_you')], casa: [agenteGrezzo(S2, 'done', { stateStartedAt: NOW - 9 * MIN, botLatestRequest: { from: 'person', text: 'c' } })] }))
+  const q = con(chat)
+  // The default link: the last chat a person wrote in, not the most recent one. «No link» is kept.
+  assert.deepEqual([D.chatProposta(q), D.chatScelta(q, undefined), D.chatScelta(q, ''), D.chatScelta(q, S1), D.chatScelta(q, 'gone')], [S2, S2, '', S1, 'gone'])
+  const dati: Record<string, any> = {}
+  const apri = () => cassetto({ storage: magazzino(dati), chiave: D.CHIAVE_TODO, pulisci: D.todoDa } as any)
+  let c = await apri()
+  await c.cambia((l: any) => D.aggiungi(l, { id: 'a', testo: '  call   the bank ', chat: D.legameDi(q, S2) }, NOW))
+  await c.cambia((l: any) => D.aggiungi(l, { id: 'b', ...D.daAltrove(q, 'chat', S1)! }, NOW))
+  await c.cambia((l: any) => D.aggiungi(l, { id: 'c', ...D.daAltrove(q, 'voce', `${B1}:7`)! }, NOW))
+  await c.cambia((l: any) => D.aggiungi(l, { id: 'd', testo: '   ' }, NOW))
+  await c.cambia((l: any) => D.sposta(D.riscrivi(l, 'a', 'call the bank today'), 'c', -1))
+  await c.cambia((l: any) => D.spunta(l, 'b', NOW))
+  c = await apri()
+  assert.deepEqual(c.valore.map((v: any) => [v.id, v.testo, v.chat?.id, v.fatta]), [['a', 'call the bank today', S2, null], ['c', 'Item 7', S2, null], ['b', 'Home', S1, NOW]])
+  assert.equal(D.sposta(c.valore, 'a', -1), c.valore)
+  const html = D.vistaTodo(q, NOW, { todo: c.valore })
+  assert.ok(html.includes(`&quot;bot&quot;:&quot;${B1}&quot;,&quot;chat&quot;:&quot;${S2}&quot;`) && html.includes('Uno · Side ›') && html.indexOf('Completed') > html.indexOf('Item 7'))
+  assert.ok(!html.includes('chat closed') && !D.vistaTodo(q, NOW, { todo: c.valore, todoChiuse: true }).includes('>Home<'))
+  // The chat is closed: the entry stays, its link opens nothing. With a silent CLI nobody says so.
+  const senza = quadroDi(cliDiUnBot({ chat: [chat[0]] }))
+  const dopo = D.vistaTodo(senza, NOW, { todo: c.valore })
+  assert.ok(dopo.includes('call the bank today') && dopo.includes('chat closed') && !dopo.includes(`&quot;chat&quot;:&quot;${S2}`))
+  assert.equal(D.scaduta(c.valore[0].chat, { ...senza, fonti: { ...senza.fonti, cli: { ...senza.fonti.cli, ok: false } } }), false)
+  await c.cambia(D.pulisciFatte)
+  assert.deepEqual(dati.todo.map((v: any) => v.id), ['a', 'c'])
+  // The tab, before the Automations; the buttons elsewhere.
+  const schede = V.schede(q, 2).map((x: any) => x[0])
+  assert.equal(schede.indexOf('todo'), schede.indexOf('automazioni') - 1)
+  assert.deepEqual(V.schede(q, 2).find((x: any) => x[0] === 'todo'), ['todo', 'To do', 2, ''])
+  assert.ok(V.recenti(q, NOW, {}).includes(`data-todo="da-chat" data-id="${S1}"`) && V.coda(q, NOW, {}).includes(`data-todo="da-voce" data-id="${B1}:7"`))
+  // What a text says stays text.
+  assert.ok(D.vistaTodo(q, NOW, { todo: D.aggiungi([], { id: 'x', testo: '<img src=x>' }, NOW) }).includes('&lt;img src=x&gt;'))
+})
+
+const trentuno = (cambi: (c: any, i: number) => object = () => ({})) => quadroDi(cliDiUnBot({ chat: Array.from({ length: 31 }, (_, i) => {
+  const c = { id: `55555555-0000-4000-8000-0000000000${10 + i}`, title: `Chat ${i}`, lastAsked: 'x', lastSaid: 'y', lastActivityAt: NOW - (i + 1) * MIN }
+  return { ...c, ...cambi(c, i) }
+}) }))
+const idChat = (i: number) => `55555555-0000-4000-8000-0000000000${10 + i}`
+const sceltaNelMenu = (h: string) => [...h.matchAll(/<option value="([^"]*)" selected>([^<]*)</g)].map((m) => [m[1], m[2]])
+
+test('to do menu: a chat picked by hand stays picked and visible when the others move ahead of it', async () => {
+  const D = await import('../panel/todo.js')
+  const q = trentuno(), vista = { todoChat: idChat(19), todoLegame: D.legameDi(q, idChat(19)) }
+  assert.deepEqual(sceltaNelMenu(D.vistaTodo(q, NOW, vista)), [[idChat(19), 'Uno · Chat 19']])
+  const dopo = trentuno((_, i) => (i === 25 ? { lastActivityAt: NOW } : {}))
+  const html = D.vistaTodo(dopo, NOW, vista)
+  assert.deepEqual(sceltaNelMenu(html), [[idChat(19), 'Uno · Chat 19']])
+  assert.equal(html.split(`<option value="${idChat(19)}"`).length - 1, 1)
+  assert.deepEqual([D.legameNuovo(dopo, vista.todoChat, vista.todoLegame).chat!.id, D.legameNuovo(dopo, vista.todoChat, vista.todoLegame).scaduta], [idChat(19), false])
+  // Open, but no longer among the chats of the picture: what was known when it was picked is used.
+  const fuori = { ...dopo, conversazioni: dopo.conversazioni.filter((c: any) => c.id !== idChat(19)) }
+  assert.deepEqual(sceltaNelMenu(D.vistaTodo(fuori, NOW, vista)), [[idChat(19), 'Uno · Chat 19']])
+})
+
+test('to do menu: a picked chat that closes is said to be closed, and never replaced with another one', async () => {
+  const D = await import('../panel/todo.js')
+  const q = trentuno(), vista = { todoChat: idChat(19), todoLegame: D.legameDi(q, idChat(19)) }
+  const chiusa = trentuno((_, i) => (i === 19 ? { closed: true } : {}))
+  assert.equal(D.chatScelta(chiusa, idChat(19)), idChat(19))
+  const html = D.vistaTodo(chiusa, NOW, vista)
+  assert.deepEqual(sceltaNelMenu(html), [[idChat(19), 'chat closed · Uno · Chat 19']])
+  assert.ok(html.includes('pick another one'))
+  assert.equal(D.legameNuovo(chiusa, vista.todoChat, vista.todoLegame).scaduta, true)
+  assert.deepEqual(D.legameNuovo(chiusa, '', null), { chat: null, scaduta: false })
+  assert.equal(D.legameNuovo(chiusa, idChat(3), null).chat!.id, idChat(3))
+})
+
+test('to do menu: never touched, the proposed chat follows the latest one a person wrote in', async () => {
+  const D = await import('../panel/todo.js')
+  const q = trentuno()
+  const con = (i: number) => ({ ...q, conversazioni: q.conversazioni.map((c: any) => (c.id === idChat(i) ? { ...c, origine: 'persona' } : c)) })
+  for (const i of [4, 28]) {
+    assert.deepEqual(sceltaNelMenu(D.vistaTodo(con(i), NOW, {})).map(([id]) => id), [idChat(i)])
+    assert.equal(D.legameNuovo(con(i), undefined).chat!.id, idChat(i))
+  }
+  assert.deepEqual(D.legameNuovo(q, undefined), { chat: null, scaduta: false })
+})
+
+test('the words of a to-do stay in the plugin storage: not in the log, not in the picture, not in a command, a notification or a request to the worker', async () => {
+  const PAROLA = 'pay-the-secret-invoice'
+  const f = finte()
+  const { worker, host } = await monta(f, {}, { todo: [{ id: 'a', testo: PAROLA, nata: NOW, fatta: null, chat: null }], fissati: [{ k: 'x:1', titolo: PAROLA }] })
+  const q = await worker.request('regia.aggiorna')
+  await worker.command('previous')
+  const uscito = JSON.stringify([q, f.lanci, f.invii, host.callsOf('notifications.show'), host.callsOf('statusBar.update'), worker.logs ?? []])
+  assert.ok(!uscito.includes(PAROLA))
+  assert.deepEqual((host.data().storage as any).todo[0].testo, PAROLA)
+  // The worker never names the keys; the panel never logs a to-do nor hands one to a request.
+  const leggi = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
+  for (const p of ['./worker.ts', './fonti.ts', './norma.ts']) assert.ok(!/['"](todo|fissati)['"]/.test(leggi(p)), p)
+  for (const p of ['../panel/todo.js', '../panel/cima.js', '../panel/cassetto.js']) assert.ok(!/console\.|plugin\.request|\.log\(/.test(leggi(p)), p)
+  assert.deepEqual([...leggi('../panel/regia.js').matchAll(/(?:console\.\w+|plugin\s*\.request)\([^\n]*/g)].map((m) => m[0]).filter((x) => /todo/i.test(x)), [])
 })
 
 // ---------- the failed runs: never twice, and nothing of when the notifications were off ----------

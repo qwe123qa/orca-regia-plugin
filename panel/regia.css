@@ -695,22 +695,32 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 @keyframes dondola { 50% { transform: translateY(calc(-2 * var(--u))); } }
 @keyframes entra { from { opacity: 0; transform: translateY(26px); } }
 @keyframes esce-a { to { opacity: 0; transform: translateY(26px); } }
-/* Le espressioni (espressioni.js), nello strato sopra la mappa: gli Zzz di chi aspetta da troppo, la mano di chi ha appena
-   finito, il fumo di chi è in errore. Solo transform e opacity; senza animazioni restano ferme e intere, dove sono. */
-.avatar.quieta.dorme, .avatar.quieta.mano { opacity: 1; }
-.avatar.quieta.dorme { --c: var(--ambra); } .avatar.quieta.mano { --c: var(--verde); }
+/* Le espressioni (espressioni.js), nello strato sopra la mappa: gli Zzz di chi aspetta da troppo, il fumo di chi è in errore. Solo transform e opacity; senza animazioni restano ferme e intere, dove sono. */
+.avatar.quieta.dorme { opacity: 1; --c: var(--ambra); }
 .strato .esp-v { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--lw) * var(--u)); height: calc(var(--lh) * var(--u)); color: var(--ambra); }
 .esp-v svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .esp-v path { fill: currentColor; stroke: var(--sup); stroke-width: 1.6; paint-order: stroke; }
 .strato .esp-v.zeta { animation: ronfa 2.4s ease-in-out infinite; }
 .strato .esp-v.z1 { animation-delay: 0.35s; } .strato .esp-v.z2 { animation-delay: 0.7s; }
-.strato .esp-v.mano { color: var(--verde); transform-origin: 50% 100%; animation: saluta 0.9s ease-in-out infinite alternate; }
 .strato .esp-v.sbuffo { color: var(--tenue); animation: fuma 2.4s linear infinite; }
 .strato .esp-v.f0 { color: color-mix(in srgb, var(--rosso) 45%, var(--tenue)); }
 .strato .esp-v.f1 { animation-delay: -0.8s; } .strato .esp-v.f2 { animation-delay: -1.6s; }
 @keyframes ronfa { 0%, 100% { opacity: 0.55; transform: translateY(calc(1 * var(--u))); } 50% { opacity: 1; transform: translateY(calc(-1 * var(--u))); } }
-@keyframes saluta { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 @keyframes fuma { 0% { opacity: 0; transform: translateY(calc(3 * var(--u))) scale(0.6); } 35%, 60% { opacity: 1; } 100% { opacity: 0; transform: translateY(calc(-3 * var(--u))) scale(1.1); } }
+/* Gli effetti della mappa (effetti.js), nello stesso strato. Le fiamme ardono lungo il muro in basso, sotto i nomi; i fuochi
+   durano un secondo e poi spariscono. Senza animazioni le fiamme restano ferme e i fuochi non si vedono. */
+.stanza-m.brucia .muro { stroke: var(--rosso); }
+.brace { fill: var(--rosso); opacity: 0.09; }
+.strato .fiamma { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--lw) * var(--u)); height: calc(var(--lh) * var(--u)); transform-origin: 50% 100%; animation: arde 0.9s ease-in-out infinite; }
+.fiamma svg { display: block; width: 100%; height: 100%; }
+.fiamma path { fill: #ee4b22; shape-rendering: crispEdges; } .fiamma .cuore { fill: #ffc233; }
+.strato .fiamma.a1 { animation-delay: -0.3s; } .strato .fiamma.a2 { animation-delay: -0.6s; }
+.strato .scoppio { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); }
+.scoppio b { position: absolute; width: calc(4.6 * var(--u)); height: calc(4.6 * var(--u)); margin: calc(-2.3 * var(--u)); background: var(--c); opacity: 0; animation: scoppia 0.75s cubic-bezier(0.16, 0.8, 0.4, 1) both; }
+.scoppio .c0 { --c: #ff4f8b; } .scoppio .c1 { --c: #ffb020; } .scoppio .c2 { --c: #2f9bff; }
+.scoppio.s1 b { animation-delay: 0.16s; } .scoppio.s2 b { animation-delay: 0.32s; }
+@keyframes arde { 0%, 100% { transform: scaleY(1); } 35% { transform: scaleY(0.72); } 65% { transform: scaleY(0.9); } }
+@keyframes scoppia { 0% { opacity: 0; transform: scale(0.5); } 12%, 80% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--dx) * var(--u)), calc(var(--dy) * var(--u))) scale(1); } }
 .esp-l { width: 10px; height: 10px; flex: none; color: var(--c); }
 .esp-l path { fill: currentColor; }
 /* I messaggi: una scia appena visibile tra i due avatar, e una luce che la percorre. */
@@ -1170,3 +1180,61 @@ button.fin:hover { background: var(--pan2); }
 
 /* Quanti errori ci sono, sotto le figure di chi passa il lavoro a chi. */
 .errori-tot { margin: 8px 0 0; font-weight: 700; font-size: 12px; }
+
+/* ---------- in cima a ogni vista: le chat recenti e gli item fissati (cima.js) ---------- */
+.cima { width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 12px; min-width: 0; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.cima:not(:empty) { padding-top: 12px; }
+@container app (min-width: 980px) { .cima { padding: 0 22px; } }
+.recenti-c { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cima-t { flex: none; color: var(--tenue); font-size: 11px; }
+.recenti-c ul { display: flex; gap: 6px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 1px; }
+.recenti-c ul::-webkit-scrollbar { display: none; }
+.recenti-c li { flex: 0 0 auto; }
+.chip { display: flex; align-items: center; gap: 6px; max-width: 172px; padding: 3px 8px 3px 3px; border: 1px solid var(--c, var(--riga)); color: var(--testo); font-size: 11.5px; white-space: nowrap; }
+.chip:hover { background: var(--pan2); border-color: var(--menta2); }
+.chip .pfp { --lato: 18px; --bw: 1px; border-width: 1px; }
+.chip .segno { flex: none; color: var(--c); }
+.fissati ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 6px; }
+.fis { display: grid; grid-template-columns: minmax(0, 1fr) auto; border: 1px solid var(--riga); border-left: 3px solid var(--c, var(--riga)); background: var(--carta); min-width: 0; }
+.fis-r { display: grid; gap: 1px; padding: 5px 2px 5px 9px; min-width: 0; text-align: left; font-size: 11.5px; }
+button.fis-r:hover { background: var(--pan2); }
+.fis-1 { display: flex; gap: 0 9px; align-items: baseline; min-width: 0; white-space: nowrap; }
+.fis-1 .vivo { flex: none; color: var(--c); }
+.fis-t { color: var(--testo); font-weight: 700; font-size: 12.5px; }
+.fis-2 { color: var(--tenue); } .fis-2 .fis-d { color: var(--testo2); }
+.fis.sparito, .fis.sparito .c-fermo { --c: var(--tenue); } .fis.sparito { border-style: dashed; } .fis.sparito .fis-t { color: var(--tenue); text-decoration: line-through; }
+/* I tasti piccoli accanto a una riga: fissa, aggiungi alle cose da fare, sposta, modifica, elimina. */
+.atti { display: inline-flex; align-items: center; flex: none; }
+.atto { display: inline-grid; place-items: center; min-width: 24px; min-height: 24px; padding: 0 5px; color: var(--tenue); line-height: 1; vertical-align: middle; }
+.atto svg { width: 12px; height: 12px; fill: currentColor; shape-rendering: crispEdges; }
+.atto:hover, .atto[aria-pressed="true"] { color: var(--menta); }
+.atto:disabled { opacity: 0.35; cursor: default; color: var(--tenue); }
+.voce { grid-template-columns: minmax(0, 1fr) auto auto; }
+.dec-piede .atti { margin: -5px 0; align-self: center; }
+.dec-piede .atti + .va { margin-left: 0; }
+.dec-piede .atti { margin-left: auto; }
+.righe .atto { min-height: 18px; margin: -3px 0; }
+.posta li.conv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 4px; }
+.posta li.conv > .atto { align-self: start; margin-top: 2px; }
+
+/* ---------- le cose da fare (todo.js) ---------- */
+.todo-riga { display: flex; flex-wrap: wrap; gap: 8px; }
+.todo-in { flex: 1 1 260px; min-width: 0; width: 100%; background: var(--carta); border: 1px solid var(--riga); padding: 5px 9px; color: var(--testo); border-radius: 0; }
+.todo-in::placeholder { color: var(--tenue); opacity: 1; }
+.todo-in:focus { border-color: var(--menta); outline: none; }
+.todo-riga .scegli { flex: 0 1 260px; } .todo-riga .scegli select { width: 100%; font-size: 12px; }
+.scegli select.scaduta { border-color: var(--ambra); color: var(--ambra); }
+.todo-avviso { color: var(--ambra); font-size: 11.5px; margin-top: 5px; } .todo-avviso:empty { display: none; }
+.todo-aperte { margin-top: 12px; } .todo-fatte { margin-top: 14px; }
+.todo-l { border: 1px solid var(--riga); }
+.todo-v { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 10px; align-items: start; padding: 8px 6px 8px 10px; }
+.todo-v + .todo-v { border-top: 1px solid var(--riga2); }
+.spunta { width: 18px; height: 18px; margin-top: 1px; border: 1px solid var(--menta2); display: grid; place-items: center; color: var(--menta); line-height: 1; font-size: 12px; }
+.spunta:hover { background: var(--pan2); border-color: var(--menta); }
+.todo-c { display: grid; gap: 2px; min-width: 0; }
+.todo-t { color: var(--testo); overflow-wrap: anywhere; }
+.todo-s { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 11px; color: var(--tenue); min-width: 0; }
+.todo-chat { max-width: 100%; } .todo-chat.scaduta { display: inline-flex; gap: 6px; min-width: 0; } .todo-chat.scaduta b { flex: none; color: var(--ambra); font-weight: 600; }
+.todo-v.fatta .todo-t { color: var(--tenue); text-decoration: line-through; }
+.todo-ft { display: flex; align-items: baseline; gap: 14px; } .todo-ft .corsia-testa { flex: 1; } .todo-ft > .collega { flex: none; font-size: 11.5px; }
+.todo-ft .quanti { margin-left: 0; }

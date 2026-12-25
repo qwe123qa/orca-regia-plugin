@@ -36,6 +36,8 @@ export type Parole = {
   scritto: (da: string, a: string, via: string) => string
   elenco: (nomi: string[]) => string
   nellaBarraDestra: (nome: string) => string
+  /** Le risposte del comando «chat di prima»: aperta (di che bot), non ce n'è un'altra, non si apre. */
+  chatDiPrima: { aperta: (bot: string) => string; nessuna: string; no: (motivo: string) => string }
   barraNonSiApre: (motivo: string) => string
   /** Quanto tempo, a passi larghi: la voce nella barra non si riscrive a ogni giro. */
   tempo: (ms: number) => string
@@ -72,6 +74,7 @@ const EN: Parole = {
   scritto: (da, a, via) => `${da} wrote to ${a}${via ? `, not through ${via}` : ''}`,
   elenco: (nomi) => (nomi.length <= 1 ? (nomi[0] ?? '') : `${nomi.slice(0, -1).join(', ')} and ${nomi[nomi.length - 1]}`),
   nellaBarraDestra: (nome) => `${nome} is in the right sidebar.`,
+  chatDiPrima: { aperta: (bot) => `Switched to a chat of ${bot}.`, nessuna: 'There is no other recent chat to switch to.', no: (motivo) => 'Cannot open the previous chat: ' + motivo },
   barraNonSiApre: (motivo) => 'Cannot open the sidebar: ' + motivo,
   tempo: (ms) => {
     const [n, u] = aPassi(ms)
@@ -108,6 +111,7 @@ const ZH_TW: Parole = {
   scritto: (da, a, via) => `${da} 寫給了 ${a}${via ? `，沒有經過 ${via}` : ''}`,
   elenco: (nomi) => nomi.join('、'),
   nellaBarraDestra: (nome) => `${nome} 在右側邊欄。`,
+  chatDiPrima: { aperta: (bot) => `已切換到 ${bot} 的對話。`, nessuna: '沒有其他最近的對話可以切換。', no: (motivo) => `無法開啟上一個對話：${motivo}` },
   barraNonSiApre: (motivo) => `無法開啟側邊欄：${motivo}`,
   tempo: (ms) => {
     const [n, u] = aPassi(ms)

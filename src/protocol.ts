@@ -148,6 +148,13 @@ export type Bot = {
   chatHome?: { id: string; vuota: boolean; ultima: number | null; letta?: number }
   /** Il percorso della casa del bot, anche quando non ha ancora una sessione aperta. */
   casaPercorso?: string
+  /** Gli id di tutte le sue chat aperte: una che non c'è è chiusa. Assente: non si sono lette. */
+  chatAperte?: string[]
+  /**
+   * Com'è finito ogni suo item che non è tra gli aperti (`bot item list --all`, gli ultimi 50): lo stato come lo dà Orca
+   * (`done`, `canceled`; un altro: la lettura è di prima che si chiudesse) e quando. Niente titoli. Assente: non si sono letti.
+   */
+  esiti?: Record<string, [stato: string, quando: number | null]>
   /** I titoli delle chat di gruppo in cui sta (`bot chats`, id «bot-group-member-…»): due bot nello stesso gruppo sono un team. Assente: nessuna. */
   gruppi?: string[]
   chat: { ultimaAttivita: number | null; ultimoDetto: string; ultimaRichiesta: string; /** Come in `Conversazione`. */ nascosta?: true }[]
@@ -163,6 +170,8 @@ export type Bot = {
     chatTitolo?: string
     /** L'id della chat dell'item, quando Orca lo dà: è quella che «answer in <bot>'s chat» apre. */
     chat?: string
+    /** Il progetto dello spazio di lavoro della sua ultima consegna: la stanza dell'Office dove ci si è lavorato. Assente: non si sa. */
+    stanza?: string
     /** `agente`, `modello` e `sforzo`: del worker della consegna, da `orchestration worker-list` e `worker-show`. Assenti: non si sa. */
     consegne: { titolo: string; stato: string; inizio: number | null; fine: number | null; esito: string; agente?: string; modello?: string; sforzo?: string }[]
     ultimaAttivita: number | null
@@ -302,6 +311,8 @@ export type Conversazione = {
   risposta: string
   /** Sta rispondendo adesso. */
   inCorso?: true
+  /** La sua sessione è ferma su una domanda o un permesso. */
+  aspetta?: true
 }
 
 export type Messaggio = {

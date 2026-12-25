@@ -934,6 +934,14 @@ export async function leggiCliAGiri(dip: Dipendenze, percorsoOrca: string, mem: 
       fai: async () => {
         // Finché non si sa chi tiene la coda (il primo giro, con un nome nelle impostazioni) gli item di ognuno possono essere la coda.
         const r = await prova(cosa, id, cosa === 'item' && (!prioritario || inCoda(id)), posto)
+        // Un item che c'era e non c'è più si è chiuso: com'è finito si legge subito, senza aspettare il turno.
+        if (cosa === 'item' && Array.isArray(r?.items)) {
+          const ora = new Set(r.items.map((i: any) => i?.uid))
+          if ((perBot[id]?.item?.items ?? []).some((i: any) => i?.uid && !ora.has(i.uid))) {
+            const tutti = await prova('tuttiItem', id, false, posto)
+            if (Array.isArray(tutti?.items)) perBot[id] = { ...perBot[id], tuttiItem: tutti }
+          }
+        }
         // Letti davvero: la risposta c'è e porta il suo elenco.
         if (cosa === 'item' && Array.isArray(r?.items)) conItem.push(id)
         // Di `bot chats` si segna quando ha risposto: i dati di prima restano, ma la loro età si vede.

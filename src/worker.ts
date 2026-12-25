@@ -23,6 +23,11 @@ import type { AnteprimaRegole, Bersaglio, BotScelte, EsitoRegola, EsitoScelta, G
 /** L'id della voce nella barra di stato e quello del comando, come nel manifest. */
 const VOCE = EDIZIONE.voce ?? 'status'
 const COMANDO = EDIZIONE.comando ?? 'show'
+/** Il comando che va alla chat di prima, come nel manifest. */
+const COMANDO_PRIMA = 'previous'
+/** Un quadro più vecchio di così non dice più qual è la chat di prima: si rilegge, aspettando al massimo `ATTESA_PRIMA_MS`. */
+const QUADRO_FRESCO_MS = 10_000
+const ATTESA_PRIMA_MS = 5_000
 /** Le impostazioni del manifest, per chiave. */
 const CHIAVI: readonly string[] = EDIZIONE.chiavi ?? ['queueBot', 'titleFormat', 'laneOrder', 'animations', 'refreshSeconds', 'notifications', 'expectedBots', 'stateFile', 'orcaCli']
 const PRIMO_GIRO_MS = 1500
@@ -1364,6 +1369,31 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     } catch (e) {
       return parole(await linguaWorker()).barraNonSiApre(messaggio(e))
     }
+  })
+
+  /**
+   * «Switch to the previous chat»: apre la seconda delle chat aperte più recenti, di qualunque bot. Aprirla non la rende più
+   * recente: se le prime due sono ancora le stesse, il comando dopo torna all'altra, e così si va avanti e indietro.
+   */
+  let dallAltra: { coppia: string; aperta: string } | null = null
+  if (!EDIZIONE.comando) orca.commands.register(COMANDO_PRIMA, async () => {
+    const dice = parole(await linguaWorker()).chatDiPrima
+    if (!quadro || dip.adesso() - quadro.quando > QUADRO_FRESCO_MS) {
+      daFare.cli = true
+      const giro = aggiorna().then(() => {}, (e) => orca.log('giro: ' + messaggio(e)))
+      if (quadro) await Promise.race([giro, new Promise<void>((ok) => dip.dopo(ATTESA_PRIMA_MS, ok))])
+      else await giro
+    }
+    const prime = [...(quadro?.conversazioni ?? [])].sort((x, y) => (y.quando ?? 0) - (x.quando ?? 0)).slice(0, 2)
+    if (prime.length < 2) return dice.nessuna
+    const coppia = prime.map((c) => c.id).sort().join('\n')
+    const c = dallAltra?.coppia === coppia && dallAltra.aperta === prime[1].id ? prime[0] : prime[1]
+    const b = quadro?.bot.find((x) => x.id === c.bot)
+    const server = b?.server?.via
+    const esito = await apri({ percorso: b?.sessione?.percorso ?? b?.casaPercorso ?? null, terminale: null, bot: c.bot, chat: c.id, ...(server ? { server } : {}) })
+    if (!esito.aperto) return dice.no(esito.motivo ?? '')
+    dallAltra = { coppia, aperta: c.id }
+    return dice.aperta(corto(c.nome, 40))
   })
 
   for (const evento of ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'] as const) {

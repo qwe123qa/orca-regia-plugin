@@ -5,13 +5,17 @@ import * as V from './viste.js'
 import { T } from './testi.js'
 import { avviaColori, sezioneColori } from './colors.js'
 import { sezioneModelli, PREF_MODELLI } from './models.js'
-import { maniAlzate, sezioneEspressioni } from './espressioni.js'
+import { cassetto } from './cassetto.js'
+import { aggiornaFissati, CHIAVE_FISSATI, cima, commuta, fissatiDa } from './cima.js'
+import { FESTA_ASPETTA_MS, FESTA_MS, finiti } from './effetti.js'
+import { sezioneEspressioni } from './espressioni.js'
+import * as TODO from './todo.js'
 import { montaPrefs, sezioneSollecito } from './prefs.js'
 import { avviaLingua, sezioneLingua } from './lingua.js'
 
 const api = globalThis.orca
 const $ = (id) => document.getElementById(id)
-const VISTE = { panoramica: V.panoramica, coda: V.coda, flussi: V.flussi, ufficio: V.ufficio, automazioni, contesto: V.contesto, incroci: V.incroci }
+const VISTE = { panoramica: V.panoramica, coda: V.coda, flussi: V.flussi, ufficio: V.ufficio, todo: TODO.vistaTodo, automazioni, contesto: V.contesto, incroci: V.incroci }
 
 // Fermo: lo chiede il sistema («riduci movimento») oppure l'impostazione «Animations: off» del plugin, che
 // arriva col quadro e mette la classe `fermo` sulla pagina (il CSS ferma tutto anche lì).
@@ -36,9 +40,12 @@ let vista = 'panoramica'
 // o la voce esce dalla coda.
 // Della Overview: `schedeBot`, le schede dei bot aperte o richiuse a mano (per id, nello storage del plugin), e `mostra`,
 // la scheda a cui si è appena arrivati dal diagramma.
-const scelte = { scavalco: '', lista: false, scelto: '', tipo: '', fonte: '', auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, schedeBot: {}, mostra: '' }
+const scelte = { scavalco: '', lista: false, scelto: '', tipo: '', fonte: '', auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, schedeBot: {}, mostra: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false }
 const CHIAVE_CHIUSE = 'coda.corsieChiuse'
 const CHIAVE_SCHEDE = 'panoramica.schedeBot'
+// Gli item fissati in cima e le cose da fare: solo nello storage del plugin (cassetto.js), montati in fondo.
+let fissati = null
+let todo = null
 // Piattaforma e modello sulle schede: mostrarli o no, in breve o per intero (models.js; nello storage del pannello).
 let prefModelli = { ...PREF_MODELLI }
 // Gli agenti avviati dai bot che sono appena nati, che hanno appena finito o che non ci sono più: per un
@@ -46,16 +53,24 @@ let prefModelli = { ...PREF_MODELLI }
 // `passati`: chi è appena entrato nella stanza Sandbox dell'Office, o ne è appena uscito.
 const mosse = { nati: new Map(), spenti: new Map(), usciti: [], entrati: new Map(), partiti: [], passati: new Map() }
 const DURA_MOSSA = 1400
-// Le espressioni degli avatar dell'Office: accese o no (espressioni.js), e chi ha appena finito, fino a quando.
+// Le espressioni e gli effetti dell'Office: accesi o no (espressioni.js).
 let espressioni = true
-let mani = new Map()
-let timerMani = 0
-/** Chi ha appena finito alza la mano; quando la prima si abbassa si ridisegna, una volta. Vale anche a movimenti spenti. */
-function alza(prima, dopo) {
-  const ora = Date.now()
-  mani = maniAlzate(prima && agentiIn(prima), agentiIn(dopo), mani, ora, prima ? Math.max(0, dopo.quando - prima.quando) : 0)
-  clearTimeout(timerMani)
-  if (mani.size) timerMani = setTimeout(() => { alza(quadro, quadro); disegna() }, Math.min(...mani.values()) - ora + 50)
+// I fuochi d'artificio di chi ha appena finito un item (effetti.js): `visti`, gli item del quadro di prima; `inAttesa`, quelli
+// da festeggiare, che aspettano al massimo un minuto che si guardi la mappa; `inFesta`, quelli di adesso. Una volta sola.
+const feste = { visti: null, inAttesa: [], inFesta: [] }
+function annotaFiniti(q) {
+  const { visti, festa } = finiti(feste.visti, q)
+  feste.visti = visti
+  feste.inAttesa.push(...festa.map((f) => ({ ...f, fino: Date.now() + FESTA_ASPETTA_MS })))
+}
+/** La mappa sta per essere disegnata: partono i fuochi in attesa. Coi movimenti o gli effetti spenti se ne vanno senza farsi vedere. */
+function accendiFeste() {
+  if (feste.inFesta.length || !feste.inAttesa.length) return
+  const ora = Date.now(), pronte = feste.inAttesa.filter((f) => f.fino > ora)
+  feste.inAttesa = []
+  if (fermo || !espressioni || !pronte.length) return
+  feste.inFesta = pronte
+  setTimeout(() => { feste.inFesta = []; disegna() }, FESTA_MS + 100)
 }
 let timerMosse = 0
 const ultimo = { vista: '', fonti: '', schede: '', piede: '', prova: '' }
@@ -200,10 +215,10 @@ function disegna() {
 function disegnaQuadro(quadro, ora) {
   // Se il file di stato è stato tolto, una vista che non ha più la sua scheda torna alla Overview. Se per un giro non si
   // legge, o non porta più il dato di nessuno, no: la vista resta e dice perché, e torna com'era quando torna lui.
-  const schede = V.schede(quadro)
+  const schede = V.schede(quadro, TODO.daFare(todo?.valore ?? []).length)
   if (quadro.fonti.motore.spento && !schede.some(([id]) => id === vista)) vista = 'panoramica'
   // Intanto la sua scheda resta, al suo posto: se no nessuna è selezionata, e Overlaps scivola dove stava Context.
-  if (vista === 'contesto' && !schede.some(([id]) => id === vista)) schede.splice(5, 0, ['contesto', T.contesto.tab, 0, ''])
+  if (vista === 'contesto' && !schede.some(([id]) => id === vista)) schede.splice(6, 0, ['contesto', T.contesto.tab, 0, ''])
   metti($('fonti'), V.fonti(quadro, ora), 'fonti')
   metti(
     $('schede'),
@@ -214,7 +229,13 @@ function disegnaQuadro(quadro, ora) {
   )
   metti($('scr'), V.piede(quadro, ora), 'piede')
   const q = { ...senzaGuaste(quadro), prefModelli }
-  metti($('vista'), VISTE[vista](q, ora, { ...scelte, nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()], espressioni, mani: [...mani.keys()] }), 'vista')
+  // In cima le chat recenti e gli item fissati, in ogni vista tranne quella delle automazioni.
+  metti($('cima'), vista === 'automazioni' ? '' : cima(q, ora, { fissati: fissati?.valore }), 'cima')
+  if (vista === 'ufficio' && !scelte.lista && !document.hidden) accendiFeste()
+  metti($('vista'), VISTE[vista](q, ora, { ...scelte, fissati: fissati?.valore ?? [], todo: todo?.valore ?? [], nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()], espressioni, feste: feste.inFesta }), 'vista')
+  // Un menu già toccato non segue più l'attributo `selected`: gli si dice qual è la chat scelta.
+  const menu = $('todo-chat')
+  if (menu && menu.value !== menu.dataset.sceltaDi) menu.value = menu.dataset.sceltaDi
   // La scheda della prova scelta sta sotto ogni vista: dal vivo finché gira, col registro quando è finita.
   const prova = scelte.prova ? (quadro.sandbox?.prove ?? []).find((p) => p.id === scelte.prova) : null
   if (prova) copiaProva = prova
@@ -351,7 +372,8 @@ async function carica(nome = 'regia.quadro') {
     lingue?.segui(quadro?.linguaScelta)
     animazioni(quadro)
     muovi(prima, quadro)
-    alza(prima, quadro)
+    annotaFiniti(quadro)
+    if (fissati) void fissati.cambia((l) => aggiornaFissati(l, quadro))
     scelte.esiti = esitiVivi(scelte.esiti, quadro)
     disegna()
     lampeggia(quadro)
@@ -505,6 +527,107 @@ function ricordaSchede() {
   void api.storage?.set(CHIAVE_SCHEDE, scelte.schedeBot).catch(() => {})
 }
 
+// ---------- gli item fissati e le cose da fare ----------
+/** Fissa un item in cima, o lo toglie. */
+async function fissa(k) {
+  if (!fissati || !quadro) return
+  let esito = ''
+  const salvato = await fissati.cambia((lista) => {
+    const r = commuta(lista, V.nellaLingua(quadro), k)
+    esito = r.esito
+    return r.lista
+  })
+  if (!salvato) avviso(T.cima.notSaved)
+  else if (esito === 'pieno') avviso(T.cima.full)
+  else if (esito === 'manca') avviso(T.cima.notOpen)
+}
+const nuovoId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+async function aggiungiTodo(voce) {
+  let entrata = false
+  const salvato = await todo.cambia((l) => {
+    const dopo = TODO.aggiungi(l, { id: nuovoId(), ...voce }, Date.now())
+    entrata = dopo !== l
+    return dopo
+  })
+  if (!salvato) avviso(T.cima.notSaved)
+  else if (!entrata) avviso(T.todo.full)
+  return salvato && entrata
+}
+/** Un tasto della vista «To do», o «aggiungi» da un'altra vista. Il testo resta qui: niente va al worker, ai log o a un bot. */
+async function faTodo(azione, id) {
+  if (!todo || !quadro) return
+  const cambia = async (fai) => { if (!(await todo.cambia(fai))) avviso(T.cima.notSaved) }
+  if (azione === 'aggiungi') {
+    const casella = $('todo-nuova'), testo = casella?.value ?? ''
+    casella?.focus()
+    if (!testo.trim()) return
+    // La chat scelta si è chiusa: il testo resta, e la si sceglie di nuovo (o nessuna).
+    const { chat, scaduta } = TODO.legameNuovo(quadro, scelte.todoChat, scelte.todoLegame)
+    if (scaduta) {
+      avviso(T.todo.pickAgain)
+      $('todo-chat')?.focus()
+      return
+    }
+    scelte.todoNuova = casella.value = ''
+    if (!(await aggiungiTodo({ testo, chat }))) {
+      // Non è entrata: il testo torna dov'era, se intanto non se n'è scritto un altro.
+      const adesso = $('todo-nuova')
+      if (!scelte.todoNuova) scelte.todoNuova = testo
+      if (adesso && !adesso.value) adesso.value = testo
+    }
+  } else if (azione === 'da-voce' || azione === 'da-chat') {
+    const v = TODO.daAltrove(V.nellaLingua(quadro), azione.slice(3), id)
+    if (!v) avviso(T.cima.notOpen)
+    else if (await aggiungiTodo(v)) avviso(T.todo.addedToast)
+  } else if (azione === 'spunta') await cambia((l) => TODO.spunta(l, id, Date.now()))
+  else if (azione === 'elimina') await cambia((l) => TODO.togli(l, id))
+  else if (azione === 'su' || azione === 'giu') await cambia((l) => TODO.sposta(l, id, azione === 'su' ? -1 : 1))
+  else if (azione === 'pulisci') await cambia(TODO.pulisciFatte)
+  else if (azione === 'fatte') {
+    scelte.todoChiuse = !scelte.todoChiuse
+    disegna()
+  } else if (azione === 'modifica') {
+    scelte.todoModifica = id
+    scelte.todoBozza = undefined
+    disegna()
+    const casella = document.querySelector('[data-todo-in="modifica"]')
+    casella?.focus()
+    casella?.select()
+  } else if (azione === 'salva' || azione === 'lascia') {
+    const testo = document.querySelector('[data-todo-in="modifica"]')?.value ?? ''
+    // Vuoto non è una modifica: si resta lì a scrivere. Per togliere la voce c'è il suo tasto.
+    if (azione === 'salva' && !testo.trim()) return
+    scelte.todoModifica = ''
+    scelte.todoBozza = undefined
+    disegna()
+    if (azione === 'salva') await cambia((l) => TODO.riscrivi(l, id, testo))
+    ;[...document.querySelectorAll('[data-todo="modifica"]')].find((x) => x.dataset.id === id)?.focus()
+  }
+}
+// Il testo a metà si tiene da parte: se il riquadro si riscrive, torna.
+document.addEventListener('input', (evento) => {
+  const quale = evento.target instanceof HTMLInputElement ? evento.target.dataset.todoIn : ''
+  if (quale === 'nuova') scelte.todoNuova = evento.target.value
+  else if (quale === 'modifica') scelte.todoBozza = evento.target.value
+})
+document.addEventListener('change', (evento) => {
+  if (evento.target instanceof HTMLSelectElement && 'todoChat' in evento.target.dataset) {
+    scelte.todoChat = evento.target.value
+    scelte.todoLegame = quadro ? TODO.legameNuovo(quadro, scelte.todoChat, scelte.todoLegame).chat : null
+    disegna()
+  }
+})
+// Invio aggiunge o salva, Esc lascia com'era. L'Invio che conferma una parola in un metodo di scrittura (il cinese, il
+// giapponese) non conta: è `isComposing`, o il codice 229 in WebKit.
+document.addEventListener('keydown', (evento) => {
+  const quale = evento.target instanceof HTMLInputElement ? evento.target.dataset.todoIn : ''
+  if (!quale || evento.isComposing || evento.keyCode === 229) return
+  if (evento.key === 'Enter') {
+    evento.preventDefault()
+    void faTodo(quale === 'nuova' ? 'aggiungi' : 'salva', evento.target.dataset.id)
+  } else if (evento.key === 'Escape' && quale === 'modifica') void faTodo('lascia', evento.target.dataset.id)
+})
+
 document.addEventListener('click', async (evento) => {
   // Il lucchetto, la stanza Sandbox, «N in sandbox» e «N blocked» aprono la scheda di quella prova; un altro
   // clic sullo stesso, o la ✕, la chiude. Viene prima di tutto: un lucchetto può stare dentro un altro tasto.
@@ -526,7 +649,11 @@ document.addEventListener('click', async (evento) => {
   if (!el) return
   const d = el.dataset
   nascondiFumetto()
-  if ('scelta' in d) {
+  if (d.fissa) {
+    await fissa(d.fissa)
+  } else if (d.todo) {
+    await faTodo(d.todo, d.id)
+  } else if ('scelta' in d) {
     await scegli(d)
   } else if ('scavalco' in d) {
     // Il cartellino di chi ha scavalcato: un clic tiene accesa la sua linea nell'albero, un altro la spegne.
@@ -888,6 +1015,10 @@ const sollecitoPref = {
 // La sezione «office»: le espressioni degli avatar sulla mappa.
 const sezEspressioni = await sezioneEspressioni({ storage: api.storage, cambiate: (v, daFuori) => { espressioni = v; disegna(); if (daFuori) prefs?.ridisegna() } })
 espressioni = sezEspressioni.vedi
+;[fissati, todo] = await Promise.all([
+  cassetto({ storage: api.storage, chiave: CHIAVE_FISSATI, pulisci: fissatiDa, cambiate: () => disegna() }),
+  cassetto({ storage: api.storage, chiave: TODO.CHIAVE_TODO, pulisci: TODO.todoDa, cambiate: () => disegna() })
+])
 prefs = montaPrefs({ tasto: $('prefs'), riquadro: $('pref-riquadro'), sezioni: [linguaPref, sollecitoPref, sezEspressioni.sezione, sezModelli.sezione, coloriPref] })
 
 // Il pannello si apre sempre sulla Panoramica: il diagramma dei flussi è la prima cosa che si vede.

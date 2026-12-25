@@ -73,6 +73,11 @@
         "id": "show",
         "title": "Regia: show the panel",
         "when": "global"
+      },
+      {
+        "id": "previous",
+        "title": "Regia: 切換到上一個對話",
+        "when": "global"
       }
     ],
     "statusBarItems": [

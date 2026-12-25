@@ -140,7 +140,47 @@ export const ZH_TW = {
     // How long the oldest one has waited, past the time of the preferences.
     waiting: (d) => `最久已等 ${d}`
   },
-  schede: { overview: '總覽', queue: '佇列', flows: '流程', office: '辦公室', overlaps: '重疊', automations: '自動化', hierarchy: '階層' },
+  schede: { overview: '總覽', queue: '佇列', flows: '流程', office: '辦公室', overlaps: '重疊', automations: '自動化', todo: '待辦', hierarchy: '階層' },
+
+  // On top of every view but the Automations: the recent chats and the pinned items.
+  cima: {
+    recent: '最近的對話',
+    pinned: '釘選的項目',
+    pin: '釘選到最上方',
+    unpin: '取消釘選',
+    done: '已完成',
+    canceled: '已取消',
+    gone: '已失效',
+    updated: (fa) => `${fa}更新`,
+    lastSaid: '最近說：',
+    nothingSaid: '這個對話還沒有回報，或已經關閉',
+    full: '最多釘選 5 個項目，請先取消釘選其中一個。',
+    notOpen: '這個項目或對話已經不在了。',
+    notSaved: '沒有儲存成功：外掛的儲存空間沒有回應，請再試一次。'
+  },
+  todo: {
+    title: '待辦',
+    placeholder: '要做什麼？按 Enter 新增',
+    linkTo: '連結的對話',
+    noLink: '不連結',
+    pickAgain: '選擇的對話已失效，請重新選擇，或改成「不連結」。',
+    add: '新增',
+    addFrom: '加入待辦',
+    addedToast: '已加入待辦。',
+    full: '待辦已滿，請先清除已完成的項目。',
+    added: (fa) => `${fa}新增`,
+    linkGone: '已失效',
+    edit: '編輯',
+    save: '儲存',
+    cancel: '不修改',
+    remove: '刪除',
+    up: '往上移',
+    down: '往下移',
+    completed: '已完成',
+    clear: '清除已完成',
+    empty: '沒有待辦',
+    emptyHint: '在上方輸入，或從對話、佇列加入。'
+  },
 
   stat: {
     noData: '沒有資料：不會憑空編造',
@@ -516,10 +556,9 @@ export const ZH_TW = {
   espressioni: {
     asleep: '打瞌睡了',
     asleepFor: (d) => `等你 ${d}，打瞌睡了`,
-    handUp: '剛完成，舉手',
     smoking: '頭上冒煙',
-    legend: { asleep: '打瞌睡：等你太久', handUp: '舉手：剛完成', smoking: '冒煙：錯誤' },
-    help: (n) => `等你超過 ${n} 分鐘的會打瞌睡；剛完成工作的會舉手一分鐘；出錯的頭上會冒煙，直到錯誤消失。`,
+    legend: { asleep: '打瞌睡：等你太久', smoking: '冒煙：錯誤' },
+    help: (n) => `等你超過 ${n} 分鐘的會打瞌睡；出錯的頭上會冒煙，直到錯誤消失。項目完成時，所屬的房間會放煙火；同時超過 3 個錯誤時，有錯誤的房間會著火。`,
     prefsHead: '辦公室',
     show: '辦公室表情與動作'
   },

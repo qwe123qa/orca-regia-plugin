@@ -974,9 +974,9 @@ function conversazioniDi(b: { id: string; nome: string }, chat: Grezzo[], sessio
     const richiesta = nascosta || origine === 'automazione' || riconosci(chiesto) !== undefined ? '' : riga(chiesto)
     const risposta = riga(g?.lastAssistantMessage || c.lastSaid)
     if (!richiesta && !risposta && !nascosta && origine !== 'automazione') continue
-    const inCorso = g?.state === 'working'
+    const inCorso = g?.state === 'working', aspetta = STATI[String(g?.state)] === 'aspetta te'
     const quando = Math.max(ms(c.lastActivityAt) ?? 0, ms(g?.stateStartedAt) ?? 0) || null
-    fuori.push({ id, bot: b.id, nome: b.nome, titolo, quando, origine, ...(daNome ? { daNome } : {}), richiesta, risposta, ...(nascosta ? { nascosta: true as const } : {}), ...(inCorso ? { inCorso: true as const } : {}) })
+    fuori.push({ id, bot: b.id, nome: b.nome, titolo, quando, origine, ...(daNome ? { daNome } : {}), richiesta, risposta, ...(nascosta ? { nascosta: true as const } : {}), ...(inCorso ? { inCorso: true as const } : {}), ...(aspetta ? { aspetta: true as const } : {}) })
   }
   return fuori.sort((x, y) => (y.quando ?? 0) - (x.quando ?? 0)).slice(0, MASSIMO_CONVERSAZIONI)
 }
@@ -1014,6 +1014,15 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
   // Le schede per id (`worktreeId`, lo stesso che dà `bot work list`): due progetti possono avere una scheda con lo stesso nome («main»).
   const idScheda = (grezza.schede ?? []).map((w) => String(w?.worktreeId ?? ''))
   const ids = new Set(idScheda.filter(Boolean))
+  /** Il progetto dove sta il worker dell'ultima consegna di un item, se il suo spazio di lavoro c'è ancora e non è la casa di un bot. */
+  const spazioDi = new Map((grezza.operai ?? []).filter((w) => w?.workspace).map((w) => [String(w.dispatchId ?? ''), String(w.workspace)]))
+  const stanzaDi = (i: Grezzo): string => {
+    for (const l of [...(i?.links ?? [])].reverse()) {
+      const k = idScheda.indexOf(spazioDi.get(String(l?.latest ?? '')) ?? spazioDi.get(String(l?.ref ?? '')) ?? '-')
+      if (k >= 0 && schede[k].progetto !== 'Bots') return schede[k].progetto
+    }
+    return ''
+  }
 
   // Di ogni bot, come riconoscere i suoi spazi: serve dopo, quando di tutti si sa quali chat hanno.
   const regole: { diQui: (s: Scheda) => boolean; suo: (s: Scheda, i: number) => boolean }[] = []
@@ -1044,6 +1053,8 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
     for (const i of [...(dati.tuttiItem?.items ?? []), ...(dati.item?.items ?? [])]) {
       for (const l of i?.links ?? []) if (l?.ref) consegnaDi.set(String(l.ref), { bot: nome, titolo: String((l.latest && l.latest !== l.ref ? i.title : l.title) ?? '') })
     }
+    const aperti = new Set((dati.item?.items ?? []).map((i: Grezzo) => String(i?.uid ?? i?.number)))
+    const esiti = Array.isArray(dati.tuttiItem?.items) ? Object.fromEntries((dati.tuttiItem.items as Grezzo[]).map((i): [string, [string, number | null]] => [String(i?.uid ?? i?.number), [String(i?.status ?? ''), ms(i?.closedAt) ?? ms(i?.lastActivityAt)]]).filter(([uid]) => !aperti.has(uid))) : null
     const item = (dati.item?.items ?? []).map((i: Grezzo) => {
       const domanda = normaDomanda(i.question, casa)
       const creaBot = offertaCreaBot(i, domanda, String(b.name ?? ''))
@@ -1063,6 +1074,7 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
           ...(m ? { agente: nomeAgente(m.agente), ...suCosaGira(m) } : {})
         }
       })
+      const stanza = stanzaDi(i)
       return {
         uid: String(i.uid ?? i.number),
         // Un NaN, come un `undefined`, farebbe rifiutare a Orca tutto il quadro.
@@ -1073,6 +1085,7 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
         ...(creaBot ? { creaBot } : {}),
         ...(chatTitolo ? { chatTitolo } : {}),
         ...(chatId ? { chat: chatId } : {}),
+        ...(stanza ? { stanza } : {}),
         consegne,
         ultimaAttivita: ms(i.lastActivityAt),
         nato: ms(i.createdAt)
@@ -1128,6 +1141,8 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
       // Vuota solo se la CLI lo dice (`null` in tutti e due i campi): una che non li dà non toglie niente.
       ...(chatHome ? { chatHome: { id: String(chatHome.id), vuota: chatHome.lastAsked === null && chatHome.lastSaid === null, ultima: ms(chatHome.lastActivityAt), ...(typeof dati.chatAlle === 'number' ? { letta: dati.chatAlle } : {}) } } : {}),
       ...(casaBot?.percorso ? { casaPercorso: casaBot.percorso } : {}),
+      ...(Array.isArray(dati.chat?.chats) ? { chatAperte: [...new Set([...chat.filter((c) => c?.closed !== true).map((c) => String(c?.id ?? '')), ...grezzeSue.map(sessioneDiAgente)])].filter((id) => ID_CHAT.test(id)) } : {}),
+      ...(esiti ? { esiti } : {}),
       ...(gruppi.length ? { gruppi } : {}),
       chat: chat.slice(0, 1).map((c) => ({
         ...(buio && c.lastAsked && !richiestaDi(c) && riconosci(c.lastAsked, c.title, undefined, c.id) === undefined ? { nascosta: true as const } : {}),
