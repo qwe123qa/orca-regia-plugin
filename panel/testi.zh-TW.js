@@ -91,6 +91,8 @@ export const ZH_TW = {
     closed: '已關閉',
     blocked: '受阻',
     snoozed: '已延後',
+    waiting: '等待中',
+    canceled: '已取消',
     paused: '已暫停',
     listening: '待命',
     workersBusy: '工作者忙碌中',
@@ -133,9 +135,7 @@ export const ZH_TW = {
 
   tabellone: {
     other: '其他',
-    openChat: '開啟它的聊天',
-    openTerminal: '開啟它的終端機',
-    noDetail: '沒有詳細資料'
+    openChat: '開啟它的聊天'
   },
   piede: {
     goRecent: '前往最近的訊息',
@@ -289,14 +289,6 @@ export const ZH_TW = {
   },
 
   coda: {
-    workingNow: '工作中',
-    nobodyWorking: '目前沒有人在工作。',
-    workingUnknown: '讀不到誰在工作：Orca CLI 沒有回應。',
-    inChat: (c) => `聊天「${c}」`,
-    asked: '要求',
-    itemNow: '項目',
-    doing: '目前',
-    lastSaid: '最近說',
     theQueue: '佇列',
     botQueue: (bot) => `${bot} 的佇列`,
     priority: ['今天或已逾期', '3 天內', '本週', '不急'],

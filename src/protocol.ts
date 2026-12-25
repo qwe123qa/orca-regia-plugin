@@ -10,10 +10,6 @@ export type AgenteScheda = {
   da: number | null
   worker: boolean
   terminale: string | null
-  /** Di chi lavora: il titolo della chat, l'ultima richiesta, lo strumento che sta usando. Assenti: non si sa. */
-  titoloChat?: string
-  richiesta?: string
-  azione?: string
   /** Il modello, com'è in `orchestration worker-list` (`claude-opus-5-5`). Assente: non si sa. */
   modello?: string
   /** Lo sforzo con cui Orca l'ha avviato, da `orchestration worker-show` (`xhigh`). Assente: non si sa. */
@@ -243,10 +239,6 @@ export type Agente = {
   vecchio?: number
   /** Anche lo stato è l'ultimo del file di stato: nessun'altra fonte vede questo agente (non ha un terminale di Orca). */
   statoVecchio?: boolean
-  /** Di chi lavora, dalla CLI: come si chiama la sua chat in Orca, l'ultima cosa che gli è stata chiesta e cosa sta usando adesso. Assenti: non si sa. */
-  titoloChat?: string
-  richiesta?: string
-  azione?: string
   /** La chat è stata letta da quel server abbinato. Senza: questo computer. */
   server?: string
   /** Di una sessione di un bot, come la chiama il file di stato: è così che si riconosce la Home. L'avatar dell'Office non la porta. */

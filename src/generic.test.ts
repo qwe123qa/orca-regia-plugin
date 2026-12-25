@@ -2758,38 +2758,48 @@ test('the card lists the sub-agents under their count, a few at most, in English
   assert.notEqual((ZH_TW as any).stat.subMore(3), T.stat.subMore(3))
 })
 
-// ---------- the Queue says who works, the order of the rooms, the bot cards that fold, no Hierarchy ----------
+// ---------- the Queue starts with the decisions, the order of the rooms, the bot cards that fold, no Hierarchy ----------
 
-test('the queue lists who is working inside the page, in every state of the queue, and says when nobody is', async () => {
+test('the queue starts with what to decide, and has no list of who is working', async () => {
   const V = await import('../panel/viste.js')
   const q = quadro() as any
-  const lavoro = q.progetti.flatMap((p: any) => p.agenti).filter((a: any) => a.stato === 'al lavoro')
-  assert.ok(lavoro.length > 1)
-  const blocco = (html: string) => html.slice(html.indexOf('<section class="vc-lavoro"'), html.indexOf('</section>'))
-  const vuota = { ...q, coda: { ...q.coda, voci: [], decidi: [], progetti: [] } }
-  const senza = { ...q, coda: { ...q.coda, presente: false } }
-  for (const x of [q, vuota, senza]) {
-    const html = V.coda(x, NOW, {})
-    assert.ok(html.startsWith('<section class="vc-lavoro"'))
-    assert.equal((blocco(html).match(/<li>/g) ?? []).length, lavoro.length)
-    for (const a of lavoro) assert.ok(blocco(html).includes(`data-k="lavora:${V.chiaveAgente(a, q.progetti.find((p: any) => p.agenti.includes(a)).nome)}"`))
-    assert.ok(!html.includes('class="tab-chi'))
-  }
-  const fermi = (ufficioDa: string) => ({ ...q, fonti: { ...q.fonti, ufficioDa }, progetti: q.progetti.map((p: any) => ({ ...p, agenti: p.agenti.map((a: any) => ({ ...a, stato: 'fermo' })) })) })
-  assert.ok(blocco(V.coda(fermi('cli'), NOW, {})).includes('Nobody is working right now.'))
-  // Without any source the panel does not claim that nobody works.
-  assert.ok(!V.coda(fermi('niente'), NOW, {}).includes('Nobody is working'))
-  // What was asked, what it is using, in which chat: escaped; without any of them it says so.
-  const uno = (altro: object) => ({ ...fermi('cli'), progetti: [{ nome: 'web', schede: ['main'], agenti: [{ ...lavoro.find((a: any) => !a.bot), nome: 'Fix it', scheda: 'Fix it', dettaglio: '', da: NOW - 5 * MIN, daSecondi: null, ...altro }] }] })
-  const pieno = blocco(V.coda(uno({ titoloChat: 'My chat', richiesta: 'make <b>it</b> work', azione: 'Bash · ls' }), NOW, {}))
-  for (const pezzo of ['Fix it', 'web', 'My chat', 'make &lt;b&gt;it&lt;/b&gt; work', 'Bash · ls', '5 min']) assert.ok(pieno.includes(pezzo), pezzo)
-  assert.ok(blocco(V.coda(uno({}), NOW, {})).includes('no detail'))
+  const alLavoro = q.progetti.flatMap((p: any) => p.agenti).filter((a: any) => a.stato === 'al lavoro')
+  assert.ok(alLavoro.length > 1)
+  const html = V.coda(q, NOW, {})
+  assert.match(html, /^<div class="vcoda">\s*<section class="vc-decidi"/)
+  const vuota = V.coda({ ...q, coda: { ...q.coda, voci: [], decidi: [], progetti: [] } }, NOW, {})
+  const senza = V.coda({ ...q, coda: { ...q.coda, presente: false } }, NOW, {})
+  assert.ok(vuota.startsWith('<div class="quieto">') && senza.startsWith('<p class="niente">'))
+  for (const x of [html, vuota, senza]) assert.ok(!x.includes('data-k="lavora:'))
+  // How many are working stays in the line at the bottom.
+  assert.equal(V.contiTabellone(q).lavoro, alLavoro.length)
 })
 
-test('of an agent at work the CLI gives the chat, the request and the tool in use; a worker has no request, an idle agent none of them', () => {
-  const g = { agentType: 'claude', state: 'working', prompt: 'Do **this**', toolName: 'Bash', toolInput: 'ls', activity: { title: 'My chat' } }
-  const [s] = normaSchede([{ repo: 'web', displayName: 'main', path: '/x', agents: [g, { ...g, taskTitle: 'A task', toolName: null }, { ...g, state: 'done' }, { ...g, prompt: 'raw', botLatestRequest: { from: 'person', text: 'asked' } }] }])
-  assert.deepEqual(s.agenti.map((a) => [a.titoloChat, a.richiesta, a.azione]), [['My chat', 'Do this', 'Bash · ls'], ['My chat', undefined, undefined], [undefined, undefined, undefined], ['My chat', 'asked', 'Bash · ls']])
+test('what an agent was asked and the tool it is using stay out of the picture: nothing shows them', () => {
+  const [s] = normaSchede([{ repo: 'web', displayName: 'main', path: '/x', agents: [{ agentType: 'claude', state: 'working', prompt: 'Do this', toolName: 'Bash', toolInput: 'ls -secret', activity: { title: 'My chat' } }] }])
+  assert.equal(s.agenti[0].stato, 'al lavoro')
+  assert.ok(!/Do this|ls -secret/.test(JSON.stringify(s)))
+})
+
+test('every status an item can have in Orca has its words, in both languages', async () => {
+  const V = await import('../panel/viste.js'), { T, impostaLingua } = await import('../panel/testi.js'), { ZH_TW } = await import('../panel/testi.zh-TW.js')
+  const q = quadro() as any
+  const attese = { planned: ['planned', '已規劃'], in_progress: ['in progress', '進行中'], waiting: ['waiting', '等待中'], needs_you: ['waiting on you', '等你處理'], done: ['closed', '已關閉'], canceled: ['canceled', '已取消'] }
+  const voce = q.coda.voci.find((v: any) => v.stato === 'planned')
+  const chiavi: Record<string, string> = { planned: 'planned', in_progress: 'inProgress', waiting: 'waiting', needs_you: 'waitingOnYou', done: 'closed', canceled: 'canceled' }
+  for (const [stato, [en, zh]] of Object.entries(attese)) {
+    assert.equal((T.stato as any)[chiavi[stato]], en)
+    assert.equal((ZH_TW as any).stato[chiavi[stato]], zh)
+    try {
+      for (const [lingua, parola] of [['en', en], ['zh-TW', zh]]) {
+        impostaLingua(lingua as any)
+        const html = V.coda({ ...q, coda: { ...q.coda, voci: [{ ...voce, stato }], decidi: [] } }, NOW, {})
+        assert.ok(html.slice(html.indexOf('class="corsie"')).split('</ol>')[0].includes(parola), `${stato} ${lingua}`)
+      }
+    } finally {
+      impostaLingua('en')
+    }
+  }
 })
 
 test('the rooms of the Office: the bots first, then the projects as in the sidebar of Orca, then by name; the same on the map and in the list', async () => {

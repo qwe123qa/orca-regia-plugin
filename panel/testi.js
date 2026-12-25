@@ -77,6 +77,8 @@ const TESTI = {
     closed: 'closed',
     blocked: 'blocked',
     snoozed: 'snoozed',
+    waiting: 'waiting',
+    canceled: 'canceled',
     paused: 'paused',
     listening: 'listening',
     workersBusy: 'workers busy',
@@ -123,9 +125,7 @@ const TESTI = {
   // The scoreboard on top of every view, and the line at the bottom.
   tabellone: {
     other: 'other',
-    openChat: 'Open its chat',
-    openTerminal: 'Open its terminal',
-    noDetail: 'no detail'
+    openChat: 'Open its chat'
   },
   piede: {
     goRecent: 'Go to the recent messages',
@@ -287,14 +287,6 @@ const TESTI = {
 
   // The queue.
   coda: {
-    workingNow: 'Working now',
-    nobodyWorking: 'Nobody is working right now.',
-    workingUnknown: "Cannot read who is working: Orca's CLI is not answering.",
-    inChat: (c) => `in «${c}»`,
-    asked: 'request',
-    itemNow: 'item',
-    doing: 'now',
-    lastSaid: 'last said',
     theQueue: 'the queue',
     botQueue: (bot) => `${bot}'s queue`,
     priority: ['today or overdue', 'within 3 days', 'this week', 'whenever'],

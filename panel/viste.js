@@ -85,7 +85,7 @@ const vive = (fai) => new Proxy({}, { get: (_, k) => fai()[k], has: (_, k) => k 
 const PAROLE = vive(() => ({ 'al lavoro': T.stato.working, 'aspetta te': T.stato.waitingOnYou, finito: T.stato.done, errore: T.stato.error, fermo: T.stato.idle, previsto: T.stato.planned }))
 export const dici = (s) => PAROLE[s] || s
 const stato = (nome, testo) => `<span class="stato ${chiave(nome)}">${segno(chiave(nome))}${e(testo || dici(nome))}</span>`
-const STATO_ITEM = vive(() => ({ needs_you: ['aspetta te', T.stato.waitingOnYou], in_progress: ['al lavoro', T.stato.inProgress], done: ['finito', T.stato.closed], closed: ['finito', T.stato.closed], blocked: ['errore', T.stato.blocked], snoozed: ['fermo', T.stato.snoozed], planned: ['previsto', T.stato.planned] }))
+const STATO_ITEM = vive(() => ({ needs_you: ['aspetta te', T.stato.waitingOnYou], in_progress: ['al lavoro', T.stato.inProgress], done: ['finito', T.stato.closed], closed: ['finito', T.stato.closed], blocked: ['errore', T.stato.blocked], snoozed: ['fermo', T.stato.snoozed], planned: ['previsto', T.stato.planned], waiting: ['fermo', T.stato.waiting], canceled: ['fermo', T.stato.canceled] }))
 export const plurale = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`
 /**
  * Quante voci di `worktree ps`, col nome giusto: rami se si sa che sono tutte di un progetto git, se no workspace (una
@@ -410,7 +410,7 @@ export function marchio(id, { vivo = false, dice = '', loghi = true, solo = fals
 
 /**
  * L'unico posto in cui si contano gli agenti: gli stessi dell'Office, ognuno una volta, divisi per stato e
- * (chi lavora) per fornitore. La riga in fondo, chi lavora in cima alla Queue, la scheda «Office» e quella
+ * (chi lavora) per fornitore. La riga in fondo, la scheda «Office» e quella
  * «Context» vengono tutti da qui, quindi non possono dire cose diverse.
  */
 export function gruppiTabellone(q) {
@@ -1768,9 +1768,8 @@ function contatori(c, filtro) {
  */
 export function coda(q, ora, vista = {}) {
   const c = q.coda
-  const adesso = alLavoro(q, ora)
-  if (!c.presente) return `${adesso}<p class="niente">${senzaCoda(q)}</p>`
-  if (!c.voci.length) return `${adesso}<div class="quieto"><b>${T.coda.empty}</b><span>${c.diTutti ? T.coda.noBotItem : T.coda.botNothingPending(e(c.bot))}</span></div>${fuoriCoda(q)}`
+  if (!c.presente) return `<p class="niente">${senzaCoda(q)}</p>`
+  if (!c.voci.length) return `<div class="quieto"><b>${T.coda.empty}</b><span>${c.diTutti ? T.coda.noBotItem : T.coda.botNothingPending(e(c.bot))}</span></div>${fuoriCoda(q)}`
   const verso = (v) => versoChat(q, v)
   // Su cosa gira il worker della consegna in corso, se ce n'è una (models.js).
   const lavora = (v) => (v.lavora ? suCosa(v.lavora, q) : '')
@@ -1806,7 +1805,7 @@ export function coda(q, ora, vista = {}) {
   }
   const vuoto = `<div class="quieto"><b>${NIENTE[filtro]}${progetto === undefined ? '' : T.coda.inLane(e(nomeCorsia(progetto)))}</b><span><button type="button" class="collega" data-filtro-coda="" data-tutta-coda>${T.coda.showWhole}</button></span></div>`
 
-  return `${adesso}<div class="vcoda">
+  return `<div class="vcoda">
     <section class="vc-decidi" id="decidi" tabindex="-1" aria-label="${T.coda.decideNow}">
       <h2>${T.coda.decideNow}${prime.length ? ` <small class="num">${c.aspettano > prime.length ? T.coda.nOf(prime.length, c.aspettano) : prime.length}</small>` : ''}</h2>
       ${decidi}
@@ -1819,29 +1818,6 @@ export function coda(q, ora, vista = {}) {
       ${fuoriCoda(q)}
     </section>
   </div>`
-}
-
-/**
- * In cima alla Queue, senza niente da premere: chi sta lavorando adesso (gli stessi contati in fondo), uno per riga.
- * Chi è, dove (il progetto, o la chat di un bot), da quanto, cosa gli è stato chiesto e cosa sta usando in questo momento.
- */
-function alLavoro(q, ora) {
-  const lavoro = gruppiTabellone(q).lavoro
-  const sbx = inSandbox(q)
-  const riga = (a) => {
-    const b = a.bot ? q.bot.find((x) => x.nome.toLowerCase() === a.nome.toLowerCase()) : null
-    const secondi = a.daSecondi ?? (a.da ? (ora - a.da) / 1000 : null)
-    const inCorso = b ? b.item.find((i) => i.stato === 'in_progress') : null
-    const chat = a.titoloChat || (a.scheda !== a.nome ? a.scheda : '')
-    const dove = [a.bot ? T.bot.tag : a.progetto, chat && chat !== a.nome ? T.coda.inChat(e(chat)) : ''].filter(Boolean)
-    const chiesto = a.richiesta || (b && b.chat[0] ? b.chat[0].ultimaRichiesta : '') || ''
-    const righe = [chiesto ? [T.coda.asked, e(chiesto)] : null, inCorso ? [T.coda.itemNow, e(titoloPulito(q, b, inCorso))] : null, a.azione ? [T.coda.doing, e(a.azione)] : null].filter(Boolean)
-    // L'ultima cosa detta vale solo quando non si sa altro: può essere di prima della richiesta.
-    if (!righe.length && a.dettaglio) righe.push([T.coda.lastSaid, e(a.dettaglio)])
-    return `<li><button type="button" class="lav-r c-lavoro" data-k="lavora:${e(a.chiave)}"${azApri(versoAgente(a, b))} title="${a.bot ? T.tabellone.openChat : T.tabellone.openTerminal}">${ritratto({ nome: a.nome, bot: a.bot, ico: b ? chiaveIcona(b) : a.nome, foto: b ? b.foto : null, sua: b ? suaDi(b) : null, emoji: b ? b.emoji ?? null : null, sbx: sbx.perAgente.get(a.chiave) })}<span class="lav-testa"><span class="lav-nome">${suServer(a)}${e(nomeBreve(a))}</span><span class="lav-da num">${secondi === null ? T.stato.working : T.ufficio.workingFor(durata(secondi))}${a.statoVecchio ? ` · ${T.fermo.notUpdated}` : ''}</span></span><span class="lav-dove">${dove.map((t, i) => (i ? t : e(t))).join(' · ')}</span>${righe.map(([k, t]) => `<span class="lav-fa"><span class="lav-k">${k}</span><span class="lav-t">${t}</span></span>`).join('') || `<span class="lav-fa muto">${T.tabellone.noDetail}</span>`}</button></li>`
-  }
-  const cieco = !lavoro.length && q.fonti.ufficioDa === 'niente'
-  return `<section class="vc-lavoro" aria-label="${T.coda.workingNow}"><h2>${T.coda.workingNow} <small class="num">${lavoro.length || ''}</small></h2>${lavoro.length ? `<ul class="lavorano">${lavoro.map(riga).join('')}</ul>` : `<p class="nessuno">${cieco ? T.coda.workingUnknown : T.coda.nobodyWorking}</p>`}</section>`
 }
 
 /** Perché la coda non si vede: il bot scelto non è tra i bot, non ci sono bot, oppure la CLI non risponde. */

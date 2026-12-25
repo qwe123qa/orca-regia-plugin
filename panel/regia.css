@@ -1162,22 +1162,6 @@ button.fin:hover { background: var(--pan2); }
 .avatar.anche-lavoro .schermo { fill: var(--blu); filter: drop-shadow(0 0 3px var(--blu)); }
 .pip-l.anche-l { box-shadow: -3px 0 0 var(--blu); margin-left: 3px; }
 
-/* In cima alla Queue: chi sta lavorando adesso, una riga per uno, dentro la pagina. */
-.vc-lavoro { margin-bottom: 24px; min-width: 0; }
-.lavorano { display: grid; gap: 8px; }
-.lav-r { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 10px; width: 100%; padding: 8px 10px; text-align: left; border: 1px solid var(--riga); border-left: 3px solid var(--c); background: var(--carta); }
-.lav-r:hover { background: var(--pan2); border-color: var(--c); }
-.lav-r .pfp { --lato: 34px; grid-column: 1; grid-row: 1 / span 2; align-self: start; }
-.lav-r > :not(.pfp) { grid-column: 2; }
-.lav-testa { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; min-width: 0; }
-.lav-nome { color: var(--testo); font-weight: 700; font-size: 12.5px; overflow-wrap: anywhere; min-width: 0; }
-.lav-da { color: var(--c); font-size: 11.5px; white-space: nowrap; }
-.lav-dove { color: var(--tenue); font-size: 11px; overflow-wrap: anywhere; }
-.lav-fa { display: flex; gap: 8px; font-size: 11.5px; min-width: 0; margin-top: 2px; }
-.lav-k { flex: none; min-width: 4.2em; color: var(--tenue); }
-.lav-t { min-width: 0; color: var(--testo2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.nessuno { border: 1px dashed var(--riga); padding: 9px 12px; color: var(--tenue); font-size: 11.5px; }
-
 /* Le schede dei bot richiuse: una riga sola, tutta da premere. */
 .tutte-schede { margin-left: auto; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; }
 .bot.chiusa { padding: 0; }

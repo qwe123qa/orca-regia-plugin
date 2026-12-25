@@ -537,27 +537,6 @@ function conLaCli(a: { modello?: string; sforzo?: string }, g: { modello?: strin
 
 // ---------- CLI: schede, automazioni, bot, messaggi ----------
 
-/**
- * Di un agente al lavoro: il titolo della sua chat, l'ultima richiesta e lo strumento che sta usando. La richiesta di un
- * worker è il preambolo di Orca, uguale per tutti: il suo compito sta già nel titolo. Un messaggio inoltrato da Orca
- * («──── From: …») non è una richiesta. Solo quello che si sa.
- */
-function cosaFaAdesso(g: Grezzo, casa: string): Pick<Agente, 'titoloChat' | 'richiesta' | 'azione'> {
-  const testo = (t: unknown, n: number): string => (typeof t === 'string' ? primaRiga(t, n, casa).replace(/\*\*/g, '') : '')
-  const titoloChat = testo(g?.activity?.title, 70)
-  const chiesto = typeof g?.botLatestRequest?.text === 'string' ? g.botLatestRequest.text : g?.taskTitle ? '' : g?.prompt
-  const richiesta = typeof chiesto === 'string' && !/^\s*─{2,}/.test(chiesto) ? testo(chiesto, 130) : ''
-  const strumento = testo(g?.toolName, 40)
-  const azione = strumento ? [strumento, testo(g?.toolInput, 90)].filter(Boolean).join(' · ') : ''
-  return { ...(titoloChat ? { titoloChat } : {}), ...(richiesta ? { richiesta } : {}), ...(azione ? { azione } : {}) }
-}
-/** Gli stessi campi, da una riga delle schede a un agente dell'Office. */
-const adessoDi = (g: Pick<Agente, 'titoloChat' | 'richiesta' | 'azione'>): Pick<Agente, 'titoloChat' | 'richiesta' | 'azione'> => ({
-  ...(g.titoloChat ? { titoloChat: g.titoloChat } : {}),
-  ...(g.richiesta ? { richiesta: g.richiesta } : {}),
-  ...(g.azione ? { azione: g.azione } : {})
-})
-
 export function normaSchede(worktrees: Grezzo[], casa = '', modelli?: ModelliWorker): Scheda[] {
   return (worktrees ?? []).map((w) => {
     const pr = w.linkedPR
@@ -594,7 +573,6 @@ export function normaSchede(worktrees: Grezzo[], casa = '', modelli?: ModelliWor
           worker: Boolean(g.taskTitle),
           terminale: typeof g.address === 'string' ? g.address : null,
           ...suCosaGira(m),
-          ...(g.state === 'working' ? cosaFaAdesso(g, casa) : {})
         }
       })
     }
@@ -1480,7 +1458,6 @@ export function ufficioDaSchede(schede: Scheda[]): Progetto[] {
         ...SENZA_MOTORE,
         // Modello e sforzo di un worker li dice anche la CLI (`orchestration worker-list` e `worker-show`).
         ...suCosaGira(g),
-        ...adessoDi(g),
         ruolo: g.worker ? 'worker' : '',
         inOrca: true,
         terminale: g.terminale,
@@ -1621,7 +1598,7 @@ export function ufficioFermo(motore: ParteMotore, schede: Scheda[] | null): Prog
       const vivo = trova(a)
       if (!vivo) return a.terminale ? [] : [{ ...invecchia(a), statoVecchio: true }]
       visti.add(vivo)
-      return [{ ...invecchia(a), stato: vivo.stato, dettaglio: vivo.dettaglio || a.dettaglio, da: vivo.da ?? null, agente: vivo.agente || a.agente, scheda: vivo.scheda, ruolo: vivo.ruolo || a.ruolo, ...conLaCli(a, vivo), ...adessoDi(vivo) }]
+      return [{ ...invecchia(a), stato: vivo.stato, dettaglio: vivo.dettaglio || a.dettaglio, da: vivo.da ?? null, agente: vivo.agente || a.agente, scheda: vivo.scheda, ruolo: vivo.ruolo || a.ruolo, ...conLaCli(a, vivo) }]
     })
   }))
   for (const p of vivi) {
@@ -2093,7 +2070,7 @@ export function componi(x: Ingressi): Quadro {
       agenti: p.agenti.map((a) => {
         const g = a.terminale ? perTerminale.get(a.terminale) : undefined
         // Il file di stato vale; la CLI riempie solo quello che manca.
-        return g ? { ...a, agente: nomeAgente(g.tipo) || a.agente, scheda: g.scheda, ...conLaCli(a, g), ...adessoDi(g) } : a
+        return g ? { ...a, agente: nomeAgente(g.tipo) || a.agente, scheda: g.scheda, ...conLaCli(a, g) } : a
       })
     }))
   }
