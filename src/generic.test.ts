@@ -3999,7 +3999,7 @@ test('fireworks go off in the room of the project, or on the bot when no room ma
   }
 })
 
-// ---------- pinned items, recent chats, to do ----------
+// ---------- to do ----------
 
 /** The storage of the plugin as the panel sees it; `dati` outlives the panel, as in a restart. */
 const magazzino = (dati: Record<string, any>) => ({ get: async (k: string) => structuredClone(dati[k] ?? null), set: async (k: string, v: unknown) => void (dati[k] = structuredClone(v)) })
@@ -4024,57 +4024,17 @@ test('the plugin storage: nothing is written before a first good reading, writes
   assert.deepEqual(c.valore, ['from elsewhere'])
 })
 
-test('pinned items: five at most, kept across a restart, done stays, canceled and vanished are told apart; the click opens the chat of the item', async () => {
-  const { cassetto } = await import('../panel/cassetto.js')
-  const C = await import('../panel/cima.js')
-  const V = await import('../panel/viste.js')
-  const chat = [{ id: S1, title: 'Home', home: true }, { id: S2, title: 'Side', lastSaid: 'Cart fixed, tests next', lastAsked: 'go', lastActivityAt: NOW - 2 * MIN }]
-  const con = (item: object[], tutti: object[] = []) => quadroDi(cliDiUnBot({ chat, item, tutti }))
-  const sei = ['1', '2', '3', '4', '5', '6'].map((u) => voceItem(u, 'in_progress'))
-  const q = con(sei)
-  const dati: Record<string, any> = {}
-  const apri = () => cassetto({ storage: magazzino(dati), chiave: C.CHIAVE_FISSATI, pulisci: C.fissatiDa } as any)
-  let c = await apri()
-  const esiti: string[] = []
-  for (const i of sei as any[]) await c.cambia((l: any) => { const r = C.commuta(l, q, `${B1}:${i.uid}`); esiti.push(r.esito); return r.lista })
-  assert.deepEqual(esiti, ['fissato', 'fissato', 'fissato', 'fissato', 'fissato', 'pieno'])
-  // Restart: a new panel reads the same five. What the bot said is not in the storage.
-  c = await apri()
-  assert.deepEqual(c.valore.map((p: any) => p.k), ['1', '2', '3', '4', '5'].map((u) => `${B1}:${u}`))
-  assert.ok(!JSON.stringify(dati).includes('Cart fixed'))
-  const html = C.cima(q, NOW, { fissati: c.valore })
-  assert.equal(html.split('class="fis ').length - 1, 5)
-  assert.ok(html.includes('Item 1') && html.includes('Cart fixed, tests next') && html.includes('in progress') && html.includes('updated 2 min ago'))
-  assert.ok(html.includes(`&quot;bot&quot;:&quot;${B1}&quot;,&quot;chat&quot;:&quot;${S2}&quot;`))
-  // 1 done, 2 canceled, 3 nowhere, 4 not read again yet, 5 open.
-  const dopo = con([sei[4]], [chiuso('1', 'done'), chiuso('2', 'canceled'), sei[3]])
-  assert.deepEqual(c.valore.map((p: any) => C.statoFissato(p, dopo)), ['done', 'canceled', 'sparito', 'in_progress', 'in_progress'])
-  await c.cambia((l: any) => C.aggiornaFissati(l, dopo))
-  c = await apri()
-  // Months later 1 is out of the last fifty closed ones: still pinned, still done. Nothing to rewrite.
-  const tardi = con([], [])
-  assert.deepEqual(c.valore.map((p: any) => C.statoFissato(p, tardi)), ['done', 'canceled', 'sparito', 'sparito', 'sparito'])
-  assert.equal(C.aggiornaFissati(c.valore, tardi), c.valore)
-  const vecchi = C.cima(tardi, NOW, { fissati: c.valore })
-  assert.ok(vecchi.includes('no longer there') && vecchi.split('data-fissa=').length - 1 === 5)
-  // The CLI is silent: nobody is declared gone.
-  assert.equal(C.statoFissato(c.valore[2], { ...tardi, fonti: { ...tardi.fonti, cli: { ...tardi.fonti.cli, ok: false } } }), 'in_progress')
-  await c.cambia((l: any) => C.commuta(l, tardi, `${B1}:3`).lista)
-  assert.equal(dati[C.CHIAVE_FISSATI].length, 4)
-  // Nothing pinned takes no room; the buttons are on the queue and on the items of the cards.
-  assert.ok(!C.cima(q, NOW, {}).includes('fissati'))
-  assert.ok(V.coda(q, NOW, {}).includes(`data-fissa="${B1}:1"`) && V.panoramica(q, NOW, { schedeBot: { [B1]: true } }).includes(`data-fissa="${B1}:1"`))
-})
-
-test('the key of a pinned item is the same from the queue of one bot, from the queue of all and from the cards', async () => {
+test('the key of an item added to the to-do list finds it, from the queue of one bot and from the queue of all', async () => {
   const V = await import('../panel/viste.js')
   const f = finte()
   for (const settings of [{}, { queueBot: 'Atlas' }]) {
     const { worker } = await monta(f, settings)
     const q = await worker.request('regia.aggiorna')
-    const { itemDi } = await import('../panel/cima.js')
-    const chiavi = [...V.coda(q, NOW, {}).matchAll(/data-fissa="([^"]+)"/g)].map((m: any) => m[1])
+    const { itemDi } = await import('../panel/todo.js')
+    const chiavi = [...V.coda(q, NOW, {}).matchAll(/data-todo="da-voce" data-id="([^"]+)"/g)].map((m: any) => m[1])
     assert.ok(chiavi.length > 3)
+    // Pinning is gone: no button on the queue nor on the cards.
+    assert.ok(!/fissa/.test(V.coda(q, NOW, {}) + V.panoramica(q, NOW, { schedeBot: Object.fromEntries(q.bot.map((b: any) => [b.id, true])) })))
     for (const k of chiavi) assert.ok(itemDi(q, k).i, k)
     await worker.deactivate()
   }
@@ -4236,15 +4196,15 @@ test('to do menu: never touched, the proposed chat follows the latest one a pers
 test('the words of a to-do stay in the plugin storage: not in the log, not in the picture, not in a command, a notification or a request to the worker', async () => {
   const PAROLA = 'pay-the-secret-invoice'
   const f = finte()
-  const { worker, host } = await monta(f, {}, { todo: [{ id: 'a', testo: PAROLA, nata: NOW, fatta: null, chat: null }], fissati: [{ k: 'x:1', titolo: PAROLA }] })
+  const { worker, host } = await monta(f, {}, { todo: [{ id: 'a', testo: PAROLA, nata: NOW, fatta: null, chat: null }] })
   const q = await worker.request('regia.aggiorna')
   const uscito = JSON.stringify([q, f.lanci, f.invii, host.callsOf('notifications.show'), host.callsOf('statusBar.update'), worker.logs ?? []])
   assert.ok(!uscito.includes(PAROLA))
   assert.deepEqual((host.data().storage as any).todo[0].testo, PAROLA)
   // The worker never names the keys; the panel never logs a to-do nor hands one to a request.
   const leggi = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
-  for (const p of ['./worker.ts', './fonti.ts', './norma.ts']) assert.ok(!/['"](todo|fissati)['"]/.test(leggi(p)), p)
-  for (const p of ['../panel/todo.js', '../panel/cima.js', '../panel/cassetto.js']) assert.ok(!/console\.|plugin\.request|\.log\(/.test(leggi(p)), p)
+  for (const p of ['./worker.ts', './fonti.ts', './norma.ts']) assert.ok(!/['"]todo['"]/.test(leggi(p)), p)
+  for (const p of ['../panel/todo.js', '../panel/cassetto.js']) assert.ok(!/console\.|plugin\.request|\.log\(/.test(leggi(p)), p)
   assert.deepEqual([...leggi('../panel/regia.js').matchAll(/(?:console\.\w+|plugin\s*\.request)\([^\n]*/g)].map((m) => m[0]).filter((x) => /todo/i.test(x)), [])
 })
 

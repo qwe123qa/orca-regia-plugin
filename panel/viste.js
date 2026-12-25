@@ -4,7 +4,7 @@ import { EDIZIONE } from './edizione.js'
 import * as AUTO from './automazioni.js'
 import { espressioneDi, espressioneViva, legendaEspressioni, parolaEspressione, sogliaSonno } from './espressioni.js'
 import * as CTX from './contesto.js'
-import { chiaveItem, tastoDaFare, tastoFissa } from './cima.js'
+import { chiaveItem, tastoDaFare } from './todo.js'
 import { ERRORI_FUOCO, fiamme, fuochi } from './effetti.js'
 import { LINGUE, T, lingua } from './testi.js'
 import { MARCHI as MARCHI_DI_TUTTI, NOMI_CLI } from './marchi/elenco.js'
@@ -84,7 +84,7 @@ const vive = (fai) => new Proxy({}, { get: (_, k) => fai()[k], has: (_, k) => k 
 const PAROLE = vive(() => ({ 'al lavoro': T.stato.working, 'aspetta te': T.stato.waitingOnYou, finito: T.stato.done, errore: T.stato.error, fermo: T.stato.idle, previsto: T.stato.planned }))
 export const dici = (s) => PAROLE[s] || s
 const stato = (nome, testo) => `<span class="stato ${chiave(nome)}">${segno(chiave(nome))}${e(testo || dici(nome))}</span>`
-export const STATO_ITEM = vive(() => ({ needs_you: ['aspetta te', T.stato.waitingOnYou], in_progress: ['al lavoro', T.stato.inProgress], done: ['finito', T.stato.closed], closed: ['finito', T.stato.closed], blocked: ['errore', T.stato.blocked], snoozed: ['fermo', T.stato.snoozed], planned: ['previsto', T.stato.planned] }))
+const STATO_ITEM = vive(() => ({ needs_you: ['aspetta te', T.stato.waitingOnYou], in_progress: ['al lavoro', T.stato.inProgress], done: ['finito', T.stato.closed], closed: ['finito', T.stato.closed], blocked: ['errore', T.stato.blocked], snoozed: ['fermo', T.stato.snoozed], planned: ['previsto', T.stato.planned] }))
 export const plurale = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`
 /**
  * Quante voci di `worktree ps`, col nome giusto: rami se si sa che sono tutte di un progetto git, se no workspace (una
@@ -1686,11 +1686,11 @@ export function coda(q, ora, vista = {}) {
   const bot = botScelte(q)
   // Il bot che riceve la scelta su una voce: quello del menu, o con «the bot that asked» quello della voce.
   const botDi = (v) => botScelte(q, v)
-  // Fissare la voce in cima al pannello, o metterla tra le cose da fare.
+  // Mettere la voce tra le cose da fare.
   const atti = (v, dove) => {
     const b = c.diTutti ? null : q.bot.find((x) => x.nome === v.bot && (x.server?.via ?? '') === (v.server?.via ?? ''))
     const k = c.diTutti ? v.uid : b ? chiaveItem(b, v) : ''
-    return `<span class="atti">${tastoDaFare('voce', k, v.testo, dove)}${tastoFissa(k, v.testo, vista.fissati, dove)}</span>`
+    return `<span class="atti">${tastoDaFare('voce', k, v.testo, dove)}</span>`
   }
   const fila = corsie(c, filtro, progetto)
   const quante = fila.reduce((n, x) => n + x.voci.length, 0)
@@ -1857,7 +1857,7 @@ function tabellaBot(b, ora, q, vista) {
   const titoli = eLaCoda ? '' : [...b.item].sort((x, y) => (y.stato === 'needs_you') - (x.stato === 'needs_you') || x.numero - y.numero).slice(0, 4).map((i) => {
     const [nome, t] = STATO_ITEM[i.stato] || ['fermo', i.stato]
     const fatte = i.consegne.filter((x) => x.stato === 'completed').length
-    return `<li class="c-${chiave(nome)}"><span class="m" aria-hidden="true">${i.stato === 'needs_you' ? '◆' : '◇'}</span><span><button type="button" class="collega item"${azApri(chatDi(b, i.chat), 'bot:' + b.nome)} data-k="item:${e(b.id)}:${e(i.uid)}" title="${e(T.coda.answerIn(b.nome))}">${e(titoloPulito(q, b, i))}</button> <span class="vivo">${e(t)}</span>${i.consegne.length ? ` <span class="muto">· ${T.bot.handoffsClosed(fatte, plurale(i.consegne.length, ...T.n.handoff))}</span>` : ''} ${tastoFissa(chiaveItem(b, i), titoloPulito(q, b, i), vista.fissati, 'bot')}</span></li>`
+    return `<li class="c-${chiave(nome)}"><span class="m" aria-hidden="true">${i.stato === 'needs_you' ? '◆' : '◇'}</span><span><button type="button" class="collega item"${azApri(chatDi(b, i.chat), 'bot:' + b.nome)} data-k="item:${e(b.id)}:${e(i.uid)}" title="${e(T.coda.answerIn(b.nome))}">${e(titoloPulito(q, b, i))}</button> <span class="vivo">${e(t)}</span>${i.consegne.length ? ` <span class="muto">· ${T.bot.handoffsClosed(fatte, plurale(i.consegne.length, ...T.n.handoff))}</span>` : ''}</span></li>`
   }).join('')
   const item = b.item.length ? `<b class="num">${b.item.length}</b> ${T.stato.open}${numeri ? `: ${numeri}` : ''}${eLaCoda ? ` · <button type="button" class="collega"${azVai('coda')}>${T.bot.goQueue}</button>` : ''}${titoli ? `<ul class="righe">${titoli}${b.item.length > 4 ? `<li class="muto"><span></span><span>${T.bot.andMore(b.item.length - 4)}</span></li>` : ''}</ul>` : ''}` : `<span class="muto">${T.bot.noOpenItems}</span>`
 

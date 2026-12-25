@@ -20,8 +20,6 @@ The pictures on this page are mock-ups: the panel itself, on invented bots and p
 | **To do** | Your own list. Write a line and press Enter; it is linked to the chat you last wrote in, unless you pick another one or none. Each entry has its chat (a click opens it), when you added it, and buttons to edit (the text and the linked chat) and delete it. Drag a line (or its handle on the left; by touch, only the handle) to put it where you want; from the keyboard, focus the handle and press the up and down arrows. The order is saved at once. The menu of chats is grouped by bot, in the order of Orca's sidebar, with the six most recent open chats of each. Checked ones go under "Completed", which folds and can be cleared. The small list button on a chat in the recent messages, and on an item of the Queue, adds it here with its title and its chat. If the chat is closed later, the entry stays and says so. |
 | **Context** | Only with a state file that carries it (see "The optional state file"): bots and agents together, fullest context window first, with marks at 60% and 80%. Those the file has no number for are listed at the bottom with a dash. |
 
-On top of every view except Automations: the items you pinned, up to five, with their state, the last thing said in their chat and when they last changed. Pin an item with the pin button on it, in the Queue or on its bot's card. A pinned item stays when it is done, until you unpin it. These pins are Regia's own: pinning a chat's tab in Orca is something else, and Orca does not tell plugins which tabs are pinned.
-
 The line at the bottom of every view says how many agents there are, how many are working and, when there are any, how many ended with an error; the filters on top of the Office give the count for each state (working, waiting on you, in error) and show only those agents. Providers are shown by the mark of the CLI the agent runs where the vendor's rules allow it (the `>_` of Codex, the mark of Grok CLI), and by a plain shape with the provider's name written next to it otherwise (Claude, Gemini). The name of the CLI is in the tooltip, and on top of an agent's card in the Office when its CLI has no mark of its own ("Claude Code", "Gemini CLI", "OpenCode"); when it is not known, or a provider's agents run more than one, the provider's name stays. See "CLI marks" below.
 
 The header stays silent while everything arrives: a line appears only when a source stops answering. Long explanations sit behind "how to read this". A status bar item shows how many decisions wait ("Regia · 3 to decide · 1 today"). Regia does not notify you of a new question: Orca already does.
@@ -92,7 +90,7 @@ It asks Orca for six capabilities:
 | `agent:read` | hearing when an agent's status changes. The CLI is read on the plugin's own timer, so an event does not start a read of its own |
 | `workspace:write` | the click: show a workspace, focus a terminal, show the right sidebar. Nothing else is written |
 | `notifications:show` | the desktop notifications; a setting turns them off |
-| `storage:own` | remembering which waits and which failed runs you were already told about, after how long to remind you, which lanes you collapsed, which bot receives your choices, which paired servers you read, the items you pinned (title, state and chat), your to-do list, the colour template and how platform and model show, which choices were already sent, the teams corrected by hand in earlier versions and which bots were seen writing to each other |
+| `storage:own` | remembering which waits and which failed runs you were already told about, after how long to remind you, which lanes you collapsed, which bot receives your choices, which paired servers you read, your to-do list, the colour template and how platform and model show, which choices were already sent, the teams corrected by hand in earlier versions and which bots were seen writing to each other |
 | `settings:own` | reading the settings below |
 
 ### What it reads
@@ -325,7 +323,6 @@ orca plugin test . --json
 | `panel/automazioni.js` | the Automations view, and schedules in words |
 | `panel/espressioni.js` | the expressions of the Office's avatars: who has one, and how it is drawn |
 | `panel/effetti.js` | the fireworks and the flames of the Office |
-| `panel/cima.js` | the pinned items on top of the views |
 | `panel/todo.js` | the to-do list and its view |
 | `panel/trascina.js` | dragging the lines of the to-do list |
 | `panel/cassetto.js` | a value in the plugin's storage, read before it is ever written |

@@ -1182,31 +1182,15 @@ button.fin:hover { background: var(--pan2); }
 /* Quanti errori ci sono, sotto le figure di chi passa il lavoro a chi. */
 .errori-tot { margin: 8px 0 0; font-weight: 700; font-size: 12px; }
 
-/* ---------- in cima a ogni vista: gli item fissati (cima.js) ---------- */
-.cima { width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 12px; min-width: 0; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
-.cima:not(:empty) { padding-top: 12px; }
-@container app (min-width: 980px) { .cima { padding: 0 22px; } }
-.fissati ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 6px; }
-.fis { display: grid; grid-template-columns: minmax(0, 1fr) auto; border: 1px solid var(--riga); border-left: 3px solid var(--c, var(--riga)); background: var(--carta); min-width: 0; }
-.fis-r { display: grid; gap: 1px; padding: 5px 2px 5px 9px; min-width: 0; text-align: left; font-size: 11.5px; }
-button.fis-r:hover { background: var(--pan2); }
-.fis-1 { display: flex; gap: 0 9px; align-items: baseline; min-width: 0; white-space: nowrap; }
-.fis-1 .vivo { flex: none; color: var(--c); }
-.fis-t { color: var(--testo); font-weight: 700; font-size: 12.5px; }
-.fis-2 { color: var(--tenue); } .fis-2 .fis-d { color: var(--testo2); }
-.fis.sparito, .fis.sparito .c-fermo { --c: var(--tenue); } .fis.sparito { border-style: dashed; } .fis.sparito .fis-t { color: var(--tenue); text-decoration: line-through; }
-/* I tasti piccoli accanto a una riga: fissa, aggiungi alle cose da fare, modifica, elimina. */
+/* I tasti piccoli accanto a una riga: aggiungi alle cose da fare, modifica, elimina. */
 .atti { display: inline-flex; align-items: center; flex: none; }
 .atto { display: inline-grid; place-items: center; min-width: 24px; min-height: 24px; padding: 0 5px; color: var(--tenue); line-height: 1; vertical-align: middle; }
 .atto svg { width: 12px; height: 12px; fill: currentColor; shape-rendering: crispEdges; }
 .atto:hover { color: var(--menta); }
-.fissa svg { width: 14px; height: 14px; }
-.fissa[aria-pressed="true"], .fissa[aria-pressed="true"]:hover { background: var(--menta); color: var(--inchiostro); }
 .voce { grid-template-columns: minmax(0, 1fr) auto auto; }
 .dec-piede .atti { margin: -5px 0; align-self: center; }
 .dec-piede .atti + .va { margin-left: 0; }
 .dec-piede .atti { margin-left: auto; }
-.righe .atto { min-height: 18px; margin: -3px 0; }
 .posta li.conv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 4px; }
 .posta li.conv > .atto { align-self: start; margin-top: 2px; }
 

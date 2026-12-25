@@ -142,21 +142,6 @@ export const ZH_TW = {
   },
   schede: { overview: '總覽', queue: '佇列', flows: '流程', office: '辦公室', overlaps: '重疊', automations: '自動化', todo: '待辦', hierarchy: '階層' },
 
-  // On top of every view but the Automations: the recent chats and the pinned items.
-  cima: {
-    pinned: '釘選的項目',
-    pin: '釘選到 Regia 最上方',
-    unpin: '已釘選到 Regia 最上方，點一下取消',
-    done: '已完成',
-    canceled: '已取消',
-    gone: '已失效',
-    updated: (fa) => `${fa}更新`,
-    lastSaid: '最近說：',
-    nothingSaid: '這個對話還沒有回報，或已經關閉',
-    full: '最多釘選 5 個項目，請先取消釘選其中一個。',
-    notOpen: '這個項目或對話已經不在了。',
-    notSaved: '沒有儲存成功：外掛的儲存空間沒有回應，請再試一次。'
-  },
   todo: {
     title: '待辦',
     placeholder: '要做什麼？按 Enter 新增',
@@ -167,6 +152,8 @@ export const ZH_TW = {
     addFrom: '加入待辦',
     addedToast: '已加入待辦。',
     full: '待辦已滿，請先清除已完成的項目。',
+    notOpen: '這個項目或對話已經不在了。',
+    notSaved: '沒有儲存成功：外掛的儲存空間沒有回應，請再試一次。',
     added: (fa) => `${fa}新增`,
     linkGone: '已失效',
     edit: '編輯',

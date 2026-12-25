@@ -138,21 +138,6 @@ const TESTI = {
   },
   schede: { overview: 'Overview', queue: 'Queue', flows: 'Flows', office: 'Office', overlaps: 'Overlaps', automations: 'Automations', todo: 'To do', hierarchy: 'Hierarchy' },
 
-  // On top of every view but the Automations: the recent chats and the pinned items.
-  cima: {
-    pinned: 'Pinned items',
-    pin: 'Pin to the top of Regia',
-    unpin: 'Pinned to the top of Regia: click to unpin',
-    done: 'done',
-    canceled: 'canceled',
-    gone: 'no longer there',
-    updated: (fa) => `updated ${fa}`,
-    lastSaid: 'Last said: ',
-    nothingSaid: 'nothing said in its chat yet, or the chat is closed',
-    full: 'Five items are pinned already: unpin one first.',
-    notOpen: 'It is no longer there.',
-    notSaved: 'Not saved: the plugin storage does not answer. Try again.'
-  },
   todo: {
     title: 'To do',
     placeholder: 'What is there to do? Enter adds it',
@@ -163,6 +148,8 @@ const TESTI = {
     addFrom: 'Add to the to-do list',
     addedToast: 'Added to the to-do list.',
     full: 'The to-do list is full: clear the completed ones first.',
+    notOpen: 'It is no longer there.',
+    notSaved: 'Not saved: the plugin storage does not answer. Try again.',
     added: (fa) => `added ${fa}`,
     linkGone: 'chat closed',
     edit: 'Edit',

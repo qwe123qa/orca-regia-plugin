@@ -6,7 +6,6 @@ import { T } from './testi.js'
 import { avviaColori, sezioneColori } from './colors.js'
 import { sezioneModelli, PREF_MODELLI } from './models.js'
 import { cassetto } from './cassetto.js'
-import { aggiornaFissati, CHIAVE_FISSATI, cima, commuta, fissatiDa } from './cima.js'
 import { FESTA_ASPETTA_MS, FESTA_MS, finiti } from './effetti.js'
 import { sezioneEspressioni } from './espressioni.js'
 import * as TODO from './todo.js'
@@ -44,8 +43,7 @@ let vista = 'panoramica'
 const scelte = { scavalco: '', lista: false, scelto: '', tipo: '', fonte: '', auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, schedeBot: {}, mostra: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false }
 const CHIAVE_CHIUSE = 'coda.corsieChiuse'
 const CHIAVE_SCHEDE = 'panoramica.schedeBot'
-// Gli item fissati in cima e le cose da fare: solo nello storage del plugin (cassetto.js), montati in fondo.
-let fissati = null
+// Le cose da fare: solo nello storage del plugin (cassetto.js), montate in fondo.
 let todo = null
 // Piattaforma e modello sulle schede: mostrarli o no, in breve o per intero (models.js; nello storage del pannello).
 let prefModelli = { ...PREF_MODELLI }
@@ -233,10 +231,8 @@ function disegnaQuadro(quadro, ora) {
   )
   metti($('scr'), V.piede(quadro, ora), 'piede')
   const q = { ...senzaGuaste(quadro), prefModelli }
-  // In cima gli item fissati, in ogni vista tranne quella delle automazioni.
-  metti($('cima'), vista === 'automazioni' ? '' : cima(q, ora, { fissati: fissati?.valore }), 'cima')
   if (vista === 'ufficio' && !scelte.lista && !document.hidden) accendiFeste()
-  metti($('vista'), VISTE[vista](q, ora, { ...scelte, fissati: fissati?.valore ?? [], todo: todo?.valore ?? [], nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()], espressioni, feste: feste.inFesta }), 'vista')
+  metti($('vista'), VISTE[vista](q, ora, { ...scelte, todo: todo?.valore ?? [], nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()], espressioni, feste: feste.inFesta }), 'vista')
   // Un menu già toccato non segue più l'attributo `selected`: gli si dice qual è la chat scelta.
   for (const menu of document.querySelectorAll('[data-todo-chat]')) if (menu.value !== menu.dataset.sceltaDi) menu.value = menu.dataset.sceltaDi
   // La scheda della prova scelta sta sotto ogni vista: dal vivo finché gira, col registro quando è finita.
@@ -376,7 +372,6 @@ async function carica(nome = 'regia.quadro') {
     animazioni(quadro)
     muovi(prima, quadro)
     annotaFiniti(quadro)
-    if (fissati) void fissati.cambia((l) => aggiornaFissati(l, quadro))
     scelte.esiti = esitiVivi(scelte.esiti, quadro)
     disegna()
     lampeggia(quadro)
@@ -530,20 +525,7 @@ function ricordaSchede() {
   void api.storage?.set(CHIAVE_SCHEDE, scelte.schedeBot).catch(() => {})
 }
 
-// ---------- gli item fissati e le cose da fare ----------
-/** Fissa un item in cima, o lo toglie. */
-async function fissa(k) {
-  if (!fissati || !quadro) return
-  let esito = ''
-  const salvato = await fissati.cambia((lista) => {
-    const r = commuta(lista, V.nellaLingua(quadro), k)
-    esito = r.esito
-    return r.lista
-  })
-  if (!salvato) avviso(T.cima.notSaved)
-  else if (esito === 'pieno') avviso(T.cima.full)
-  else if (esito === 'manca') avviso(T.cima.notOpen)
-}
+// ---------- le cose da fare ----------
 const nuovoId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 async function aggiungiTodo(voce) {
   let entrata = false
@@ -552,12 +534,12 @@ async function aggiungiTodo(voce) {
     entrata = dopo !== l
     return dopo
   })
-  if (!salvato) avviso(T.cima.notSaved)
+  if (!salvato) avviso(T.todo.notSaved)
   else if (!entrata) avviso(T.todo.full)
   return salvato && entrata
 }
 /** Un tasto della vista «To do», o «aggiungi» da un'altra vista. Il testo resta qui: niente va al worker, ai log o a un bot. */
-const cambiaTodo = async (fai) => { if (!(await todo?.cambia(fai))) avviso(T.cima.notSaved) }
+const cambiaTodo = async (fai) => { if (!(await todo?.cambia(fai))) avviso(T.todo.notSaved) }
 async function faTodo(azione, id) {
   if (!todo || !quadro) return
   const cambia = cambiaTodo
@@ -581,7 +563,7 @@ async function faTodo(azione, id) {
     }
   } else if (azione === 'da-voce' || azione === 'da-chat') {
     const v = TODO.daAltrove(V.nellaLingua(quadro), azione.slice(3), id)
-    if (!v) avviso(T.cima.notOpen)
+    if (!v) avviso(T.todo.notOpen)
     else if (await aggiungiTodo(v)) avviso(T.todo.addedToast)
   } else if (azione === 'spunta') await cambia((l) => TODO.spunta(l, id, Date.now()))
   else if (azione === 'elimina') await cambia((l) => TODO.togli(l, id))
@@ -674,9 +656,7 @@ document.addEventListener('click', async (evento) => {
   if (!el) return
   const d = el.dataset
   nascondiFumetto()
-  if (d.fissa) {
-    await fissa(d.fissa)
-  } else if (d.todo) {
+  if (d.todo) {
     await faTodo(d.todo, d.id)
   } else if ('scelta' in d) {
     await scegli(d)
@@ -1040,10 +1020,9 @@ const sollecitoPref = {
 // La sezione «office»: le espressioni degli avatar sulla mappa.
 const sezEspressioni = await sezioneEspressioni({ storage: api.storage, cambiate: (v, daFuori) => { espressioni = v; disegna(); if (daFuori) prefs?.ridisegna() } })
 espressioni = sezEspressioni.vedi
-;[fissati, todo] = await Promise.all([
-  cassetto({ storage: api.storage, chiave: CHIAVE_FISSATI, pulisci: fissatiDa, cambiate: () => disegna() }),
-  cassetto({ storage: api.storage, chiave: TODO.CHIAVE_TODO, pulisci: TODO.todoDa, cambiate: () => disegna() })
-])
+todo = await cassetto({ storage: api.storage, chiave: TODO.CHIAVE_TODO, pulisci: TODO.todoDa, cambiate: () => disegna() })
+// Gli item fissati delle versioni di prima: non si leggono più, e si buttano.
+void api.storage?.delete?.('fissati')?.catch(() => {})
 prefs = montaPrefs({ tasto: $('prefs'), riquadro: $('pref-riquadro'), sezioni: [linguaPref, sollecitoPref, sezEspressioni.sezione, sezModelli.sezione, coloriPref] })
 
 // Il pannello si apre sempre sulla Panoramica: il diagramma dei flussi è la prima cosa che si vede.

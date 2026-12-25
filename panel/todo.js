@@ -1,7 +1,6 @@
 // Le cose da fare: un elenco di chi usa il pannello, ognuna col collegamento alla chat di cui parla. Sta solo nello storage del
 // plugin: il pannello lo legge e lo scrive da sé, il worker non lo vede, non finisce nei log e non arriva a nessun bot.
 import { T } from './testi.js'
-import { itemDi } from './cima.js'
 import { azApri, chatDi, e, fa, giornoOra, nomeBreve, titoloPulito } from './viste.js'
 
 export const CHIAVE_TODO = 'todo'
@@ -40,6 +39,18 @@ export function posa(lista, id, davanti) {
   if (altre.every((v, i) => v === aperte[i])) return lista
   return lista.map((v) => (v.fatta === null ? altre.shift() : v))
 }
+
+// ---------- da un item o da una chat ----------
+/** La chiave di un item: `<id del bot>:<uid>`. */
+export const chiaveItem = (b, i) => `${b.id}:${i.uid}`
+/** Il bot e l'item (se è ancora aperto) di una chiave. */
+export function itemDi(q, k) {
+  const b = q.bot.find((x) => String(k).startsWith(x.id + ':'))
+  return { b, i: b?.item.find((x) => chiaveItem(b, x) === String(k)) }
+}
+const LISTA = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 2h6v1H1zM1 5h6v1H1zM1 8h4v1H1zM8.5 6h1v2h2v1h-2v2h-1V9h-2V8h2z"/></svg>'
+/** Il tasto che mette tra le cose da fare una voce della coda (`voce`) o una chat (`chat`). */
+export const tastoDaFare = (tipo, id, titolo, dove = '') => (id ? `<button type="button" class="atto" data-todo="da-${tipo}" data-id="${e(id)}" data-k="todo-da:${dove}:${e(id)}" aria-label="${e(`${T.todo.addFrom}: ${titolo}`)}" title="${T.todo.addFrom}">${LISTA}</button>` : '')
 
 // ---------- le chat collegate ----------
 /** Dalla più recente. */
