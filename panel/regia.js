@@ -31,8 +31,8 @@ let quadro = null
 let prefs = null
 let vista = 'panoramica'
 // `aperte`: le voci della coda con la domanda aperta (per uid), così un ridisegno non le richiude.
-// Della coda: `filtro` («oggi», «decidere», «corso»), `progetto` (una corsia sola; undefined: tutte) e
-// `chiuse`, le corsie richiuse, che restano nello storage del plugin (storage:own) tra una volta e l'altra.
+// Della coda: `filtro` («oggi», «decidere», «corso», «previste»; vuoto: tutte) e `chiuse`, le corsie richiuse, che
+// restano nello storage del plugin (storage:own) tra una volta e l'altra.
 // Dell'Office: `lista` (l'elenco di schede al posto della mappa) e `scelto` (l'avatar con la scheda aperta).
 // Della sandbox: `prova`, l'id della prova di cui è aperta la scheda (da qualsiasi vista).
 // Della coda anche `esiti`: le scelte premute in questo pannello (copiate, in invio, non riuscite, cambiate), per
@@ -40,7 +40,7 @@ let vista = 'panoramica'
 // o la voce esce dalla coda.
 // Dell'Office anche `schedeBot`, le schede dei bot aperte o richiuse a mano (per id, nello storage del plugin: la chiave ha ancora il nome di quando stavano nella Overview), e `mostra`,
 // la scheda a cui si è appena arrivati dal diagramma.
-const scelte = { scavalco: '', lista: false, scelto: '', tipo: '', fonte: '', nuovi: false, auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, schedeBot: {}, mostra: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false }
+const scelte = { scavalco: '', lista: false, scelto: '', tipo: '', fonte: '', nuovi: false, auto: '', tutti: false, stato: '', aperte: [], filtro: '', chiuse: [], prova: '', esiti: {}, schedeBot: {}, mostra: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false }
 const CHIAVE_CHIUSE = 'coda.corsieChiuse'
 const CHIAVE_SCHEDE = 'panoramica.schedeBot'
 // Le cose da fare: solo nello storage del plugin (todo.js: `cassettoTodo`), montate in fondo.
@@ -434,7 +434,6 @@ function vai(dove) {
   if (dove === 'coda') {
     vista = 'coda'
     scelte.filtro = ''
-    scelte.progetto = undefined
     disegna()
     scrollTo({ top: 0, behavior: fermo ? 'auto' : 'smooth' })
     const cima = $('decidi')
@@ -745,9 +744,7 @@ document.addEventListener('click', async (evento) => {
     scelte.lista = Boolean(d.ufficioLista)
     disegna()
   } else if ('filtroCoda' in d) {
-    // «all» toglie anche il progetto; gli altri filtri si sommano alla corsia scelta.
     scelte.filtro = d.filtroCoda
-    if (!d.filtroCoda) scelte.progetto = undefined
     disegna()
   } else if ('corsia' in d) {
     scelte.chiuse = scelte.chiuse.includes(d.corsia) ? scelte.chiuse.filter((p) => p !== d.corsia) : [...scelte.chiuse, d.corsia]
@@ -799,7 +796,6 @@ document.addEventListener('click', async (evento) => {
   }
 })
 
-// Il filtro per progetto è un menu: una corsia sola, oppure tutte.
 // Il menu «Send choices to» della Queue: il bot che riceve le scelte, salvato dal worker nello storage del
 // plugin. Cambiarlo non manda niente; se il worker lo rifiuta, il menu torna com'era e lo si dice.
 document.addEventListener('change', async (evento) => {
@@ -816,13 +812,6 @@ document.addEventListener('change', async (evento) => {
   else avviso(T.coda.menuFailed(V.motivo(r?.errore) || T.pannello.errorWord))
   // Il menu si ridisegna sempre: col bot nuovo, o con quello di prima se non è cambiato.
   ultimo.vista = ''
-  disegna()
-})
-
-document.addEventListener('change', (evento) => {
-  const el = evento.target instanceof HTMLSelectElement && 'filtroProgetto' in evento.target.dataset ? evento.target : null
-  if (!el) return
-  scelte.progetto = el.value === '·tutti' ? undefined : el.value
   disegna()
 })
 

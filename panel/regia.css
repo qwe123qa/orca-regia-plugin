@@ -475,7 +475,7 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .filtri-coda button, .scegli select { border: 1px solid var(--riga); padding: 2px 8px; color: var(--tenue); background: none; white-space: nowrap; line-height: 1.45; }
 .filtri-coda button b { color: var(--testo); font-weight: 600; margin-left: 2px; }
 .filtri-coda button:hover, .scegli select:hover { color: var(--testo); border-color: var(--menta2); }
-.filtri-coda button[aria-pressed="true"], .scegli select.scelto { border-color: var(--menta); color: var(--menta); }
+.filtri-coda button[aria-pressed="true"] { border-color: var(--menta); color: var(--menta); }
 .scegli { position: relative; display: inline-flex; min-width: 0; }
 .scegli select { appearance: none; -webkit-appearance: none; border-radius: 0; font: inherit; padding-right: 22px; max-width: 100%; cursor: pointer; text-overflow: ellipsis; }
 .scegli::after { content: "▾"; position: absolute; right: 7px; top: 50%; transform: translateY(-50%); color: var(--tenue); pointer-events: none; }

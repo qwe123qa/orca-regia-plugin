@@ -4997,3 +4997,30 @@ test('to do: when a change is not saved the list goes back to what the storage h
   assert.deepEqual(await Promise.all([c.cambia((l: any) => D.riscrivi(l, 'a', 'lost')), via()]), [false, true])
   assert.deepEqual([dati.todo.map((v: any) => v.testo), testi()], [['new'], ['new']])
 })
+
+test('the queue under its title has only «all»: the four numbers filter, and a lane or bot picked in an older version hides nothing', async () => {
+  const [viste, testi]: string[] = ['../panel/viste.js', '../panel/testi.js']
+  const V = await import(viste), { impostaLingua } = await import(testi)
+  const fila = (h: string) => /<div class="filtri-coda">(.*?)<\/div>/.exec(h)![1]
+  const righe = (h: string) => h.match(/<li class="voce /g)?.length ?? 0
+  // The queue of every bot, and the one of a single bot, whose lanes are projects.
+  for (const q of [quadro(), quadro({ codaBot: 'Atlas' })]) {
+    const n = q.coda.voci.length, tutto = V.coda(q, NOW) as string
+    assert.equal(fila(tutto), `<button type="button" data-filtro-coda="" data-k="filtro:tutto" aria-pressed="true">all <b class="num">${n}</b></button>`)
+    assert.ok(!tutto.includes('data-filtro-progetto'))
+    assert.equal(V.coda(q, NOW, { progetto: q.coda.progetti[0] }), tutto)
+    assert.equal(righe(tutto), n)
+    for (const [filtro, passa] of [['oggi', (v: any) => v.oggi], ['decidere', (v: any) => v.stato === 'needs_you'], ['corso', (v: any) => v.stato === 'in_progress'], ['previste', (v: any) => v.stato === 'planned']] as const) {
+      const h = V.coda(q, NOW, { filtro }) as string
+      assert.equal(righe(h), q.coda.voci.filter(passa).length, filtro)
+      // Pressed: a second click clears it, and so does «all», which is not pressed meanwhile.
+      assert.ok(h.includes(`data-filtro-coda="" data-k="conto:${filtro}" aria-pressed="true"`) && fila(h).includes('data-filtro-coda="" data-k="filtro:tutto" aria-pressed="false"'))
+    }
+  }
+  try {
+    impostaLingua('zh-TW')
+    assert.ok(fila(V.coda(quadro(), NOW)).includes('>全部 <b'))
+  } finally {
+    impostaLingua('en')
+  }
+})

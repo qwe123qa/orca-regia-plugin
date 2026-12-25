@@ -321,8 +321,6 @@ const TESTI = {
     botNothingPending: (bot) => `${bot} has nothing pending for you.`,
     bot: 'bot',
     project: 'project',
-    labelBot: 'Bot',
-    labelProject: 'Project',
     theBot: 'the bot',
     // The buttons of a question's options. `bot` is the bot that receives choices (the «Send choices to» menu);
     // `chi` is the bot whose chat a click opens when nothing is sent.
@@ -359,10 +357,7 @@ const TESTI = {
     itShowsUp: 'it shows up here',
     botPutsIt: (bot) => `${bot} puts it here`,
     all: 'all',
-    filtersLabel: 'Queue filters',
-    allOf: (cosa) => `all ${cosa}s`,
     nOf: (a, b) => `${a} of ${b}`,
-    inLane: (nome) => ` in ${nome}`,
     showWhole: 'show the whole queue',
     decideNow: 'Decide now',
     wholeBy: (cosa) => `The whole queue, by ${cosa}`,
