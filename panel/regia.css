@@ -461,7 +461,7 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .sola-lettura { margin-top: 8px; font-size: 11px; }
 
 /* I tre contatori: numeri grandi, senza cornici in più. Si premono, e filtrano le corsie. */
-.conti { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 22px; }
+.conti { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 22px; }
 .conto-coda { display: grid; gap: 3px; padding: 9px 10px 8px; border: 1px solid var(--riga); background: var(--carta); min-width: 0; }
 .conto-coda b { font-size: 26px; line-height: 1; font-weight: 700; color: var(--c); }
 .conto-coda span { font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -901,7 +901,7 @@ main { padding-top: 18px; }
 .dec.con-tasti:hover .dec-piede .va, .dec.con-tasti:focus-within .dec-piede .va { visibility: visible; }
 .dec-piede .muto { color: var(--tenue); }
 .sola-lettura { margin-top: 12px; color: var(--tenue); }
-/* I tre contatori: il numero è il titolo, l'etichetta la nota. */
+/* I quattro contatori: il numero è il titolo, l'etichetta la nota. */
 .conti { margin-bottom: 4px; }
 .conto-coda { padding: 12px 12px 10px; }
 .conto-coda b { font-size: 30px; }
@@ -1046,6 +1046,11 @@ html.light .scheda-prova.acceso { box-shadow: 0 0 0 1px var(--menta) inset, 0 -8
   /* Nel pannello stretto «N in sandbox · N blocked» va a capo, sotto gli altri conteggi, per intero. */
 }
 
+/* I quattro contatori restano su una riga: le etichette inglesi, più lunghe, si stringono invece di tagliarsi. */
+@container app (max-width: 480px) {
+  .conti { gap: 6px; } .conto-coda { padding-left: 7px; padding-right: 7px; }
+  .conto-coda span:lang(en) { font-size: 9.5px; letter-spacing: 0; }
+}
 /* Con cinque viste, nel pannello stretto il numero resta solo dove c'è da guardare. */
 @container app (max-width: 460px) {
   .viste button:not(.amb) .conta { display: none; }
@@ -1053,7 +1058,7 @@ html.light .scheda-prova.acceso { box-shadow: 0 0 0 1px var(--menta) inset, 0 -8
 @container app (max-width: 350px) {
   .viste button:not(.amb) .conta { display: none; }
   .viste { letter-spacing: 0.02em; gap: 3px; font-size: 11px; }
-  .conto-coda b { font-size: 22px; } .conto-coda { padding: 8px 8px 7px; }
+  .conto-coda b { font-size: 22px; } .conto-coda { padding: 8px 6px 7px; } .conto-coda span:lang(en) { white-space: normal; }
   .pfp { --lato: 48px; } .bot-testa .pfp { --lato: 52px; }
   .stat .lungo { display: none; }
   main { padding-left: 10px; padding-right: 10px; }
