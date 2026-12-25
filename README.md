@@ -33,6 +33,7 @@ Orca answers with what the plugin would be granted and a command to approve it: 
 Also:
 
 - **Unread and status bar**: answers you have not read are counted in the Overview, in the line at the bottom of the panel and in Orca's status bar, next to what waits for your decision.
+- **Commands and shortcuts**: Orca's command palette has "Regia Office: show the Overview", and the same for the Queue, the Office, the To do list and the Automations. Each opens the panel on that view. You can give each a key in Orca's settings, under Shortcuts; none is set for you.
 - **Fire and fireworks**: the Office sets off fireworks when an item is done, and its rooms catch fire with three errors or more at once. Both can be turned off in **preferences**, where a button tests the fire for 5 seconds.
 
 | | |

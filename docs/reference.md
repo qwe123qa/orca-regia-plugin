@@ -26,6 +26,8 @@ The line at the bottom of every view says how many agents there are, how many ar
 
 The header stays silent while everything arrives: a line appears only when a source stops answering. Long explanations sit behind "how to read this". A status bar item shows how many decisions wait ("Regia Office · 3 to decide · 1 today · 2 unread") and how many conversations have an answer you have not read. Unread messages never change its colour and never notify. Regia Office does not notify you of a new question: Orca already does.
 
+Five commands in Orca's command palette open the panel on one view, whether it was closed, on another view or already there: "Regia Office: show the Overview", "… the Queue", "… the Office", "… the To do list" and "… the Automations". They have no default key: set one in Orca's settings, under Shortcuts. "Regia Office: show the panel" is still there and shows or hides the right sidebar. When you run one of the five, the plugin runs two more commands of the Orca CLI, and only then: `orca plugin list`, to know its own key, and `orca plugin open <key> --panel regia`.
+
 It sends two notifications of its own, each once, also across a restart:
 
 - **Something has waited on you for too long** (30 minutes; 10, 60 or off in the **preferences** box): it names the bot, the matter and how long it has waited. The status bar item turns red, with the longest wait, until nothing is past that time. A thing you answered that waits again is a new wait.

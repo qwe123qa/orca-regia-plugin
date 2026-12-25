@@ -2473,6 +2473,12 @@ function schedaAgente(a, stanza, dati) {
     <p class="azioni">${va}</p></aside>`
 }
 
+// ---------- la vista chiesta da un comando di Orca ----------
+/** Le viste che un comando può aprire. */
+export const VISTE_COMANDI = ['panoramica', 'coda', 'ufficio', 'todo', 'automazioni']
+/** La vista di una risposta di `regia.vista`; null se non ce n'è una o se non è tra quelle. */
+export const vistaDa = (risposta) => (VISTE_COMANDI.includes(risposta?.vista) ? risposta.vista : null)
+
 // ---------- Incroci ----------
 export function incroci(q) {
   if (!q.fonti.incrociDisponibili) {

@@ -73,6 +73,31 @@
         "id": "show",
         "title": "Regia Office: show the panel",
         "when": "global"
+      },
+      {
+        "id": "show-overview",
+        "title": "Regia Office: show the Overview",
+        "when": "global"
+      },
+      {
+        "id": "show-queue",
+        "title": "Regia Office: show the Queue",
+        "when": "global"
+      },
+      {
+        "id": "show-office",
+        "title": "Regia Office: show the Office",
+        "when": "global"
+      },
+      {
+        "id": "show-todo",
+        "title": "Regia Office: show the To do list",
+        "when": "global"
+      },
+      {
+        "id": "show-automations",
+        "title": "Regia Office: show the Automations",
+        "when": "global"
       }
     ],
     "statusBarItems": [

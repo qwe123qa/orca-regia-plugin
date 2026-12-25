@@ -609,6 +609,12 @@ export type Quadro = {
   zone: { percorso: string; agenti: { agente: string; progetto: string; stato: string }[] }[]
 }
 
+/** Le viste che un comando di Orca può aprire (le stesse di `VISTE_COMANDI` in panel/viste.js). */
+export type VistaComando = 'panoramica' | 'coda' | 'ufficio' | 'todo' | 'automazioni'
+
+/** I comandi che aprono il pannello su una sua vista, come nel manifest: l'id del comando e la vista. */
+export const COMANDI_VISTE: Readonly<Record<string, VistaComando>> = { 'show-overview': 'panoramica', 'show-queue': 'coda', 'show-office': 'ufficio', 'show-todo': 'todo', 'show-automations': 'automazioni' }
+
 declare module 'orca' {
   interface PluginRequests {
     /** L'ultimo quadro; il primo giro parte se non ce n'è ancora uno. */
@@ -634,6 +640,8 @@ declare module 'orca' {
     'regia.sollecito': { input: { minuti: number }; output: { sollecitoMinuti: number } | { errore: string } }
     /** La scheda delle automazioni è stata guardata: i giri falliti che il quadro di `fino` contava non sono più nuovi. */
     'regia.automazioniViste': { input: { fino: number }; output: { falliteNuove: number } }
+    /** La vista chiesta da un comando di Orca, una volta sola: chi la chiede la prende. Null: nessuna, o è scaduta. */
+    'regia.vista': { output: { vista: VistaComando | null } }
     /** I team e la gerarchia di adesso, come nel quadro. Non scrive niente. */
     'regia.gerarchia.leggi': { output: { team: Team[]; gerarchia: Gerarchia | null; violazioni: Violazione[] } }
     /** Salva la gerarchia del costruttore nello storage del plugin (`null`: la toglie). Non manda niente a nessun bot. */
@@ -649,5 +657,7 @@ declare module 'orca' {
   interface PluginPanelEvents {
     /** Il quadro è cambiato: il pannello lo richiede con regia.quadro. */
     'regia.cambiato': { quando: number }
+    /** Un comando ha chiesto una vista: il pannello la prende con regia.vista. */
+    'regia.vista': { quando: number }
   }
 }

@@ -11,6 +11,8 @@ import { impostazioniDa, NEUTRE, NOME, type Opzioni } from './opzioni'
 import { falliteNuove, finita, sollecita, statoFalliteDa, testoFallite, testoSollecito } from './promemoria'
 import { parole } from './testi'
 import { avvia, conNonLetti, deactivate, GIRO_A_RIPOSO_MS, GIRO_CLI_MS } from './worker'
+import { COMANDI_VISTE } from './protocol'
+import { vistaDa, VISTE_COMANDI } from '../panel/viste.js'
 
 const NOW = Date.UTC(2026, 5, 10, 12, 0, 0)
 const con = (o: Partial<Opzioni>): Opzioni => ({ ...NEUTRE, ...o })
@@ -264,13 +266,15 @@ function checked<W extends { request: (...a: any[]) => Promise<any> }>(worker: W
   return worker
 }
 
+const COMANDI_MANIFEST = ['show', 'show-overview', 'show-queue', 'show-office', 'show-todo', 'show-automations']
+
 async function monta(f: Finte, settings: Record<string, unknown> = {}, storage: Record<string, any> = {}) {
   const host = mockHost({
     results: { 'workspace.list': { workspaces: [], truncated: false }, 'terminal.focus': { focused: true }, 'workspace.open': { opened: true }, 'commands.run': { ran: true }, 'notifications.show': { delivered: true }, 'statusBar.update': { ok: true } },
     settings,
     storage
   })
-  const worker = await mountWorker({ default: (orca) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+  const worker = await mountWorker({ default: (orca) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: COMANDI_MANIFEST })
   attivo = worker
   return { host, worker: checked(worker) }
 }
@@ -864,7 +868,7 @@ test('worker: the pause runs from the end of a slow round, and an Orca event add
   let trattieni: Promise<void> | undefined
   const host = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false }, 'statusBar.update': { ok: true }, 'notifications.show': { delivered: true } } })
   const lento = (orca: any) => avvia({ ...orca, settings: { ...orca.settings, get: async (chiave: string) => (await trattieni, orca.settings.get(chiave)) } }, f.dip)
-  const worker = await mountWorker({ default: lento, deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+  const worker = await mountWorker({ default: lento, deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: COMANDI_MANIFEST })
   attivo = worker
   const evento = () => worker.emit('agent.status.changed', { workspaceId: null, paneKey: 'p1', state: 'working', receivedAt: ora })
   // A panel is open. The first round took many seconds, and the next one is still a whole pause away.
@@ -1287,7 +1291,7 @@ test('a click on something of a server opens it on that server, or opens nothing
   const workspaces = [{ id: 'qui', kind: 'folder', name: 'x', path: f.casa, branch: null, hostId: 'local' }, { id: 'sul-server', kind: 'folder', name: 'x', path: f.casa, branch: null, hostId: 'runtime:hub-id' }]
   const monta2 = async (elenco: unknown[], storage: Record<string, unknown>) => {
     const host = mockHost({ results: { 'workspace.list': { workspaces: elenco, truncated: false }, 'terminal.focus': { focused: false }, 'workspace.open': { opened: true }, 'commands.run': { ran: true }, 'notifications.show': { delivered: true }, 'statusBar.update': { ok: true } }, settings: {}, storage })
-    const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+    const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: COMANDI_MANIFEST })
     attivo = worker
     return { host, worker: checked(worker) }
   }
@@ -1338,7 +1342,7 @@ test('a click on something of a server opens it on that server, or opens nothing
 test('the mark of a paired server sits next to every bot and agent that lives on one, and nowhere else', async () => {
   const f = dueComputer()
   const host = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false }, 'terminal.focus': { focused: false }, 'workspace.open': { opened: true }, 'commands.run': { ran: true }, 'notifications.show': { delivered: true }, 'statusBar.update': { ok: true } }, settings: {}, storage: letti('hub') })
-  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: COMANDI_MANIFEST })
   attivo = worker
   const q = await checked(worker).request('regia.aggiorna')
   const V = await import('../panel/viste.js')
@@ -1390,7 +1394,7 @@ async function montaApri(apri: (id: string) => unknown, f: ReturnType<typeof due
     settings: {},
     storage: letti('hub')
   })
-  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: COMANDI_MANIFEST })
   attivo = worker
   return { worker, aperti }
 }
@@ -1563,7 +1567,7 @@ test('when workspace.list omits paired-server tabs, a click opens the remote wor
     settings: {},
     storage: letti('hub')
   })
-  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: COMANDI_MANIFEST })
   attivo = worker
   const q = await worker.request('regia.aggiorna')
   const lui = q.bot.find((b: any) => b.nome === 'Quill')
@@ -1916,7 +1920,9 @@ test('the manifest adds nothing to what 0.8.4 contributed: same capabilities, ex
   assert.deepEqual(m.capabilities.map((c: { kind: string }) => c.kind).sort(), ['agent:read', 'notifications:show', 'settings:own', 'storage:own', 'workspace:read', 'workspace:write'])
   assert.deepEqual(m.contributes.settings.map((x: { key: string }) => x.key), ['queueBot', 'titleFormat', 'laneOrder', 'animations', 'notifications', 'refreshSeconds', 'expectedBots', 'stateFile', 'orcaCli'])
   assert.deepEqual(Object.keys(m.contributes).sort(), ['commands', 'events', 'panels', 'settings', 'statusBarItems'])
-  assert.deepEqual(m.contributes.commands.map((x: { id: string }) => x.id), ['show'])
+  assert.deepEqual(m.contributes.commands.map((x: { id: string }) => x.id), COMANDI_MANIFEST)
+  // No default shortcut: the person picks the keys in Orca's settings.
+  assert.equal(m.contributes.keybindings, undefined)
   // Nothing is left of the command that switched chat.
   assert.ok(!/previous'|chatDiPrima/.test(readFileSync(new URL('./worker.ts', import.meta.url), 'utf8')))
 })
@@ -2957,7 +2963,7 @@ test('a click on a worker that is a chat opens that chat through its bot; when i
     results: { 'workspace.list': { workspaces: [{ id: 'shop', kind: 'worktree', name: 'main', path: '/code/shop', branch: 'main', hostId: 'local' }], truncated: false }, 'terminal.focus': () => ({ focused }), 'workspace.open': { opened: true }, 'commands.run': { ran: true }, 'notifications.show': { delivered: true }, 'statusBar.update': { ok: true } },
     settings: {}, storage: {}
   })
-  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: COMANDI_MANIFEST })
   attivo = worker
   await worker.request('regia.aggiorna')
   const clic = { ...chat.apri, bot: ATLAS }
@@ -3083,7 +3089,7 @@ test('fresh install: the worker sets the unread starting point once, and neither
       delete: async (k: string) => void delete dati[k]
     }
     const host = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false }, 'notifications.show': { delivered: true }, 'statusBar.update': { ok: true } } })
-    const worker = await mountWorker({ default: (orca: any) => avvia(Object.create(orca, { storage: { value: storage } }), f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+    const worker = await mountWorker({ default: (orca: any) => avvia(Object.create(orca, { storage: { value: storage } }), f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: COMANDI_MANIFEST })
     attivo = worker
     return { ...st, st, giro: async () => (await checked(worker).request('regia.aggiorna')) as any, chiudi: () => worker.deactivate() }
   }
@@ -3155,7 +3161,7 @@ test('the unread count is one: status bar, line at the bottom and Overview; it g
     const f = finte(), dati = structuredClone(iniziali), ascolta: ((c: { key: string }) => void)[] = []
     const storage = { get: async (k: string) => structuredClone(dati[k] ?? null), set: async (k: string, x: unknown) => void (dati[k] = structuredClone(x)), delete: async (k: string) => void delete dati[k], onDidChange: (fn: any) => (ascolta.push(fn), { dispose() {} }) }
     const host = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false }, 'notifications.show': { delivered: true }, 'statusBar.update': { ok: true } } })
-    const worker = await mountWorker({ default: (orca: any) => avvia(Object.create(orca, { storage: { value: storage } }), f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+    const worker = await mountWorker({ default: (orca: any) => avvia(Object.create(orca, { storage: { value: storage } }), f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: COMANDI_MANIFEST })
     attivo = worker
     const q = (await checked(worker).request('regia.aggiorna')) as any
     const scrivi = async (letti: unknown) => {
@@ -3852,7 +3858,7 @@ test('worker: when it cannot write down that it has reminded, it does not remind
   void host
   await worker.deactivate()
   const f = finte(), m = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false }, 'statusBar.update': { ok: true }, 'notifications.show': { delivered: true } } })
-  const w = await mountWorker({ default: (orca: any) => avvia({ ...orca, storage: { ...orca.storage, get: async () => null, set: async () => { throw new Error('disk full') } } }, f.dip), deactivate }, { host: m, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+  const w = await mountWorker({ default: (orca: any) => avvia({ ...orca, storage: { ...orca.storage, get: async () => null, set: async () => { throw new Error('disk full') } } }, f.dip), deactivate }, { host: m, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: COMANDI_MANIFEST })
   attivo = w
   const q = (await w.request('regia.aggiorna')) as any
   assert.ok(q.sollecito, 'the colour does not need the storage')
@@ -5027,4 +5033,71 @@ test('teams: only an Orca group chat makes one; mail, shared projects, servers a
   assert.deepEqual(proponiTeam([]), [])
   // The worker neither reads nor writes the saved links.
   assert.ok(!/get\([^)]*legami|CHIAVE_LEGAMI|unisciLegami/i.test(readFileSync(new URL('./worker.ts', import.meta.url), 'utf8')))
+})
+
+// ---------- the commands that open the panel on a view ----------
+
+/** A CLI that answers `plugin list` and `plugin open`; everything else as the demo does. */
+function conPlugin(aperto: () => string, plugins: unknown[] = [{ pluginKey: 'acme.other', status: 'running' }, { pluginKey: 'old.regia-office', status: 'disabled' }, { pluginKey: 'local.regia-office', status: 'running' }]) {
+  const f = finte(), prima = f.dip.lancia, aperture: string[][] = []
+  f.dip.lancia = async (eseguibile, argomenti, scadenza) => {
+    if (argomenti[0] !== 'plugin') return prima(eseguibile, argomenti, scadenza)
+    if (argomenti[1] === 'list') return JSON.stringify({ ok: true, result: { plugins } })
+    aperture.push(argomenti)
+    return aperto()
+  }
+  return { f, aperture }
+}
+const APERTO = () => JSON.stringify({ ok: true, result: {} })
+
+test('each of the five commands opens the panel and hands over its own view, once', async () => {
+  const { f, aperture } = conPlugin(APERTO)
+  const { host, worker } = await monta(f)
+  const attese = { 'show-overview': 'panoramica', 'show-queue': 'coda', 'show-office': 'ufficio', 'show-todo': 'todo', 'show-automations': 'automazioni' }
+  assert.deepEqual(COMANDI_VISTE, attese)
+  for (const [comando, vista] of Object.entries(attese)) {
+    assert.match(String(await worker.command(comando)), /right sidebar/)
+    assert.deepEqual(aperture.at(-1), ['plugin', 'open', 'local.regia-office', '--panel', 'regia', '--json'])
+    // An open panel hears the event and asks; the view is handed over once, so a later opening starts on the Overview.
+    assert.equal(worker.posts.filter((p) => p.event === 'regia.vista').length, aperture.length)
+    assert.deepEqual(await worker.request('regia.vista'), { vista })
+    assert.deepEqual(await worker.request('regia.vista'), { vista: null })
+  }
+  assert.equal(aperture.length, 5)
+  // Never the toggle, which would close a sidebar that is already open.
+  assert.equal(host.callsOf('commands.run').length, 0)
+  await assert.rejects(async () => worker.command('show-hierarchy'))
+})
+
+test('a panel that starts while the command opens it already finds its view', async () => {
+  let vista: unknown
+  let worker: any
+  const { f } = conPlugin(APERTO)
+  const lancia = f.dip.lancia
+  f.dip.lancia = async (e, a, s) => {
+    if (a[1] === 'open') vista = await worker.request('regia.vista')
+    return lancia(e, a, s)
+  }
+  worker = (await monta(f)).worker
+  await worker.command('show-queue')
+  assert.deepEqual(vista, { vista: 'coda' })
+  // The event that follows finds nothing more: the panel stays where it is.
+  assert.deepEqual(await worker.request('regia.vista'), { vista: null })
+})
+
+test('when Orca does not open the panel the command says why, and no view is left waiting', async () => {
+  for (const [aperto, plugins] of [[() => JSON.stringify({ ok: false, error: { message: 'no window' } }), undefined], [() => { throw new Error('no window') }, undefined], [APERTO, []]] as const) {
+    const { f } = conPlugin(aperto as () => string, plugins as unknown as unknown[] | undefined)
+    const { worker } = await monta(f)
+    assert.match(String(await worker.command('show-todo')), /^Cannot open the sidebar: .*(no window|as running)/)
+    assert.deepEqual(await worker.request('regia.vista'), { vista: null })
+    assert.equal(worker.posts.filter((p) => p.event === 'regia.vista').length, 0)
+    await worker.deactivate()
+  }
+})
+
+test('the panel takes only the five views of the commands', () => {
+  assert.deepEqual(VISTE_COMANDI, Object.values(COMANDI_VISTE))
+  for (const vista of VISTE_COMANDI) assert.equal(vistaDa({ vista }), vista)
+  for (const x of [{ vista: 'gerarchia' }, { vista: 'constructor' }, { vista: '' }, { vista: null }, {}, null, undefined]) assert.equal(vistaDa(x), null)
 })

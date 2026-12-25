@@ -874,6 +874,15 @@ api.plugin.on('regia.cambiato', () => {
   if (nascosta) arretrato = true
   else void carica()
 })
+// Un comando di Orca («show the Queue») porta a una vista. Vale anche a pagina nascosta: la si trova al ritorno.
+async function prendiVista() {
+  const chiesta = V.vistaDa(await api.plugin.request('regia.vista').catch(() => null))
+  if (!chiesta) return
+  vista = chiesta
+  disegna()
+  scrollTo(0, 0)
+}
+api.plugin.on('regia.vista', () => void prendiVista())
 
 // Come nella prova 2: l'orologio in fondo. Il segno di chi lavora che gira (/ - \ |) lo fa il CSS (`.gira`), e
 // con prefers-reduced-motion resta fermo.
@@ -1028,5 +1037,6 @@ letti = await cassetto({ storage: api.storage, chiave: V.CHIAVE_LETTI, pulisci: 
 for (const vecchia of ['fissati', 'scelte.bot', 'scelte.inviate']) void api.storage?.delete?.(vecchia)?.catch(() => {})
 prefs = montaPrefs({ tasto: $('prefs'), riquadro: $('pref-riquadro'), sezioni: [linguaPref, sollecitoPref, sezEspressioni.sezione, sezModelli.sezione, coloriPref] })
 
-// Il pannello si apre sempre sulla Panoramica: il diagramma dei flussi è la prima cosa che si vede.
+// Il pannello si apre sulla Panoramica: il diagramma dei flussi è la prima cosa che si vede. Se l'ha aperto un comando, sulla sua vista.
+await prendiVista()
 await carica()

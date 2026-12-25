@@ -19,11 +19,14 @@ import { CHIAVE_LETTI, lettiAlGiro, lettiDa, nonLetti, type Letti } from '../pan
 import { EDIZIONE } from './edizione'
 import { impostazioniDa, NOME, type Impostazioni } from './opzioni'
 import { parole } from './testi'
-import type { AnteprimaRegole, Bersaglio, EsitoRegola, Gerarchia, LinguaPannello, LinguaScelta, Prova, Quadro, ServerDiBot, ServerScelto, Team } from './protocol'
+import { COMANDI_VISTE } from './protocol'
+import type { AnteprimaRegole, Bersaglio, EsitoRegola, Gerarchia, LinguaPannello, LinguaScelta, Prova, Quadro, ServerDiBot, ServerScelto, Team, VistaComando } from './protocol'
 
 /** L'id della voce nella barra di stato e quello del comando, come nel manifest. */
 const VOCE = EDIZIONE.voce ?? 'status'
 const COMANDO = EDIZIONE.comando ?? 'show'
+/** Quanto resta valida una vista chiesta da un comando, se nessun pannello la prende. */
+const VISTA_VALE_MS = 15_000
 /** Le impostazioni del manifest, per chiave. */
 const CHIAVI: readonly string[] = EDIZIONE.chiavi ?? ['queueBot', 'titleFormat', 'laneOrder', 'animations', 'refreshSeconds', 'notifications', 'expectedBots', 'stateFile', 'orcaCli']
 const PRIMO_GIRO_MS = 1500
@@ -1150,6 +1153,38 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
       return parole(await linguaWorker()).barraNonSiApre(messaggio(e))
     }
   })
+
+  // I comandi che portano a una vista. `sidebar.right.toggle` chiuderebbe una barra già aperta: qui si passa da `orca plugin
+  // open`, che mostra il pannello comunque sia messo. La vista si segna prima di aprire, così un pannello che nasce adesso la
+  // trova; a quello già aperto lo dice l'evento. Il primo che la chiede la prende, e dopo non vale più.
+  let vistaChiesta: { vista: VistaComando; scade: number } | null = null
+  orca.panels.handle('regia.vista', () => {
+    const v = vistaChiesta
+    vistaChiesta = null
+    return { vista: v && dip.adesso() < v.scade ? v.vista : null }
+  })
+  const apriVista = async (vista: VistaComando): Promise<string> => {
+    const mia = (vistaChiesta = { vista, scade: dip.adesso() + VISTA_VALE_MS })
+    try {
+      const eseguibile = eseguibileBuono(dip, (await leggiImpostazioni()).orca, memoria)
+      const chiedi = async (argomenti: string[]): Promise<any> => {
+        const dati = JSON.parse(await dip.lancia(eseguibile, [...argomenti, '--json']))
+        if (!dati?.ok) throw new Error(String(dati?.error?.message ?? dati?.error?.code ?? 'Orca refused'))
+        return dati.result
+      }
+      // La chiave del plugin cambia con chi l'ha pubblicato (`local.` per una cartella): la sa solo Orca.
+      const chiave = (await chiedi(['plugin', 'list']))?.plugins?.find((p: any) => p?.status === 'running' && /^[a-z0-9-]+\.regia-office$/.test(p.pluginKey))?.pluginKey
+      if (!chiave) throw new Error('Orca does not list this plugin as running')
+      await chiedi(['plugin', 'open', chiave, '--panel', 'regia'])
+      if (vistaChiesta === mia) mia.scade = dip.adesso() + VISTA_VALE_MS
+      orca.panels.post('regia.vista', { quando: dip.adesso() })
+      return parole(await linguaWorker()).nellaBarraDestra(EDIZIONE.plugin ?? NOME)
+    } catch (e) {
+      if (vistaChiesta === mia) vistaChiesta = null
+      return parole(await linguaWorker()).barraNonSiApre(messaggio(e))
+    }
+  }
+  if (!EDIZIONE.comando) for (const [id, vista] of Object.entries(COMANDI_VISTE)) orca.commands.register(id, () => apriVista(vista))
 
   for (const evento of ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'] as const) {
     orca.events.on(evento, () => daEvento())
