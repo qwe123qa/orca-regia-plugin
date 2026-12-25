@@ -41,20 +41,80 @@ export function finiti(visti, q) {
 }
 
 const r = (v) => Math.round(v * 10) / 10
-const FIAMMA = [
-  ['0001000', '0001100', '0011100', '0111100', '0111110', '1111110', '1111111', '1111111', '0111110'],
-  ['0000000', '0000000', '0000000', '0001000', '0001100', '0011100', '0011100', '0111110', '0011100']
-]
-const tracciato = (righe, dx) => righe.flatMap((riga, y) => [...riga.matchAll(/1+/g)].map((m) => `M${dx + m.index} ${y}h${m[0].length}v1h-${m[0].length}z`)).join('')
+/** Un numero tra 0 e 1 che sembra a caso ma è sempre lo stesso: un ridisegno a metà non deve cambiare l'effetto. */
+const caso = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v) }
+/** Lo stesso per un quadretto (x, y) di un fotogramma: i vicini non si somigliano, se no il fuoco viene a righe. */
+const casoIn = (x, y, f) => { let h = Math.imul(x + 1, 374761393) ^ Math.imul(y + 1, 668265263) ^ Math.imul(f + 1, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); h = Math.imul(h ^ (h >>> 15), 2246822519); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
+/** L'incendio per gravità (uno, due, da tre errori in su nella stanza): quanto della stanza prendono le fiamme e il fuoco sui
+ *  muri di fianco, quante faville e quanti sbuffi di fumo. */
+const GRAVITA = [{ alte: 0.36, muri: 0.5, faville: 5, fumi: 3 }, { alte: 0.47, muri: 0.68, faville: 9, fumi: 4 }, { alte: 0.6, muri: 0.86, faville: 14, fumi: 6 }]
+/** Il lato di un pixel di fuoco, quanti fotogrammi ha il giro, il titolo della stanza (lì il fuoco non arriva), i colori dal bordo al cuore. */
+const PIXEL = 3, FOTOGRAMMI = 6, TITOLO = 18, CALORI = [0.07, 0.24, 0.44, 0.7]
+const disegnati = new Map()
 
-/** Le fiamme lungo il muro in basso di una stanza (sotto i nomi, che finiscono più su): tre strisce che ardono sfalsate. */
+/**
+ * I fotogrammi del fuoco di una stanza, a quadretti: il calore nasce sul pavimento e lungo i muri, e a ogni riga più su
+ * sbanda e si raffredda. Il caso si ripete, e così il giro si chiude senza salti. Dove c'è
+ * una faccia, il suo segno o il suo nome il fuoco non si disegna: gli arde dietro.
+ */
+function fotogrammi(st, g) {
+  const liberi = st.posti.filter((o) => !o.a.esce).flatMap((o) => [[o.x - 1.5, o.y - 1.5, o.x + o.lato + 1.5, o.y + o.lato + 1.5], ...(o.seduto ? [[o.x + o.lato - 6, o.y - 10, o.x + o.lato + 8, o.y + 1], [o.x + o.lato / 2 - 24, o.y + o.lato, o.x + o.lato / 2 + 24, o.y + o.lato + 13]] : [])])
+  const chiave = JSON.stringify([st.x, st.y, st.w, st.h, g.alte, liberi])
+  if (disegnati.has(chiave)) return disegnati.get(chiave)
+  const col = Math.max(4, Math.round((st.w - 2) / PIXEL)), righe = Math.max(4, Math.floor((st.h - TITOLO) / PIXEL)), lato = (st.w - 2) / col
+  const alte = (st.h * g.alte) / PIXEL, muri = (st.h * g.muri) / PIXEL, seme = Math.round(st.x + st.y * 3)
+  // Le lingue: ogni sette quadretti circa una punta, chi alta e chi bassa.
+  const punta = Array.from({ length: Math.ceil(col / 7) + 2 }, (_, k) => (k % 2 ? 0.3 : 0.78) + caso(seme + k) * 0.34)
+  const base = Array.from({ length: col }, (_, x) => { const k = x / 7, a = Math.floor(k), t = k - a; return punta[a] * (1 - t) + punta[a + 1] * t })
+  const coperti = new Uint8Array(col * righe)
+  for (const [a, b, c, d] of liberi) {
+    for (let y = 0; y < righe; y++) {
+      const py = st.y + st.h - 1 - (y + 1) * PIXEL
+      if (py + PIXEL > b && py < d) for (let x = 0; x < col; x++) { const px = st.x + 1 + x * lato; if (px + lato > a && px < c) coperti[y * col + x] = 1 }
+    }
+  }
+  const uscita = []
+  for (let f = 0; f < FOTOGRAMMI; f++) {
+    const ora = Array.from({ length: righe }, () => new Float32Array(col))
+    for (let y = 0; y < righe; y++) {
+      // A ogni fotogramma il disegno sale di tre quadretti.
+      const v = (y - f * 3 + righe * FOTOGRAMMI * 3) % (FOTOGRAMMI * 3)
+      for (let x = 0; x < col; x++) {
+        if (!y) ora[y][x] = base[x] * (0.86 + 0.14 * Math.sin((f / FOTOGRAMMI) * 2 * Math.PI + x * 0.7))
+        else {
+          const da = Math.max(0, Math.min(col - 1, x + Math.floor(casoIn(x, v, 0) * 3) - 1))
+          ora[y][x] = Math.max(0, ora[y - 1][da] - (casoIn(x, v, 1) * 2) / alte)
+        }
+        const muro = Math.min(x, col - 1 - x)
+        if (muro < 2 && y < muri) ora[y][x] = Math.max(ora[y][x], (0.75 - (0.5 * y) / muri) * (0.45 + 0.75 * casoIn(x, v, 2)) - muro * 0.08)
+      }
+    }
+    uscita.push(CALORI.map((soglia, k) => {
+      let d = ''
+      for (let y = 0; y < righe; y++) for (let x = 0; x < col; x++) {
+        const da = x
+        while (x < col && ora[y][x] > soglia && !coperti[y * col + x]) x++
+        if (x > da) d += `M${da} ${righe - 1 - y}h${x - da}v1h-${x - da}z`
+      }
+      return `<path class="k${k}" d="${d}"/>`
+    }).join(''))
+  }
+  const fatto = uscita.map((d, k) => `<i class="fiamma a${k}" data-g="lh:${righe * PIXEL}"><svg viewBox="0 0 ${col} ${righe}" preserveAspectRatio="none" aria-hidden="true">${d}</svg></i>`).join('')
+  if (disegnati.size > 40) disegnati.clear()
+  disegnati.set(chiave, fatto)
+  return fatto
+}
+
+const FUMO = ['M3 0h4v1h2v1h2v2h1v2h-1v1h-3v1h-5v-1h-2v-1h-1v-3h1v-1h1v-1h1z', 'M4 0h3v1h3v1h1v1h1v3h-2v1h-2v1h-4v-1h-3v-1h-1v-3h2v-2h2z']
+/** L'incendio di una stanza: la luce che pulsa su tutto, il fumo in alto, le fiamme, le faville. Più errori ha, più è grande. */
 export function fiamme(st) {
-  const l = 12, n = Math.max(1, Math.floor((st.w - 4) / l)), x = st.x + (st.w - n * l) / 2, h = 10.8
-  const quali = Array.from({ length: n }, (_, i) => i)
-  return [0, 1, 2].map((k) => {
-    const mie = quali.filter((i) => i % 3 === k)
-    return mie.length ? `<i class="fiamma a${k}" data-g="x:${r(x)} y:${r(st.y + st.h - h + 0.5)} lw:${r(n * l)} lh:${h}"><svg viewBox="0 0 ${n * 7} 9" preserveAspectRatio="none" aria-hidden="true"><path d="${mie.map((i) => tracciato(FIAMMA[0], i * 7)).join('')}"/><path class="cuore" d="${mie.map((i) => tracciato(FIAMMA[1], i * 7)).join('')}"/></svg></i>` : ''
+  const quanti = st.posti.filter((p) => p.a.stato === 'errore' && !p.a.esce).length, livello = Math.max(1, Math.min(3, quanti)), g = GRAVITA[livello - 1]
+  const fumi = Array.from({ length: g.fumi }, (_, k) => {
+    const l = 44 + livello * 8 + caso(k + 5) * 16
+    return `<i class="fumata" data-g="x:${r(((k * 0.618 + 0.1) % 1) * (st.w - l * 0.6) - l * 0.2)} y:${r(8 + caso(k + 20) * st.h * 0.2)} lw:${r(l)} lh:${r(l * 0.62)} su:${r(st.h * 0.24)} via:${r(-(k * 4.2) / g.fumi)}"><svg viewBox="0 0 12 8" preserveAspectRatio="none" aria-hidden="true"><path d="${FUMO[k % 2]}"/></svg></i>`
   }).join('')
+  const faville = Array.from({ length: g.faville }, (_, k) => `<i class="favilla${k % 3 ? '' : ' grossa'}" data-g="x:${r(6 + ((k * 0.618 + 0.2) % 1) * (st.w - 12))} y:${r(st.h * (1 - g.alte * (0.45 + caso(k + 40) * 0.4)))} su:${r(st.h * (0.22 + caso(k + 60) * 0.2))} dx:${r((caso(k + 80) - 0.5) * 26)} dura:${r(1.3 + caso(k + 90) * 1.1)} via:${r(-caso(k + 70) * 2.4)}"></i>`).join('')
+  return `<div class="incendio l${livello}" data-g="x:${r(st.x)} y:${r(st.y)} lw:${r(st.w)} lh:${r(st.h)}"><i class="bagliore"></i>${fumi}${fotogrammi(st, g)}${faville}<i class="cornice"></i></div>`
 }
 
 const liscio = (t) => String(t ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
@@ -91,8 +151,6 @@ export function centriFesta(f, stanze) {
 }
 /** Quante scintille ha uno scoppio, e quante volte si disegna: la testa e tre di coda, che la seguono. */
 const SCINTILLE = 36, CODA = 4
-/** Un numero tra 0 e 1 che sembra a caso ma è sempre lo stesso: un ridisegno a metà non deve cambiare lo scoppio. */
-const caso = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v) }
 /**
  * I fuochi di un item: tre colpi sfalsati. Ognuno è un razzo che sale (`su`), un lampo in cima e le scintille, in tutte le
  * direzioni e a velocità diverse: fuori un giro di fini, dentro uno di più grosse e chiare. Si muove il gruppo intero, non

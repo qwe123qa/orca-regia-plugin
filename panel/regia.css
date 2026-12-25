@@ -708,14 +708,31 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .strato .esp-v.f1 { animation-delay: -0.8s; } .strato .esp-v.f2 { animation-delay: -1.6s; }
 @keyframes ronfa { 0%, 100% { opacity: 0.55; transform: translateY(calc(1 * var(--u))); } 50% { opacity: 1; transform: translateY(calc(-1 * var(--u))); } }
 @keyframes fuma { 0% { opacity: 0; transform: translateY(calc(3 * var(--u))) scale(0.6); } 35%, 60% { opacity: 1; } 100% { opacity: 0; transform: translateY(calc(-3 * var(--u))) scale(1.1); } }
-/* Gli effetti della mappa (effetti.js), nello stesso strato. Le fiamme ardono lungo il muro in basso, sotto i nomi; i fuochi
-   durano due secondi e poi spariscono. Senza animazioni le fiamme restano ferme e i fuochi non si vedono. */
+/* Gli effetti della mappa (effetti.js), nello stesso strato: l'incendio delle stanze con un errore, e i fuochi, che durano due
+   secondi e poi spariscono. Senza animazioni l'incendio resta fermo e intero, e i fuochi non si vedono. */
 .stanza-m.brucia .muro { stroke: var(--rosso); }
 .brace { fill: var(--rosso); opacity: 0.09; }
-.strato .fiamma { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--lw) * var(--u)); height: calc(var(--lh) * var(--u)); transform-origin: 50% 100%; animation: arde 0.9s ease-in-out infinite; }
-.fiamma svg { display: block; width: 100%; height: 100%; }
-.fiamma path { fill: #ee4b22; shape-rendering: crispEdges; } .fiamma .cuore { fill: #ffc233; }
-.strato .fiamma.a1 { animation-delay: -0.3s; } .strato .fiamma.a2 { animation-delay: -0.6s; }
+/* L'incendio non esce dalla sua stanza, se non un filo di fumo nello spazio sopra il muro. Il fuoco è un giro di fotogrammi
+   che si danno il cambio (opacity); luce, fumo e faville si muovono con transform e opacity. */
+.incendio { position: absolute; left: calc(var(--x) * var(--u)); top: calc((var(--y) - 6) * var(--u)); width: calc(var(--lw) * var(--u)); height: calc((var(--lh) + 6) * var(--u)); overflow: clip; --fumo: #7d8582; --velo: 0.24; }
+.incendio.l1 { --forza: 0.5; } .incendio.l2 { --forza: 0.75; } .incendio.l3 { --forza: 1; }
+html.light .incendio { --fumo: #4b4f4e; --velo: 0.22; }
+.incendio > i { position: absolute; }
+.incendio .bagliore { inset: calc(6 * var(--u)) 0 0; background: linear-gradient(0deg, rgb(255 90 20 / 0.4), rgb(255 60 30 / 0.2) 55%, rgb(230 40 30 / 0.15)); opacity: calc(0.8 * var(--forza)); animation: bagliore 1.3s ease-in-out infinite; }
+.incendio .cornice { inset: calc(6 * var(--u)) 0 0; border: calc(1.6 * var(--u)) solid #ff6a24; box-shadow: inset 0 0 calc(12 * var(--u)) rgb(255 80 20 / 0.75); opacity: calc(0.9 * var(--forza)); animation: bagliore 0.7s ease-in-out infinite; }
+.incendio .fiamma { left: calc(1 * var(--u)); right: calc(1 * var(--u)); bottom: calc(1 * var(--u)); height: calc(var(--lh) * var(--u)); opacity: 0; animation: fotogramma 0.54s step-end infinite; }
+.incendio .a0 { opacity: 1; } .incendio .a1 { animation-delay: -0.45s; } .incendio .a2 { animation-delay: -0.36s; } .incendio .a3 { animation-delay: -0.27s; } .incendio .a4 { animation-delay: -0.18s; } .incendio .a5 { animation-delay: -0.09s; }
+.incendio svg { display: block; width: 100%; height: 100%; }
+.fiamma path { shape-rendering: crispEdges; } .fiamma .k0 { fill: #c92a14; } .fiamma .k1 { fill: #f4581c; } .fiamma .k2 { fill: #ff9d1f; } .fiamma .k3 { fill: #ffe04f; }
+.incendio .fumata { left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--lw) * var(--u)); height: calc(var(--lh) * var(--u)); opacity: var(--velo); animation: fumata 4.2s linear calc(var(--via) * 1s) infinite; }
+.fumata path { fill: var(--fumo); shape-rendering: crispEdges; }
+.incendio .favilla { left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(2 * var(--u)); height: calc(2 * var(--u)); background: #ff8a1f; animation: favilla calc(var(--dura) * 1s) linear calc(var(--via) * 1s) infinite; }
+.incendio .grossa { width: calc(3 * var(--u)); height: calc(3 * var(--u)); background: #ffc93c; }
+html.light .incendio .favilla { background: #e8480c; } html.light .incendio .grossa { background: #f08a00; }
+@keyframes fotogramma { 0% { opacity: 1; } 16.667%, 100% { opacity: 0; } }
+@keyframes bagliore { 0%, 100% { opacity: calc(0.95 * var(--forza)); } 22% { opacity: calc(0.45 * var(--forza)); } 40% { opacity: calc(0.85 * var(--forza)); } 68% { opacity: calc(0.35 * var(--forza)); } }
+@keyframes fumata { 0% { opacity: 0; transform: translateY(calc(var(--su) * var(--u))) scale(0.6); } 25%, 65% { opacity: var(--velo); } 100% { opacity: 0; transform: translateY(calc(-26 * var(--u))) scale(1.25); } }
+@keyframes favilla { 0% { opacity: 0; transform: none; } 8%, 55% { opacity: 1; } 75% { opacity: 0.4; } 100% { opacity: 0; transform: translate(calc(var(--dx) * var(--u)), calc(-1 * var(--su) * var(--u))); } }
 .strato .scoppio { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); }
 /* I fuochi escono dalla stanza ma non dalla mappa. */
 .strato > .effetti:has(> .scoppio) { position: absolute; inset: 0; overflow: clip; }
@@ -748,7 +765,6 @@ html.light .scoppio .brilla b { background: var(--c); }
 @keyframes raffredda { 0% { opacity: 0; } 3%, 14% { opacity: 1; } 42%, 100% { opacity: 0; } }
 @keyframes brilla { 0%, 66% { opacity: 0; } 70%, 73% { opacity: 1; } 78% { opacity: 0.1; } 83%, 87% { opacity: 1; } 94%, 100% { opacity: 0; } }
 @keyframes brilla-poi { 0%, 73% { opacity: 0; } 77%, 80% { opacity: 1; } 85% { opacity: 0.1; } 90%, 94% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes arde { 0%, 100% { transform: scaleY(1); } 35% { transform: scaleY(0.72); } 65% { transform: scaleY(0.9); } }
 .esp-l { width: 10px; height: 10px; flex: none; color: var(--c); }
 .esp-l path { fill: currentColor; }
 /* I messaggi: una scia appena visibile tra i due avatar, e una luce che la percorre. */
