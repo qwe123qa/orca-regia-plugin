@@ -709,7 +709,7 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 @keyframes ronfa { 0%, 100% { opacity: 0.55; transform: translateY(calc(1 * var(--u))); } 50% { opacity: 1; transform: translateY(calc(-1 * var(--u))); } }
 @keyframes fuma { 0% { opacity: 0; transform: translateY(calc(3 * var(--u))) scale(0.6); } 35%, 60% { opacity: 1; } 100% { opacity: 0; transform: translateY(calc(-3 * var(--u))) scale(1.1); } }
 /* Gli effetti della mappa (effetti.js), nello stesso strato. Le fiamme ardono lungo il muro in basso, sotto i nomi; i fuochi
-   durano un secondo e poi spariscono. Senza animazioni le fiamme restano ferme e i fuochi non si vedono. */
+   durano due secondi e poi spariscono. Senza animazioni le fiamme restano ferme e i fuochi non si vedono. */
 .stanza-m.brucia .muro { stroke: var(--rosso); }
 .brace { fill: var(--rosso); opacity: 0.09; }
 .strato .fiamma { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--lw) * var(--u)); height: calc(var(--lh) * var(--u)); transform-origin: 50% 100%; animation: arde 0.9s ease-in-out infinite; }
@@ -717,11 +717,33 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .fiamma path { fill: #ee4b22; shape-rendering: crispEdges; } .fiamma .cuore { fill: #ffc233; }
 .strato .fiamma.a1 { animation-delay: -0.3s; } .strato .fiamma.a2 { animation-delay: -0.6s; }
 .strato .scoppio { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); }
-.scoppio b { position: absolute; width: calc(4.6 * var(--u)); height: calc(4.6 * var(--u)); margin: calc(-2.3 * var(--u)); background: var(--c); opacity: 0; animation: scoppia 0.75s cubic-bezier(0.16, 0.8, 0.4, 1) both; }
-.scoppio .c0 { --c: #ff4f8b; } .scoppio .c1 { --c: #ffb020; } .scoppio .c2 { --c: #2f9bff; }
-.scoppio.s1 b { animation-delay: 0.16s; } .scoppio.s2 b { animation-delay: 0.32s; }
+/* I fuochi escono dalla stanza ma non dalla mappa. */
+.strato > .effetti:has(> .scoppio) { position: absolute; inset: 0; overflow: clip; }
+.scoppio { --c: #ffd021; --chiaro: #fff6c9; --via: 0s; }
+.scoppio.s1 { --c: #ff3f9b; --chiaro: #ffe0f0; --via: 0.26s; } .scoppio.s2 { --c: #3d9bff; --chiaro: #dff4ff; --via: 0.5s; }
+html.light .scoppio { --c: #d98200; --chiaro: #ffb300; } html.light .scoppio.s1 { --c: #d4006a; --chiaro: #ff4fa0; } html.light .scoppio.s2 { --c: #0057d9; --chiaro: #2f9bff; }
+.scoppio > i { position: absolute; opacity: 0; }
+/* Il razzo: un filo di luce che sale frenando. */
+.scoppio .razzo { left: calc(-1.2 * var(--u)); width: calc(2.4 * var(--u)); height: calc(26 * var(--u)); background: linear-gradient(var(--chiaro), var(--c) 30%, transparent); animation: sale 0.42s cubic-bezier(0.2, 0.6, 0.5, 1) var(--via) both; }
+.scoppio .vampa { width: calc(56 * var(--u)); height: calc(56 * var(--u)); margin: calc(-28 * var(--u)); background: radial-gradient(closest-side, var(--chiaro) 22%, var(--c) 42%, color-mix(in srgb, var(--c) 35%, transparent) 65%, transparent); animation: vampa 0.34s ease-out calc(var(--via) + 0.37s) both; }
+/* Le scintille: ogni gruppo si allarga frenando (`transform`), cade accelerando (`translate`) e si spegne. I tre gruppi della
+   coda sono più scuri e più piccoli, e partono un attimo dopo: restano indietro lungo la strada della testa. Dentro il gruppo
+   niente si muove: cinque strati a colpo, e basta. */
+.scoppio .q0, .scoppio .q1, .scoppio .q2, .scoppio .q3, .scoppio .caldo { --l: 4.3; --luce: 1; --dopo: calc(var(--via) + 0.4s); left: 0; top: 0; animation: slancio 0.94s cubic-bezier(0.16, 0.7, 0.4, 1) var(--dopo) both, peso 0.94s cubic-bezier(0.33, 0, 0.67, 0.33) var(--dopo) both, spegne 0.94s linear var(--dopo) both; }
+.scoppio .q1 { --l: 3.4; --luce: 0.72; --dopo: calc(var(--via) + 0.46s); } .scoppio .q2 { --l: 2.8; --luce: 0.52; --dopo: calc(var(--via) + 0.51s); } .scoppio .q3 { --l: 2.2; --luce: 0.36; --dopo: calc(var(--via) + 0.56s); }
+.scoppio .caldo { animation-name: slancio, peso, raffredda; }
+.scoppio b { position: absolute; left: calc((var(--dx) - var(--l) / 2) * var(--u)); top: calc((var(--dy) - var(--l) / 2) * var(--u)); width: calc(var(--l) * var(--u)); height: calc(var(--l) * var(--u)); background: var(--c); }
+/* Un filo del colore del fondo le stacca dagli avatar, e fuori c'è l'alone. */
+.scoppio .q0 b { box-shadow: 0 0 0 calc(0.7 * var(--u)) color-mix(in srgb, var(--bg) 65%, transparent), 0 0 calc(6 * var(--u)) calc(1.8 * var(--u)) var(--c); }
+.scoppio .q0 .chiara, .scoppio .caldo b { background: var(--chiaro); }
+.scoppio .caldo b { box-shadow: 0 0 calc(4 * var(--u)) calc(1 * var(--u)) var(--chiaro); }
+@keyframes sale { 0% { opacity: 0; transform: translateY(calc(var(--su) * var(--u))); } 12%, 80% { opacity: 1; } 100% { opacity: 0; transform: none; } }
+@keyframes vampa { 0% { opacity: 0; transform: scale(0.25); } 22%, 45% { opacity: 1; } 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes slancio { from { transform: scale(0.12); } to { transform: none; } }
+@keyframes peso { from { translate: 0 0; } to { translate: 0 calc(46 * var(--u)); } }
+@keyframes spegne { 0% { opacity: 0; } 3%, 56% { opacity: var(--luce); } 100% { opacity: 0; } }
+@keyframes raffredda { 0% { opacity: 0; } 3%, 14% { opacity: 1; } 42%, 100% { opacity: 0; } }
 @keyframes arde { 0%, 100% { transform: scaleY(1); } 35% { transform: scaleY(0.72); } 65% { transform: scaleY(0.9); } }
-@keyframes scoppia { 0% { opacity: 0; transform: scale(0.5); } 12%, 80% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--dx) * var(--u)), calc(var(--dy) * var(--u))) scale(1); } }
 .esp-l { width: 10px; height: 10px; flex: none; color: var(--c); }
 .esp-l path { fill: currentColor; }
 /* I messaggi: una scia appena visibile tra i due avatar, e una luce che la percorre. */

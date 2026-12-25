@@ -5,7 +5,7 @@
 /** Con quanti errori insieme le stanze prendono fuoco: da tre in su. */
 export const ERRORI_FUOCO = 3
 /** Quanto durano i fuochi d'artificio, e per quanto aspettano che si guardi la mappa. */
-export const FESTA_MS = 1100
+export const FESTA_MS = 2000
 export const FESTA_ASPETTA_MS = 60_000
 /** Un item chiuso da più di così (il pannello era nascosto) non si festeggia più. */
 const FINITO_DA_POCO_MS = 3 * 60_000
@@ -58,25 +58,45 @@ export function fiamme(st) {
 }
 
 const liscio = (t) => String(t ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
-/** Dove scoppiano i fuochi di un item: nella stanza del progetto, se no sul suo bot. Vuoto: né l'una né l'altro sono sulla mappa. */
+/** I tre colpi: dove stanno di fianco (parte della stanza, o passi dal bot) e quanto più in basso del primo scoppiano. */
+const COLPI = [{ q: 0.18, dx: -34, giu: 16 }, { q: 0.86, dx: 34, giu: 0 }, { q: 0.5, dx: 0, giu: 52 }]
+/** Quanto sale almeno un razzo, quanto in alto può scoppiare sulla mappa, e quanto resta lontano dai suoi lati. */
+const SALITA = 46, CIMA = 40, LATO = 48
+/**
+ * Dove scoppiano i fuochi di un item, `[x, y, quanto è salito il razzo]`: dal pavimento della stanza del progetto, se no da
+ * sopra il suo bot. Vuoto: né l'una né l'altro sono sulla mappa.
+ */
 export function centriFesta(f, stanze) {
   const nomi = f.stanze.map(liscio).filter(Boolean)
   const st = nomi.map((n) => stanze.find((s) => !s.recinto && liscio(s.nome) === n)).find(Boolean)
-  if (st) {
-    const primo = st.posti.find((p) => p.seduto), y = primo ? primo.y + 9 : (st.yDivano ?? st.y + 22) + 9
-    return [0.25, 0.75, 0.5].map((q) => [r(st.x + st.w * q), r(y)])
+  const largo = Math.max(0, ...stanze.map((s) => s.x + s.w))
+  const colpo = (x, terra, y) => {
+    const cima = Math.max(Math.min(CIMA, terra - SALITA), Math.min(y, terra - SALITA))
+    return [r(Math.max(LATO, Math.min(x, largo - LATO))), r(cima), r(terra - cima)]
   }
+  if (st) return COLPI.map((c) => colpo(st.x + st.w * c.q, st.y + st.h - 3, st.y + Math.min(34, st.h * 0.3) + c.giu))
   const p = stanze.flatMap((s) => s.posti.map((x) => ({ ...x, muro: s.x }))).find((x) => x.a.bot && !x.a.esce && x.a.nome.toLowerCase() === f.bot.toLowerCase() && (x.a.server ?? '') === f.server)
   if (!p) return []
-  // Accanto al muro gli scoppi si spostano un poco in dentro.
-  const cx = Math.max(p.x + p.lato / 2, p.muro + 33), cy = p.y + (p.seduto ? 10 : 8)
-  return [[r(cx - 9), r(cy)], [r(cx + 9), r(cy)], [r(cx), r(cy - 1)]]
+  // Accanto al muro i colpi si spostano un poco in dentro.
+  const cx = Math.max(p.x + p.lato / 2, p.muro + 33), terra = p.y + p.lato / 2
+  return COLPI.map((c) => colpo(cx + c.dx, terra, terra - SALITA - 20 + c.giu))
 }
-/** Quanto si allarga uno scoppio: più in largo che in alto, dove sotto ci sono i nomi. */
-const LARGO = 21, ALTO = 13.5
-/** I fuochi di un item: tre scoppi, uno dopo l'altro, di dodici scintille ognuno: otto fuori, quattro più dentro. */
-export const fuochi = (f, stanze) => centriFesta(f, stanze).map(([x, y], i) =>
-  `<i class="scoppio s${i}" data-g="x:${x} y:${y}">${Array.from({ length: 12 }, (_, k) => {
-    const a = k < 8 ? ((k + i / 3) * Math.PI) / 4 : ((k + 0.5) * Math.PI) / 2, d = k < 8 ? 1 : 0.5
-    return `<b class="c${k % 3}" data-g="dx:${r(Math.cos(a) * d * LARGO)} dy:${r(Math.sin(a) * d * ALTO)}"></b>`
-  }).join('')}</i>`).join('')
+/** Quante scintille ha uno scoppio, quanto va lontano la più veloce, e quante volte si disegna: la testa e tre di coda, che la seguono. */
+const SCINTILLE = 30, RAGGIO = 69, CODA = 4
+/** Un numero tra 0 e 1 che sembra a caso ma è sempre lo stesso: un ridisegno a metà non deve cambiare lo scoppio. */
+const caso = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v) }
+/**
+ * I fuochi di un item: tre colpi sfalsati. Ognuno è un razzo che sale (`su`), un lampo in cima e le scintille, in tutte le
+ * direzioni e a velocità diverse. Si muove il gruppo intero, non ogni quadretto: lo slancio è il gruppo che si allarga (chi
+ * sta più fuori va più veloce) frenando, il peso è il gruppo che cade accelerando. La coda è lo stesso gruppo, un attimo dopo;
+ * `caldo` è la testa ancora bianca, che dura solo l'inizio.
+ */
+export const fuochi = (f, stanze) => centriFesta(f, stanze).map(([x, y, su], i) => {
+  const scintille = Array.from({ length: SCINTILLE }, (_, k) => {
+    const n = i * 100 + k, a = ((k + (caso(n) - 0.5) * 0.9) * 2 * Math.PI) / SCINTILLE
+    // Una su tre resta dentro, le altre fanno il bordo: la palla è piena, non un anello.
+    const v = (k % 3 === 2 ? 0.3 + caso(n + 50) * 0.3 : 0.72 + caso(n + 50) * 0.28) * RAGGIO
+    return `<b${k % 4 === 1 ? ' class="chiara"' : ''} data-g="dx:${r(Math.cos(a) * v)} dy:${r(Math.sin(a) * v)}"></b>`
+  }).join('')
+  return `<i class="scoppio s${i}" data-g="x:${x} y:${y} su:${su}"><i class="razzo"></i><i class="vampa"></i>${Array.from({ length: CODA }, (_, c) => `<i class="q${CODA - 1 - c}">${scintille}</i>`).join('')}<i class="caldo">${scintille}</i></i>`
+}).join('')
