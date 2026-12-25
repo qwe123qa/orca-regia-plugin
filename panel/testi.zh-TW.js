@@ -528,6 +528,7 @@ export const ZH_TW = {
     agents: '代理程式',
     sourceLabel: '顯示哪些訊息',
     typeLabel: '代理程式郵件類型',
+    narrowLabel: '縮小範圍',
     colon: '：',
     answering: (n) => `${n} 正在回答…`,
     noneHere: '這裡沒有內容。',

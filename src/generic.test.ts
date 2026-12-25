@@ -3273,12 +3273,23 @@ test('unread messages: what a bot said last and was not opened; the first run st
   assert.equal(V.nonLetti(dopo, tutti), 0)
   assert.ok(!/data-letti-tutti|class="punto"|class="nuovi"|data-letta/.test(pulito))
   assert.equal(V.segnaTutti(dopo, tutti), tutti)
-  // The «unread» filter: second in the row, there also at zero; it lists the unread ones only, all of them.
-  const filtro = (x: any, letti: any) => V.recenti(x, 9000, { letti, fonte: 'nuovi' }) as string
+  // The «unread» switch: in the second row, there also at zero; it lists the unread ones only, all of them.
+  const filtro = (x: any, letti: any, altro = {}) => V.recenti(x, 9000, { letti, nuovi: true, ...altro }) as string
   const righe = (h: string) => [...h.matchAll(/data-k="chat:([^"]+)"/g)].map((x) => x[1])
-  assert.match(html, /data-filtro-fonte=""[^>]*>.*?<\/button><button type="button" data-filtro-fonte="nuovi" data-k="fonte:nuovi" aria-pressed="false"><i class="tondo"><\/i>unread <b>2<\/b>/)
+  const file = (h: string) => [...h.matchAll(/<div class="filtri legenda[^>]*>(.*?)<\/div>/g)].map((x) => [...x[1].matchAll(/data-(filtro-fonte|solo-nuovi|filtro-tipo)="([^"]*)"[^>]*aria-pressed="(\w+)"/g)].map((y) => y.slice(1).join(' ')))
+  const prima3 = (quale: string) => ['', 'chat', 'agenti'].map((id) => `filtro-fonte ${id} ${id === quale}`)
+  assert.deepEqual(file(html), [prima3(''), ['solo-nuovi 1 false', 'filtro-tipo status false']])
+  assert.deepEqual(file(filtro(dopo, partito)), [prima3(''), ['solo-nuovi  true', 'filtro-tipo status false']])
+  assert.deepEqual(file(filtro(dopo, partito, { fonte: 'chat' })), [prima3('chat'), ['solo-nuovi  true']])
+  assert.deepEqual(file(filtro(dopo, partito, { fonte: 'agenti' })), [prima3('agenti'), ['filtro-tipo status false']])
+  assert.deepEqual(file(filtro(dopo, partito, { tipo: 'status' })), [prima3('agenti'), ['filtro-tipo  true']])
+  assert.deepEqual(file(filtro(q([c('a', 2000)]), tutti, { fonte: 'agenti' })), [prima3('agenti')])
+  assert.match(html, /aria-pressed="false"><i class="tondo"><\/i>unread <b>2<\/b>/)
+  // Among the agents it does nothing: their mail is all there.
+  assert.equal(filtro(dopo, partito, { fonte: 'agenti' }), V.recenti(dopo, 9000, { letti: partito, fonte: 'agenti' }))
+  assert.deepEqual(righe(filtro(dopo, partito, { fonte: 'chat' })), ['f', 'a'])
   assert.deepEqual([righe(filtro(dopo, partito)), righe(filtro(dopo, riaperto))], [['f', 'a'], ['f']])
-  assert.ok(!/data-filtro-tipo|class="niente"/.test(filtro(dopo, partito)))
+  assert.ok(!filtro(dopo, partito).includes('class="niente"'))
   assert.ok(filtro(dopo, tutti).includes('unread <b>0</b>') && filtro(dopo, tutti).includes('No unread messages') && !filtro(dopo, tutti).includes('<li'))
   const venti = q(Array.from({ length: 20 }, (_, i) => c('v' + i, 5000 + i)))
   assert.deepEqual([righe(filtro(venti, partito)).length, filtro(venti, partito).includes('data-tutti')], [20, false])
@@ -3325,7 +3336,7 @@ test('the unread count is one: status bar, line at the bottom and Overview; it g
       const piede = V.piede(a.q, NOW, letti), pan = V.panoramica(a.q, NOW, { letti })
       assert.equal(/data-vai="recenti"[^>]*>(\d+) unread</.exec(piede)?.[1] ?? '0', String(quanti))
       assert.equal(/class="nuovi">(\d+) unread</.exec(pan)?.[1] ?? '0', String(quanti))
-      assert.equal(/data-filtro-fonte="nuovi".*?<b>(\d+)<\/b>/.exec(pan)?.[1], String(quanti))
+      assert.equal(/data-solo-nuovi=.*?<b>(\d+)<\/b>/.exec(pan)?.[1], String(quanti))
       assert.equal(a.barra().text, quanti ? `${voce.text} · ${dice(quanti)}` : voce.text)
     }
     uguali(inizio, n)

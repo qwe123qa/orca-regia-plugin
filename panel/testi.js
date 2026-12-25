@@ -479,6 +479,7 @@ const TESTI = {
     agents: 'agents',
     sourceLabel: 'Which messages',
     typeLabel: 'Type of agent mail',
+    narrowLabel: 'Narrow the list',
     colon: ': ',
     answering: (n) => `${n} is answering…`,
     noneHere: 'Nothing here.',

@@ -40,7 +40,7 @@ let vista = 'panoramica'
 // o la voce esce dalla coda.
 // Dell'Office anche `schedeBot`, le schede dei bot aperte o richiuse a mano (per id, nello storage del plugin: la chiave ha ancora il nome di quando stavano nella Overview), e `mostra`,
 // la scheda a cui si è appena arrivati dal diagramma.
-const scelte = { scavalco: '', lista: false, scelto: '', tipo: '', fonte: '', auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, schedeBot: {}, mostra: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false }
+const scelte = { scavalco: '', lista: false, scelto: '', tipo: '', fonte: '', nuovi: false, auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, schedeBot: {}, mostra: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false }
 const CHIAVE_CHIUSE = 'coda.corsieChiuse'
 const CHIAVE_SCHEDE = 'panoramica.schedeBot'
 // Le cose da fare: solo nello storage del plugin (cassetto.js), montate in fondo.
@@ -426,8 +426,9 @@ function vai(dove) {
   if (dove === 'recenti') {
     // Dal numero dei non letti: si vedono solo loro.
     vista = 'panoramica'
-    scelte.fonte = 'nuovi'
+    scelte.fonte = 'chat'
     scelte.tipo = ''
+    scelte.nuovi = true
     disegna()
     const titolo = $('recenti')
     if (!titolo) return false
@@ -744,10 +745,17 @@ document.addEventListener('click', async (evento) => {
   } else if ('filtroTipo' in d) {
     // Un tipo è solo della posta tra agenti: tolto, si torna a quello che si vedeva.
     scelte.tipo = d.filtroTipo
+    scelte.nuovi = false
+    disegna()
+  } else if ('soloNuovi' in d) {
+    scelte.nuovi = Boolean(d.soloNuovi)
+    scelte.tipo = ''
     disegna()
   } else if ('filtroFonte' in d) {
     scelte.fonte = d.filtroFonte
     scelte.tipo = ''
+    // «Non letti» vale per tutto e per le chat: tra gli agenti non c'è, e si spegne.
+    if (d.filtroFonte === 'agenti') scelte.nuovi = false
     disegna()
   } else if ('filtroAuto' in d) {
     scelte.auto = d.filtroAuto
