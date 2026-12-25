@@ -1,8 +1,8 @@
 {
   "manifestVersion": 2,
-  "id": "regia",
+  "id": "regia-office",
   "name": "Regia Office",
-  "version": "0.9.7",
+  "version": "1.0.0",
   "description": "A control room for your Orca bots: what waits on you, the queue, what runs by itself, and how work flows to pull requests. An optional state file adds context use. Read-only, unless you pick a bot for the answers you click. Paired servers start off.",
   "author": {
     "name": "qwe123qa (based on Regia by cryptosecco)"

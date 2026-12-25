@@ -1,6 +1,6 @@
 # Changelog
 
-## Regia Office — first public version, not yet released
+## Regia Office 1.0.0 — first public version
 
 An unofficial fork of [Regia by cryptosecco](https://github.com/cryptosecco/orca-regia-plugin), from its 0.9.7. Everything below this section is the original's own history, unchanged. It asks for the same capabilities as Regia 0.9.7. It runs more read commands of the Orca CLI, among them `automations runs`; the README lists them all.
 
