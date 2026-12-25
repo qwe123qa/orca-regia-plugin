@@ -3230,12 +3230,12 @@ test('the chat a click on a bot opens: the one waiting longest, else the one at 
   assert.deepEqual(chatIn(V.coda(due, NOW, {}), /<button type="button" class="voce-testa" data-apri="([^"]+)"/g).sort(), [[B1, S4], [B1, S5]])
 })
 
-test('the Overview ends with the same recent messages as Flows, and no longer with the queue; no scoreboard, no squares, no bright light', async () => {
+test('the recent messages are in Flows and not in the Overview, nor is the queue; no scoreboard, no squares, no bright light', async () => {
   const V = await import('../panel/viste.js')
   const q = quadro() as any
   for (const vista of [{}, { fonte: 'chat' }, { fonte: 'agenti', tutti: true }]) {
     const elenco = V.recenti(q, NOW, vista)
-    assert.ok(elenco.includes('data-filtro-fonte="chat"') && V.panoramica(q, NOW, vista).includes(elenco) && V.flussi(q, NOW, vista).includes(elenco))
+    assert.ok(elenco.includes('data-filtro-fonte="chat"') && !/data-filtro-fonte|class="posta"|Recent messages/.test(V.panoramica(q, NOW, vista)) && V.flussi(q, NOW, vista).includes(elenco))
   }
   assert.ok(!V.panoramica(q, NOW, {}).includes('id="coda"') && V.coda(q, NOW, {}).includes('id="decidi"'))
   assert.equal((V as any).tabellone, undefined)
@@ -4080,20 +4080,6 @@ test('the key of a pinned item is the same from the queue of one bot, from the q
   }
 })
 
-test('recent chats: five, the newest first across the bots, with what waits and what works; each opens its own chat', async () => {
-  const C = await import('../panel/cima.js')
-  const ore = [9, 1, 7, 3, 5, 2, 8, 4]
-  const chat = ore.map((m, i) => ({ id: `44444444-0000-4000-8000-00000000000${i}`, title: `Chat ${m}`, lastAsked: 'x', lastSaid: 'y', lastActivityAt: NOW - m * MIN }))
-  const q = quadroDi(cliDiUnBot({ chat: [...chat, { ...chat[1], id: S2, title: 'Closed one', closed: true, lastActivityAt: NOW }], item: [voceItem('1', 'needs_you', { chat: { id: chat[3].id } })], casa: [agenteGrezzo(chat[1].id, 'working', { stateStartedAt: NOW - MIN })] }))
-  const html = C.cima(q, NOW, {})
-  assert.deepEqual([...html.matchAll(/aria-label="Uno · Chat (\d)([^"]*)"/g)].map((m) => m[1] + m[2]), ['1, working', '2', '3, waiting on you', '4', '5'])
-  // No heading, and none at all where they are not wanted; the pins stay.
-  assert.ok(!html.includes('cima-t'))
-  assert.equal(C.cima(q, NOW, { recenti: false }), '')
-  assert.match(readFileSync(new URL('../panel/regia.js', import.meta.url), 'utf8'), /recenti: vista === 'panoramica' \|\| vista === 'flussi' \}/)
-  assert.deepEqual([...html.matchAll(/&quot;chat&quot;:&quot;([^&]+)&quot;/g)].map((m) => m[1]), [1, 5, 3, 7, 4].map((i) => chat[i].id))
-})
-
 test('to do: add, edit, order, check, clear; kept across a restart; the link opens its chat and says when it is closed', async () => {
   const { cassetto } = await import('../panel/cassetto.js')
   const D = await import('../panel/todo.js')
@@ -4172,6 +4158,12 @@ test('to do menu: one group per bot in the order of Orca, the newest chat first 
   const menu = html.slice(html.indexOf('<select'), html.indexOf('</select>'))
   assert.deepEqual([...menu.matchAll(/<optgroup label="([^"]+)"|<option value="([^"]*)"/g)].map((m: any) => (m[1] ? '# ' + m[1] : m[2])), ['', '# Zed', 'z2', 'z9', '# Alfa', 'a5', 'a7', '# Mid', 'm1'])
   assert.deepEqual(sceltaNelMenu(html).map(([id]) => id), ['a5'])
+  // The six most recent of a bot, never a chat Orca closed; a proposed one older than those stands above the groups.
+  const tante = trentuno((_, i) => (i === 2 ? { closed: true } : {}))
+  const voci = (h: string) => [...h.matchAll(/<option value="([^"]*)"/g)].map((m) => m[1])
+  assert.deepEqual(voci(D.vistaTodo(tante, NOW, {})), ['', ...[0, 1, 3, 4, 5, 6].map(idChat)])
+  const vecchia = { ...tante, conversazioni: tante.conversazioni.map((x: any) => (x.id === idChat(9) ? { ...x, origine: 'persona' } : x)) }
+  assert.deepEqual(voci(D.vistaTodo(vecchia, NOW, {})), ['', ...[9, 0, 1, 3, 4, 5, 6].map(idChat)])
 })
 
 test('to do menu: a chat picked by hand stays picked and visible when the others move ahead of it', async () => {
@@ -4186,6 +4178,35 @@ test('to do menu: a chat picked by hand stays picked and visible when the others
   // Open, but no longer among the chats of the picture: what was known when it was picked is used.
   const fuori = { ...dopo, conversazioni: dopo.conversazioni.filter((c: any) => c.id !== idChat(19)) }
   assert.deepEqual(sceltaNelMenu(D.vistaTodo(fuori, NOW, vista)), [[idChat(19), 'Uno · Chat 19']])
+})
+
+test('to do: editing changes the linked chat, on completed entries too; untouched it stays, also when closed', async () => {
+  const { cassetto } = await import('../panel/cassetto.js')
+  const D = await import('../panel/todo.js')
+  const q = trentuno((_, i) => (i === 19 ? { closed: true } : {}))
+  const prima = D.legameDi(trentuno(), idChat(19))
+  const v = (id: string, chat: any, fatta: number | null = null) => ({ id, testo: id, nata: NOW, fatta, chat })
+  const dati: Record<string, any> = { todo: [v('a', D.legameDi(q, idChat(1))), v('b', prima, NOW), v('c', D.legameDi(q, idChat(12))), v('d', null)] }
+  const apri = () => cassetto({ storage: magazzino(dati), chiave: D.CHIAVE_TODO, pulisci: D.todoDa } as any)
+  const c = await apri()
+  // What the row being edited offers: the same menu as a new one, with its own chat picked.
+  const menu = (id: string, altro = {}) => {
+    const h = D.vistaTodo(q, NOW, { todo: c.valore, todoModifica: id, ...altro }), i = h.indexOf('data-todo-chat="modifica"')
+    return h.slice(i, h.indexOf('</select>', i))
+  }
+  assert.deepEqual(['a', 'b', 'c', 'd'].map((id) => sceltaNelMenu(menu(id))[0]), [[idChat(1), 'Uno · Chat 1'], [idChat(19), 'chat closed · Uno · Chat 19'], [idChat(12), 'Uno · Chat 12'], ['', 'No linked chat']])
+  assert.deepEqual([...menu('a').matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]), ['', ...[0, 1, 2, 3, 4, 5].map(idChat)])
+  assert.equal(sceltaNelMenu(menu('a', { todoModificaChat: idChat(4) }))[0][0], idChat(4))
+  // Saved: the right id, kept across a restart. Untouched: nothing to write, even with its chat closed.
+  const salva = (id: string, scelta?: string) => c.cambia((l: any) => D.ricollega(l, id, D.legameModificato(q, l.find((x: any) => x.id === id), scelta).chat))
+  await salva('a', idChat(4)); await salva('c', ''); await salva('d', idChat(0))
+  const cosi = c.valore
+  await salva('b')
+  assert.equal(c.valore, cosi)
+  await salva('b', idChat(2))
+  assert.deepEqual((await apri()).valore.map((x: any) => [x.id, x.chat?.id ?? null, x.fatta]), [['a', idChat(4), null], ['b', idChat(2), NOW], ['c', null, null], ['d', idChat(0), null]])
+  // Picked while open, closed before saving: it says so instead of saving.
+  assert.equal(D.legameModificato(q, c.valore[0], idChat(19), prima).scaduta, true)
 })
 
 test('to do menu: a picked chat that closes is said to be closed, and never replaced with another one', async () => {

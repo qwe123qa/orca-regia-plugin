@@ -1182,18 +1182,10 @@ button.fin:hover { background: var(--pan2); }
 /* Quanti errori ci sono, sotto le figure di chi passa il lavoro a chi. */
 .errori-tot { margin: 8px 0 0; font-weight: 700; font-size: 12px; }
 
-/* ---------- in cima a ogni vista: le chat recenti e gli item fissati (cima.js) ---------- */
+/* ---------- in cima a ogni vista: gli item fissati (cima.js) ---------- */
 .cima { width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 12px; min-width: 0; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
 .cima:not(:empty) { padding-top: 12px; }
 @container app (min-width: 980px) { .cima { padding: 0 22px; } }
-/* Tutte in vista: una riga sola se c'è posto, se no a capo. I titoli lunghi si tagliano, niente scorre. */
-.recenti-c ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 6px; }
-@container app (min-width: 760px) { .recenti-c ul { display: flex; } .recenti-c li { flex: 0 1 auto; } }
-.recenti-c li { min-width: 0; }
-.chip { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 3px 8px 3px 3px; border: 1px solid var(--c, var(--riga)); color: var(--testo); font-size: 11.5px; white-space: nowrap; }
-.chip:hover { background: var(--pan2); border-color: var(--menta2); }
-.chip .pfp { --lato: 18px; --bw: 1px; border-width: 1px; }
-.chip .segno { flex: none; color: var(--c); }
 .fissati ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 6px; }
 .fis { display: grid; grid-template-columns: minmax(0, 1fr) auto; border: 1px solid var(--riga); border-left: 3px solid var(--c, var(--riga)); background: var(--carta); min-width: 0; }
 .fis-r { display: grid; gap: 1px; padding: 5px 2px 5px 9px; min-width: 0; text-align: left; font-size: 11.5px; }
@@ -1224,6 +1216,7 @@ button.fis-r:hover { background: var(--pan2); }
 .todo-in::placeholder { color: var(--tenue); opacity: 1; }
 .todo-in:focus { border-color: var(--menta); outline: none; }
 .todo-riga .scegli { flex: 0 1 260px; } .todo-riga .scegli select { width: 100%; font-size: 12px; }
+.todo-c .scegli { flex: 1 1 100%; max-width: 420px; min-width: 0; margin: 4px 0 2px; } .todo-c .scegli select { width: 100%; min-width: 0; font-size: 12px; }
 .scegli select.scaduta { border-color: var(--ambra); color: var(--ambra); }
 .todo-avviso { color: var(--ambra); font-size: 11.5px; margin-top: 5px; } .todo-avviso:empty { display: none; }
 .todo-aperte { margin-top: 12px; } .todo-fatte { margin-top: 14px; }

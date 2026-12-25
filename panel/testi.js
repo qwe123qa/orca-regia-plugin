@@ -140,7 +140,6 @@ const TESTI = {
 
   // On top of every view but the Automations: the recent chats and the pinned items.
   cima: {
-    recent: 'Recent chats',
     pinned: 'Pinned items',
     pin: 'Pin to the top of Regia',
     unpin: 'Pinned to the top of Regia: click to unpin',

@@ -1,15 +1,11 @@
-// In cima: le chat più recenti di tutti i bot, da aprire con un clic (Overview e Flows), e gli item fissati (ogni vista tranne «Automations»).
+// In cima a ogni vista, tranne «Automations»: gli item fissati.
 // Un item fissato resta finché non lo si toglie: nello storage del plugin c'è di quale item si parla e l'ultima cosa che se
 // ne sapeva (titolo, stato), mai quello che il bot ha detto.
 import { T } from './testi.js'
-import { azApri, chatDi, chiaveIcona, e, fa, info, nomeBreve, ritratto, segno, STATO_ITEM, chiave, suaDi, suServer, titoloPulito } from './viste.js'
+import { azApri, chatDi, e, fa, info, nomeBreve, segno, STATO_ITEM, chiave, suServer, titoloPulito } from './viste.js'
 
 export const CHIAVE_FISSATI = 'fissati'
 export const MASSIMO_FISSATI = 5
-const QUANTE_CHAT = 5
-
-/** Le chat aperte di tutti i bot, dalla più recente. */
-export const chatRecenti = (q, quante = QUANTE_CHAT) => [...(q.conversazioni ?? [])].sort((x, y) => (y.quando ?? 0) - (x.quando ?? 0)).slice(0, quante)
 
 // ---------- gli item fissati ----------
 export const chiaveItem = (b, i) => `${b.id}:${i.uid}`
@@ -70,16 +66,6 @@ export const tastoFissa = (k, titolo, fissati = [], dove = '') => {
 export const tastoDaFare = (tipo, id, titolo, dove = '') => (id ? `<button type="button" class="atto" data-todo="da-${tipo}" data-id="${e(id)}" data-k="todo-da:${dove}:${e(id)}" aria-label="${e(`${T.todo.addFrom}: ${titolo}`)}" title="${T.todo.addFrom}">${LISTA}</button>` : '')
 
 // ---------- come si vedono ----------
-const faccia = (b, nome) => (b ? ritratto({ nome: b.nome, ico: chiaveIcona(b), bot: true, foto: b.foto, sua: suaDi(b), emoji: b.emoji ?? null }) : ritratto({ nome, bot: true }))
-
-function chip(c, q) {
-  const b = q.bot.find((x) => x.id === c.bot), nome = b ? nomeBreve(b) : c.nome
-  const aspetta = Boolean(c.aspetta || b?.item.some((i) => i.stato === 'needs_you' && i.chat === c.id))
-  const segni = [aspetta ? ['aspetta', T.stato.waitingOnYou] : null, c.inCorso ? ['lavoro', T.stato.working] : null].filter(Boolean)
-  const dice = [`${nome}${c.titolo ? ` · ${c.titolo}` : ''}`, ...segni.map(([, t]) => t)].join(', ')
-  return `<li><button type="button" class="chip${segni.length ? ` c-${segni[0][0]}` : ''}"${azApri(chatDi(b, c.id), 'bot:' + c.nome)} data-k="recente:${e(c.id)}" aria-label="${e(dice)}" title="${e(dice)}">${faccia(b, c.nome)}<span class="taglia">${e(c.titolo || nome)}</span>${segni.map(([k]) => `<span class="c-${k}">${segno(k)}</span>`).join('')}</button></li>`
-}
-
 function fissato(p, q, ora) {
   const { b, i, esito } = itemDi(q, p.k), stato = statoFissato(p, q)
   const [nome, parola] = stato === 'sparito' ? ['fermo', T.cima.gone] : stato === 'canceled' ? ['fermo', T.cima.canceled] : stato === 'done' || stato === 'closed' ? ['finito', T.cima.done] : STATO_ITEM[stato] || ['fermo', stato]
@@ -97,8 +83,8 @@ function fissato(p, q, ora) {
       <button type="button" class="atto fissa" data-fissa="${e(p.k)}" data-k="togli:${e(p.k)}" aria-pressed="true" aria-label="${e(`${T.cima.unpin}: ${titolo}`)}" title="${T.cima.unpin}">${PUNTINA}</button></li>`
 }
 
-/** Le due fasce in cima. Quella che non ha niente non c'è. `vista.recenti` falso: senza le chat. */
+/** La fascia in cima. Senza niente di fissato non c'è. */
 export function cima(q, ora, vista = {}) {
-  const chat = vista.recenti === false ? [] : chatRecenti(q), lista = vista.fissati ?? []
-  return `${chat.length ? `<nav class="recenti-c" aria-label="${T.cima.recent}"><ul>${chat.map((c) => chip(c, q)).join('')}</ul></nav>` : ''}${lista.length ? `<section class="fissati" aria-label="${T.cima.pinned}"><ul>${lista.map((p) => fissato(p, q, ora)).join('')}</ul></section>` : ''}`
+  const lista = vista.fissati ?? []
+  return lista.length ? `<section class="fissati" aria-label="${T.cima.pinned}"><ul>${lista.map((p) => fissato(p, q, ora)).join('')}</ul></section>` : ''
 }

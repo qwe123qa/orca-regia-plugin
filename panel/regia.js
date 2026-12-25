@@ -233,13 +233,12 @@ function disegnaQuadro(quadro, ora) {
   )
   metti($('scr'), V.piede(quadro, ora), 'piede')
   const q = { ...senzaGuaste(quadro), prefModelli }
-  // In cima gli item fissati, in ogni vista tranne quella delle automazioni; le chat recenti solo su Overview e Flows.
-  metti($('cima'), vista === 'automazioni' ? '' : cima(q, ora, { fissati: fissati?.valore, recenti: vista === 'panoramica' || vista === 'flussi' }), 'cima')
+  // In cima gli item fissati, in ogni vista tranne quella delle automazioni.
+  metti($('cima'), vista === 'automazioni' ? '' : cima(q, ora, { fissati: fissati?.valore }), 'cima')
   if (vista === 'ufficio' && !scelte.lista && !document.hidden) accendiFeste()
   metti($('vista'), VISTE[vista](q, ora, { ...scelte, fissati: fissati?.valore ?? [], todo: todo?.valore ?? [], nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()], espressioni, feste: feste.inFesta }), 'vista')
   // Un menu già toccato non segue più l'attributo `selected`: gli si dice qual è la chat scelta.
-  const menu = $('todo-chat')
-  if (menu && menu.value !== menu.dataset.sceltaDi) menu.value = menu.dataset.sceltaDi
+  for (const menu of document.querySelectorAll('[data-todo-chat]')) if (menu.value !== menu.dataset.sceltaDi) menu.value = menu.dataset.sceltaDi
   // La scheda della prova scelta sta sotto ogni vista: dal vivo finché gira, col registro quando è finita.
   const prova = scelte.prova ? (quadro.sandbox?.prove ?? []).find((p) => p.id === scelte.prova) : null
   if (prova) copiaProva = prova
@@ -592,7 +591,7 @@ async function faTodo(azione, id) {
     disegna()
   } else if (azione === 'modifica') {
     scelte.todoModifica = id
-    scelte.todoBozza = undefined
+    scelte.todoBozza = scelte.todoModificaChat = scelte.todoModificaLegame = undefined
     disegna()
     const casella = document.querySelector('[data-todo-in="modifica"]')
     casella?.focus()
@@ -601,10 +600,18 @@ async function faTodo(azione, id) {
     const testo = document.querySelector('[data-todo-in="modifica"]')?.value ?? ''
     // Vuoto non è una modifica: si resta lì a scrivere. Per togliere la voce c'è il suo tasto.
     if (azione === 'salva' && !testo.trim()) return
+    const voce = todo.valore.find((v) => v.id === id)
+    const nuovo = voce ? TODO.legameModificato(quadro, voce, scelte.todoModificaChat, scelte.todoModificaLegame) : null
+    // La chat appena scelta si è chiusa: si resta lì, e se ne sceglie un'altra (o nessuna).
+    if (azione === 'salva' && nuovo?.scaduta) {
+      avviso(T.todo.pickAgain)
+      document.querySelector('[data-todo-chat="modifica"]')?.focus()
+      return
+    }
     scelte.todoModifica = ''
-    scelte.todoBozza = undefined
+    scelte.todoBozza = scelte.todoModificaChat = scelte.todoModificaLegame = undefined
     disegna()
-    if (azione === 'salva') await cambia((l) => TODO.riscrivi(l, id, testo))
+    if (azione === 'salva') await cambia((l) => TODO.ricollega(TODO.riscrivi(l, id, testo), id, nuovo ? nuovo.chat : null))
     ;[...document.querySelectorAll('[data-todo="modifica"]')].find((x) => x.dataset.id === id)?.focus()
   }
 }
@@ -623,6 +630,13 @@ document.addEventListener('input', (evento) => {
 })
 document.addEventListener('change', (evento) => {
   if (evento.target instanceof HTMLSelectElement && 'todoChat' in evento.target.dataset) {
+    if (evento.target.dataset.todoChat === 'modifica') {
+      const voce = todo?.valore.find((v) => v.id === evento.target.dataset.id)
+      scelte.todoModificaChat = evento.target.value
+      scelte.todoModificaLegame = quadro && voce ? TODO.legameModificato(quadro, voce, scelte.todoModificaChat, scelte.todoModificaLegame).chat : null
+      disegna()
+      return
+    }
     scelte.todoChat = evento.target.value
     scelte.todoLegame = quadro ? TODO.legameNuovo(quadro, scelte.todoChat, scelte.todoLegame).chat : null
     disegna()
@@ -631,7 +645,7 @@ document.addEventListener('change', (evento) => {
 // Invio aggiunge o salva, Esc lascia com'era. L'Invio che conferma una parola in un metodo di scrittura (il cinese, il
 // giapponese) non conta: è `isComposing`, o il codice 229 in WebKit.
 document.addEventListener('keydown', (evento) => {
-  const quale = evento.target instanceof HTMLInputElement ? evento.target.dataset.todoIn : ''
+  const quale = evento.target instanceof HTMLInputElement ? evento.target.dataset.todoIn : evento.target instanceof HTMLSelectElement && evento.target.dataset.todoChat === 'modifica' ? 'modifica' : ''
   if (!quale || evento.isComposing || evento.keyCode === 229) return
   if (evento.key === 'Enter') {
     evento.preventDefault()

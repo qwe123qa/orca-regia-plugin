@@ -33,7 +33,7 @@ export function montaTrascina({ posa, fine }) {
     const riga = evento.target.closest('[data-riga]')
     if (!riga) return
     // Col dito la riga scorre la pagina: si trascina solo dalla maniglia.
-    if (!evento.target.closest('[data-maniglia]') && (evento.pointerType !== 'mouse' || evento.target.closest('button, input, a'))) return
+    if (!evento.target.closest('[data-maniglia]') && (evento.pointerType !== 'mouse' || evento.target.closest('button, input, select, a'))) return
     const lista = riga.parentElement
     preso = { riga, lista, dito: evento.pointerId, y: evento.clientY, alto: lista.getBoundingClientRect().top, mosso: false, davanti: '' }
   })

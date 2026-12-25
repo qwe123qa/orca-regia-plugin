@@ -1937,13 +1937,13 @@ function menuServer(q) {
 
 /**
  * Dall'alto: il diagramma, poi le schede dei bot. La coda in breve sta nella scheda del bot che la tiene; intera, nella vista «Coda».
- * Sotto, i messaggi recenti (`recenti`, gli stessi di «Flows»), e in fondo il menu «Paired servers», se ci sono server abbinati. (Il template di colore si sceglie nel riquadro «[ prefs ]».)
+ * In fondo il menu «Paired servers», se ci sono server abbinati. (Il template di colore si sceglie nel riquadro «[ prefs ]».)
  */
 export function panoramica(q, ora, vista = {}) {
   return `<h2>${T.who} <small>${T.panoramica.between(q.coda.diTutti ? '' : `${e(q.coda.bot)}, `)}</small></h2>
     ${diagramma(q, ora, vista)}
     ${tabelle(q, ora, vista)}
-    ${recenti(q, ora, vista)}${menuServer(q)}`
+    ${menuServer(q)}`
 }
 
 // ---------- Flussi ----------
@@ -1959,7 +1959,7 @@ export const TIPI = vive(() => ({
 const chiChiede = (c) => ({ persona: TU() ? TU().nome : T.diagramma.you, automazione: c.daNome ? T.flussi.from.automationNamed(c.daNome) : T.flussi.from.automation, orca: 'Orca', bot: c.daNome || T.flussi.from.bot, worker: T.flussi.from.worker, ignota: T.flussi.from.unknown })[c.origine] || T.flussi.from.unknown
 
 /**
- * I messaggi recenti in un elenco solo, dal più nuovo: in fondo alla Overview e nella vista «Flows». Ci stanno le chat aperte dei bot
+ * I messaggi recenti in un elenco solo, dal più nuovo, nella vista «Flows». Ci stanno le chat aperte dei bot
  * (`q.conversazioni`: l'ultima richiesta e l'ultima risposta di ognuna, un clic apre quella chat) e la posta tra agenti
  * (`q.messaggi`). `vista.fonte`: «chat», «agenti» o tutto; `vista.tipo`: un tipo di posta solo, e allora le chat non ci sono.
  */

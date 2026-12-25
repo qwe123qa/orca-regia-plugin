@@ -144,7 +144,6 @@ export const ZH_TW = {
 
   // On top of every view but the Automations: the recent chats and the pinned items.
   cima: {
-    recent: '最近的對話',
     pinned: '釘選的項目',
     pin: '釘選到 Regia 最上方',
     unpin: '已釘選到 Regia 最上方，點一下取消',
