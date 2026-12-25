@@ -1,5 +1,12 @@
 # Changelog
 
+## Regia Office 1.0.5
+
+- **Queue**: a card to decide no longer has buttons for the options. Click the card and Orca opens the page of that item, where your answer is yours; the options are shown to read. The plugin sends nothing to a bot any more, so the "send the choice to" menu is gone.
+- **To do**: a planned item is added by itself only when no worker is on it and it has been planned for 5 minutes, so items a bot starts at once stay out.
+- **Automations**: the four numbers on top are always two by two. One-time waits are not listed and not counted.
+- **Commands**: five new commands open the panel on a tab: Overview, Queue, Office, To do list, Automations. You can give them a shortcut in Orca's Keyboard shortcuts settings.
+
 ## Regia Office 1.0.4
 
 - **Office map**: the titles of the rooms and the names under the avatars use the sizes of the Overview diagram, so longer names fit; they are set again at once when the panel is resized.
