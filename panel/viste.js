@@ -1025,7 +1025,7 @@ function nodo({ x, y, w, h, figli = null, ora = 0, k = 'fermo', forma = 'carta',
     const s = umano ? h - 10 : Math.round((conFoto ? 30 : h >= 50 ? 24 : 20) * cn), ix = x - w / 2 + (umano ? 5 : conFoto ? 8 : 10), tx = ix + s + 9, posto = w - (tx - (x - w / 2)) - 5, larghi = Math.floor(posto / (5.75 * cr))
     const y0 = y - (righe.length * 12 * cr) / 2 + 3, ultima = righe.length - 1
     const faccia = (umano ? fotoUmano(ix, y - s / 2, s, umano) : ritrattoSvg(ico, foto, ix, y - s / 2, s, sua, emoji)) + (ctx ? CTX.metro(ctx, ix, y - s / 2, s, `x="${ix + s / 2}" y="${y + s / 2 + 9}" text-anchor="middle"`) : '')
-    dentro = `${faccia}${suServerSvg(server, x + w / 2 - 15, y - h / 2 + 4)}<text class="nome"${corpoNome(12.5)} x="${tx}" y="${y0}">${e(tronca(scritto0, Math.floor((larghi * 0.76 * cr) / cn)))}</text>${righe.map((r, i) => (pillola && i === ultima ? '' : `<text class="ruolo${i === ultima && righe.length > 1 ? ' st' : ''}${suaDiRiga(r)}"${corpoStato} x="${tx}" y="${y0 + passo * (i + 1)}">${e(stringi(testoDi(r), larghi))}</text>`)).join('')}`
+    dentro = `${faccia}${suServerSvg(server, x + w / 2 - 15, y - h / 2 + 4)}<text class="nome"${corpoNome(CORPO_NOME)} x="${tx}" y="${y0}">${e(tronca(scritto0, Math.floor((larghi * 0.76 * cr) / cn)))}</text>${righe.map((r, i) => (pillola && i === ultima ? '' : `<text class="ruolo${i === ultima && righe.length > 1 ? ' st' : ''}${suaDiRiga(r)}"${corpoStato} x="${tx}" y="${y0 + passo * (i + 1)}">${e(stringi(testoDi(r), larghi))}</text>`)).join('')}`
     if (pillola) {
       const t = stringi(testoDi(righe[ultima]), larghi - 3) + ' ›', yp = y0 + passo * righe.length
       tasto = `<g class="pillola clic c-${k}"${pillola.azione}${info(pillola.dice)}${premibile(pillola.chiave, pillola.dice.join('. '))}><rect x="${tx - 4.5}" y="${yp - 10}" width="${Math.round(larga(t) * (id === 'l' ? 6.35 : 5.75) + 9)}" height="14"/><text class="ruolo" x="${tx}" y="${yp}">${e(t)}</text></g>`
@@ -1043,7 +1043,7 @@ function nodo({ x, y, w, h, figli = null, ora = 0, k = 'fermo', forma = 'carta',
     const scritto = bollino ? T.diagramma.msgBadge(bollino.n) : ''
     const lb = bollino ? larga(scritto) * 4.9 + 6 : 0
     const segno = bollino ? `<g class="bollino${bollino.vivo ? ' vivo' : ''}"><rect x="${x + w / 2 - lb - 4}" y="${alto + 4}" width="${lb}" height="12"/><text x="${x + w / 2 - 4 - lb / 2}" y="${alto + 13}" text-anchor="middle">${e(scritto)}</text></g>` : ''
-    dentro = `${ritrattoSvg(ico, foto, x - s / 2, alto + 7, s, sua, emoji)}${suServerSvg(server, x - s / 2 - 16, alto + 8)}${ctx ? CTX.metro(ctx, x - s / 2, alto + 7, s, `x="${x + s / 2 + 4}" y="${alto + 7 + s}"`) : ''}${nomi.map((t, i) => `<text class="nome${grande ? '' : ' piccolo'}"${corpoNome(grande ? 12.5 : 10)} x="${x}" y="${yn + i * 13 * cn}" text-anchor="middle">${e(t)}</text>`).join('')}${righe.map((r, i) => `<text class="ruolo${i === righe.length - 1 ? ' st' : ''}${suaDiRiga(r)}"${corpoStato} x="${x}" y="${yn + giu + passo * (i + 1)}" text-anchor="middle">${e(tronca(testoDi(r), larghi))}</text>`).join('')}${segno}`
+    dentro = `${ritrattoSvg(ico, foto, x - s / 2, alto + 7, s, sua, emoji)}${suServerSvg(server, x - s / 2 - 16, alto + 8)}${ctx ? CTX.metro(ctx, x - s / 2, alto + 7, s, `x="${x + s / 2 + 4}" y="${alto + 7 + s}"`) : ''}${nomi.map((t, i) => `<text class="nome${grande ? '' : ' piccolo'}"${corpoNome(grande ? CORPO_NOME : 10)} x="${x}" y="${yn + i * 13 * cn}" text-anchor="middle">${e(t)}</text>`).join('')}${righe.map((r, i) => `<text class="ruolo${i === righe.length - 1 ? ' st' : ''}${suaDiRiga(r)}"${corpoStato} x="${x}" y="${yn + giu + passo * (i + 1)}" text-anchor="middle">${e(tronca(testoDi(r), larghi))}</text>`).join('')}${segno}`
   }
   const preme = azione ? premibile('nodo:' + nome, [nome, ...righe.map(testoDi), bollino ? bollino.dice : '', dice[dice.length - 1] || ''].filter(Boolean).join(', ')) : ''
   const appesi = figli ? figliSvg(figli, x - w / 2, y + h / 2, y - h / 2, { nome, ora }).html : ''
@@ -1068,6 +1068,10 @@ export const inRighe = (n, per) => {
 
 /** Le scritte più piccole, in pixel: il nome di un bot, quello di un worker (che è già più piccolo) e uno stato. */
 const NOME_PX = 13, NOME_WORKER_PX = 11.5, STATO_PX = 11
+/** Il nome di un bot a misura piena, in unità del disegno. */
+const CORPO_NOME = 12.5
+/** Quanto è grande un nome, in pixel, in un pannello largo `larghezza`: dal minimo alla misura piena. Lo usa anche la mappa dell'Office. */
+const nomePx = (larghezza) => NOME_PX + (CORPO_NOME * SCALA - NOME_PX) * Math.max(0, Math.min(1, (larghezza / SCALA - W_MIN) / (W_MAX - W_MIN)))
 /** Quanto resta libero ai lati di un nome, in parti della carta. */
 const ARIA = 0.08
 /**
@@ -1077,7 +1081,7 @@ const ARIA = 0.08
  */
 function caratteri({ w, piena, minima, px, base, grande, nomi, tetto = 1 }) {
   const t = Math.min(tetto, Math.max(0, Math.min(1, (w - minima) / (piena - minima))))
-  const corpo = grande ? 12.5 : 10, passo = grande ? 7.6 : 6.1
+  const corpo = grande ? CORPO_NOME : 10, passo = grande ? 7.6 : 6.1
   const minNome = Math.min(1, (grande ? NOME_PX : NOME_WORKER_PX) / px / corpo), minStato = Math.min(1, STATO_PX / px / base)
   const lungo = Math.max(1, ...nomi.map(larga)), ciSta = t < 1 ? (w * (1 - 2 * ARIA)) / (passo * lungo) : 1
   const nome = Math.max(minNome, Math.min(minNome + (1 - minNome) * t, ciSta)), stato = minStato + (1 - minStato) * t
@@ -2295,7 +2299,7 @@ function stanzeUfficio(q, ora, vista) {
   }
   if (!stanze.length) return `${filtri}${modo}<p class="niente">${q.fonti.cli.ok ? T.ufficio.noAgents : T.ufficio.noCli}</p>${vuoteHtml}`
   const scelto = vista.scelto ? stanze.flatMap((x) => x.agenti.map((a) => ({ a, stanza: x.recinto ? a.casaSua : x.nome }))).find((x) => x.a.chiave === vista.scelto && !x.a.esce && !x.a.ospite) : null
-  const dati = { q, ora, fotoBot, entrati: vista.entrati || [], passati: vista.passati || [], scelto: scelto ? scelto.a.chiave : '', prova: vista.prova || '', fuoco: conEsp && contaErrori(q) >= ERRORI_FUOCO, provaFuoco: conEsp && Boolean(vista.provaFuoco), feste: conEsp ? vista.feste || [] : [] }
+  const dati = { q, ora, fotoBot, entrati: vista.entrati || [], passati: vista.passati || [], scelto: scelto ? scelto.a.chiave : '', larghezza: vista.larghezza || 0, prova: vista.prova || '', fuoco: conEsp && contaErrori(q) >= ERRORI_FUOCO, provaFuoco: conEsp && Boolean(vista.provaFuoco), feste: conEsp ? vista.feste || [] : [] }
   return `${filtri}${modo}
     <figure class="mappa">${mappa(stanze, false, dati)}${mappa(stanze, true, dati)}</figure>
     <div class="legenda mappa-legenda">
@@ -2373,6 +2377,37 @@ export function pianta(stanze, largo) {
   return { W, H: Math.max(...alte), stanze: messe }
 }
 
+/**
+ * Le scritte della mappa, in unità del disegno: il cartellino di una stanza è grande come il nome di un bot nel diagramma,
+ * il nome sotto un avatar come il suo stato. Dove la mappa intera è rimpicciolita si fermano prima, se no non ci starebbero.
+ */
+function scritteMappa(largo, larghezza) {
+  // Ogni taglio si vede solo dalla sua parte dei 620 pixel (il CSS). `larghezza` è il dentro del diagramma: la mappa ha 12 pixel in più.
+  const px = largo ? Math.max(W_LARGO, larghezza || 1040) : Math.min(W_LARGO, larghezza || 520), unita = (px + 12) / (largo ? W_MAX : W_MIN)
+  const due = (v) => Math.round(v * 100) / 100
+  return { titolo: due(Math.min(CORPO_NOME, nomePx(px) / unita)), nome: due(Math.min(9.5, STATO_PX / unita)) }
+}
+/** Quanto è larga una scritta a passo fisso, in parti del suo corpo; `aria`: lo spazio in più dopo ogni segno. */
+const PASSO = 0.61
+const lunga = (t, aria = 0) => [...String(t)].reduce((n, c) => n + (c.match(LARGHI) ? 1 : PASSO) + aria, 0)
+/** `t` intera se sta in `n` (la misura di `lunga`), se no fin dove ci sta coi puntini. */
+const accorcia = (t, n, aria = 0) => {
+  if (lunga(t, aria) <= n) return String(t)
+  const segni = [...String(t)]
+  while (segni.length > 1 && lunga(segni.join('') + '…', aria) > n) segni.pop()
+  return segni.join('').trimEnd() + '…'
+}
+/** I nomi sotto gli avatar di una stanza: ognuno prende il posto che il vicino di scrivania lascia libero, mai oltre il muro. */
+function nomiSeduti(st, corpo) {
+  const seduti = st.posti.filter((p) => p.seduto), cx = (p) => p.x + p.lato / 2
+  const meta = (p) => (lunga(nomeBreve(p.a)) * corpo) / 2, giusta = (POSTO.w - 2.5) / 2
+  return new Map(seduti.map((p) => {
+    const vicini = seduti.filter((v) => v !== p && v.sy === p.sy && Math.abs(v.sx - p.sx) <= POSTO.w)
+    const posto = Math.min(cx(p) - st.x - 2, st.x + st.w - 2 - cx(p), ...vicini.map((v) => 2 * giusta - Math.min(giusta, meta(v))))
+    return [p, accorcia(nomeBreve(p.a), (2 * posto) / corpo)]
+  }))
+}
+
 /** Un avatar: la foto di Orca (o il volto dal nome) in un riquadro con l'anello del colore di stato. */
 /** Un avatar è appena entrato, sta uscendo o è passato dalla sandbox: per quell'attimo si muove tutto intero. */
 const mossaDi = (a, dati) => (a.esce ? ' esce' : (dati.passati || []).includes(a.chiave) ? ' entra-s' : dati.entrati.includes(a.chiave) ? ' entra' : '')
@@ -2408,7 +2443,7 @@ function avatar(p, stanza, id, dati) {
   const sub = a.subAttivi ? `<g class="subs${a.vecchio !== undefined ? ' vecchi' : ''}">${Array.from({ length: Math.min(a.subAttivi, 3) }, (_, i) => `<circle cx="${x - 5}" cy="${y + 4 + i * 8}" r="2.8"/>`).join('')}${a.subAttivi > 3 ? `<text x="${x - 5}" y="${y + 33}" text-anchor="middle">+${a.subAttivi - 3}</text>` : ''}</g>` : ''
   const ctx = a.esce ? null : ctxDi(a)
   const metro = ctx ? CTX.metroAvatar(ctx, x, y, s) : ''
-  const nome = p.seduto ? `<text class="chi" x="${cx}" y="${y + s + 10}" text-anchor="middle">${e(tronca(nomeBreve(a), 9))}</text>${ctx ? CTX.numeroAvatar(ctx, cx, y + s + 19) : ''}` : ''
+  const nome = p.seduto ? `<text class="chi" font-size="${dati.corpi.nome}" x="${cx}" y="${y + s + 10}" text-anchor="middle">${e(dati.nomi.get(p))}</text>${ctx ? CTX.numeroAvatar(ctx, cx, y + s + 19) : ''}` : ''
   const secondi = a.daSecondi ?? (a.da ? (dati.ora - a.da) / 1000 : null)
   const tipo = a.bot ? T.bot.tag : a.agente || T.ufficio.agent
   // Su un server abbinato: il segno sull'angolo in basso a sinistra, su un fondo suo (in basso a destra sta il lucchetto).
@@ -2431,9 +2466,12 @@ function avatar(p, stanza, id, dati) {
  * In mezzo, gli impulsi dei messaggi: una luce che corre tra un bot e gli agenti con cui parla (il bot che tiene la coda e un
  * bot che si sono scritti negli ultimi 15 minuti, un bot e un suo worker al lavoro). Sopra, gli avatar.
  */
-function mappa(stanze, largo, dati) {
+function mappa(stanze, largo, tutto) {
   const id = largo ? 'ml' : 'ms'
-  const pi = pianta(stanze, largo)
+  const pi = pianta(stanze, largo), corpi = scritteMappa(largo, tutto.larghezza)
+  const dati = { ...tutto, corpi, nomi: new Map(pi.stanze.flatMap((st) => [...nomiSeduti(st, corpi.nome)])) }
+  // Il cartellino di una stanza e, a destra, quanti sono dentro: la stessa misura, sulla stessa riga.
+  const corpo = ` font-size="${corpi.titolo}"`, riga = (st) => Math.round((st.y + 10 + corpi.titolo * 0.32) * 10) / 10
   const dove = new Map(), deiBot = new Map()
   for (const st of pi.stanze) {
     for (const p of st.posti) {
@@ -2477,7 +2515,10 @@ function mappa(stanze, largo, dati) {
     n -= pi.stanze.slice(0, n).filter((x) => x.recinto).length
     const porta = st.x + st.w / 2
     const divano = st.yDivano === null ? '' : `<rect class="divano" x="${st.x + 3}" y="${st.yDivano - 1}" width="${st.w - 6}" height="${st.righeDivano * DIVANO.w + 3}"/>`
-    return `<g class="stanza-m${st.posti.some((p) => SVEGLIO(p.a)) ? ' viva' : ''}${brucia(st) ? ' brucia' : ''}" data-stanza="${e(st.nome)}"><rect class="muro" x="${st.x}" y="${st.y}" width="${st.w}" height="${st.h}"/><rect class="pavimento" x="${st.x + 1}" y="${st.y + 1}" width="${st.w - 2}" height="${st.h - 2}" fill="url(#pav-${id})"/>${brucia(st) ? `<rect class="brace" x="${st.x + 1}" y="${st.y + st.h - 27}" width="${st.w - 2}" height="26"/>` : ''}<path class="porta" d="M${porta - 9} ${st.y + st.h} H${porta + 9}"/>${divano}<text class="nome-stanza" x="${st.x + 6}" y="${st.y + 13}">${e(tronca(`${nn(n)} ${st.nome}`, Math.floor((st.w - 30) / 6.9)))}</text><text class="conta-stanza" x="${st.x + st.w - 6}" y="${st.y + 13}" text-anchor="end">${st.posti.filter((p) => !p.a.esce).length}</text></g>`
+    const quanti = st.posti.filter((p) => !p.a.esce).length, titolo = `${nn(n)} ${st.nome}`
+    // 0.06: lo spazio tra le lettere del cartellino (il CSS).
+    const scritto = accorcia(titolo, (st.w - 18) / corpi.titolo - lunga(quanti), 0.06)
+    return `<g class="stanza-m${st.posti.some((p) => SVEGLIO(p.a)) ? ' viva' : ''}${brucia(st) ? ' brucia' : ''}" data-stanza="${e(st.nome)}"><rect class="muro" x="${st.x}" y="${st.y}" width="${st.w}" height="${st.h}"/><rect class="pavimento" x="${st.x + 1}" y="${st.y + 1}" width="${st.w - 2}" height="${st.h - 2}" fill="url(#pav-${id})"/>${brucia(st) ? `<rect class="brace" x="${st.x + 1}" y="${st.y + st.h - 27}" width="${st.w - 2}" height="26"/>` : ''}<path class="porta" d="M${porta - 9} ${st.y + st.h} H${porta + 9}"/>${divano}<text class="nome-stanza"${corpo} x="${st.x + 6}" y="${riga(st)}"${info(titolo)}>${e(scritto)}</text><text class="conta-stanza"${corpo} x="${st.x + st.w - 6}" y="${riga(st)}" text-anchor="end">${quanti}</text></g>`
   }
   // La stanza recintata: muro e, dentro, la rete tratteggiata; niente porta. Il lampo rosso è un rettangolo
   // che si accende e si spegne (solo opacità). Tutta la stanza si preme: apre la prova.
@@ -2485,7 +2526,7 @@ function mappa(stanze, largo, dati) {
     const pv = provaInVista(st.vive) || st.finite[0], bloccati = st.vive.reduce((x, p) => x + p.bloccati, 0), dentro = st.posti.filter((p) => !p.a.esce).length
     const dice = st.vive.length ? T.sandbox.roomSays(plurale(st.vive.length, ...T.sandbox.run), bloccati ? plurale(bloccati, ...T.sandbox.attempt) : '') : T.sandbox.roomEmpty
     const scritte = st.finite.map((p, i) => `<text class="finita-m" data-prova="${e(p.id)}" x="${st.x + 7}" y="${st.yScritte + i * 13}">${e(tronca(`✓ ${p.nome}${p.bloccati ? ` · ${T.sandbox.blockedN(p.bloccati)}` : ''}`, Math.floor((st.w - 26) / 5.2)))}<tspan class="va"> ›</tspan></text>`).join('')
-    return `<g class="stanza-m recinto${st.vive.length ? ' viva' : ''}${pv && dati.prova === pv.id ? ' scelta' : ''}" data-stanza="Sandbox"${pv ? ` data-prova="${e(pv.id)}"${premibile('stanza:sandbox', T.sandbox.roomAria(dice))}${info(T.sandbox.room, dice, st.vive.length ? T.sandbox.roomHover : '', T.sandbox.clickRun)}` : ''}><rect class="muro" x="${st.x}" y="${st.y}" width="${st.w}" height="${st.h}"/><rect class="pavimento" x="${st.x + 1}" y="${st.y + 1}" width="${st.w - 2}" height="${st.h - 2}" fill="url(#pav-${id})"/><rect class="rete" x="${st.x + 3.5}" y="${st.y + 3.5}" width="${st.w - 7}" height="${st.h - 7}"/><rect class="lampo-b" data-blocchi="*" x="${st.x}" y="${st.y}" width="${st.w}" height="${st.h}"/>${lucchetto(` x="${st.x + 7}" y="${st.y + 5.5}" width="10" height="10"`)}<text class="nome-stanza" x="${st.x + 20}" y="${st.y + 14}">${T.sandbox.room}</text><text class="conta-stanza" x="${st.x + st.w - 8}" y="${st.y + 14}" text-anchor="end">${dentro}${bloccati ? `<tspan class="blk"> · ${T.sandbox.blockedN(bloccati)}</tspan>` : ''}</text>${scritte}</g>`
+    return `<g class="stanza-m recinto${st.vive.length ? ' viva' : ''}${pv && dati.prova === pv.id ? ' scelta' : ''}" data-stanza="Sandbox"${pv ? ` data-prova="${e(pv.id)}"${premibile('stanza:sandbox', T.sandbox.roomAria(dice))}${info(T.sandbox.room, dice, st.vive.length ? T.sandbox.roomHover : '', T.sandbox.clickRun)}` : ''}><rect class="muro" x="${st.x}" y="${st.y}" width="${st.w}" height="${st.h}"/><rect class="pavimento" x="${st.x + 1}" y="${st.y + 1}" width="${st.w - 2}" height="${st.h - 2}" fill="url(#pav-${id})"/><rect class="rete" x="${st.x + 3.5}" y="${st.y + 3.5}" width="${st.w - 7}" height="${st.h - 7}"/><rect class="lampo-b" data-blocchi="*" x="${st.x}" y="${st.y}" width="${st.w}" height="${st.h}"/>${lucchetto(` x="${st.x + 7}" y="${st.y + 5.5}" width="10" height="10"`)}<text class="nome-stanza"${corpo} x="${st.x + 20}" y="${riga(st) + 1}">${T.sandbox.room}</text><text class="conta-stanza"${corpo} x="${st.x + st.w - 8}" y="${riga(st) + 1}" text-anchor="end">${dentro}${bloccati ? `<tspan class="blk"> · ${T.sandbox.blockedN(bloccati)}</tspan>` : ''}</text>${scritte}</g>`
   }
   const tutti = pi.stanze.flatMap((st) => st.posti.map((p) => avatar(p, st, id, dati)))
   const vivi = pi.stanze.flatMap((st) => st.posti.map((p) => avatarVivo(p, dati))).join('')

@@ -5165,3 +5165,27 @@ test('the words of the diagram shrink with the cards: whole at full size, never 
   assert.deepEqual(corpi(di(656, (i) => (i ? `Bot ${i}` : 'Bot with a long name')), 'Bot ', 656)[0], [13])
   assert.ok(!/font-size=/.test(V.diagramma(conNodi(5, 3), NOW)))
 })
+
+test('the words of the Office map are as big as those of the diagram, and the names are cut only where there is no room', async () => {
+  const viste: string = '../panel/viste.js', V = await import(viste)
+  const agente = (nome: string, i: number) => ({ nome, agente: 'Claude Code', titolo: '', bot: false, stato: 'al lavoro', da: NOW, terminale: `m${nome}${i}`, cartella: '', percorso: '/x', subAttivi: 0, dettaglio: '' })
+  const stanze: [string, string[]][] = [['BOTS · 其他機器人', ['青蛙主管', '免編譯模組檢查']], ['噪音自動處理', ['免編譯模組檢查', '離線同步測試員']], ['客戶官網改版與後台報表整合專案', ['修正登入流程']]]
+  const q = { ...(quadro() as any), progetti: stanze.map(([nome, chi]) => ({ nome, schede: [{}], agenti: chi.map(agente) })) }
+  /** The narrow or the wide map: the words of a class, with their size in pixels, at the inner width `larghezza`. */
+  const scritte = (larghezza: number, taglio: string, classe: string) => {
+    const html = V.ufficio(q, NOW, { larghezza }).split('<figure class="mappa">')[1].split(`<svg class="${taglio}"`)[1].split('</svg><div class="strato')[0] as string
+    const px = (larghezza + 12) / (taglio === 'largo' ? 900 : 340)
+    return [...html.matchAll(new RegExp(`<text class="${classe}" font-size="([\\d.]+)"[^>]*>([^<]*)`, 'g'))].map((m) => [m[2], +(Number(m[1]) * px).toFixed(1)])
+  }
+  // A panel of 560 pixels: the sizes of a bot's name and of its state; a long name takes the room its neighbour leaves.
+  const titoli = scritte(520, 'stretto', 'nome-stanza')
+  assert.deepEqual([titoli[0], titoli[1], titoli[2][1]], [['01 BOTS · 其他機器人', 13.3], ['02 噪音自動處理', 13.3], 13.3])
+  assert.match(String(titoli[2][0]), /^03 客戶官網改版與後台.*…$/)
+  assert.ok(scritte(520, 'stretto', 'conta-stanza').every((x) => x[1] === 13.3))
+  const nomi = scritte(520, 'stretto', 'chi')
+  assert.ok(nomi.every((x) => x[1] === 11))
+  assert.deepEqual(nomi.map((x) => String(x[0]).endsWith('…')), [false, false, true, true, false])
+  assert.deepEqual([scritte(1040, 'largo', 'nome-stanza')[0], scritte(1040, 'largo', 'chi')[0]], [['01 BOTS · 其他機器人', 14.4], ['青蛙主管', 11]])
+  // The whole name is in the box that shows on hover.
+  assert.ok(V.ufficio(q, NOW, { larghezza: 520 }).includes('data-info="03 客戶官網改版與後台報表整合專案"'))
+})

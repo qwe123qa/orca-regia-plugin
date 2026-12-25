@@ -650,9 +650,10 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .punto-p { fill: var(--riga2); }
 .stanza-m .porta { stroke: var(--sup); stroke-width: 3; fill: none; }
 .stanza-m .divano { fill: var(--pan2); stroke: var(--riga2); stroke-width: 1; stroke-dasharray: 3 3; }
-.nome-stanza { font: 700 9.5px var(--mono); fill: var(--tenue); letter-spacing: 0.06em; text-transform: uppercase; }
+/* La misura di queste scritte e dei nomi sotto gli avatar la porta il disegno (viste.js: scritteMappa), la stessa del diagramma. */
+.nome-stanza { font-family: var(--mono); font-weight: 700; fill: var(--tenue); letter-spacing: 0.06em; text-transform: uppercase; }
 .stanza-m.viva .nome-stanza { fill: var(--menta); }
-.conta-stanza { font: 600 9.5px var(--mono); fill: var(--testo); }
+.conta-stanza { font-family: var(--mono); font-weight: 600; fill: var(--testo); }
 .avatar { --c: var(--menta2); cursor: pointer; transform-box: fill-box; transform-origin: 50% 100%; }
 .avatar.c-lavoro { --c: var(--blu); } .avatar.c-aspetta { --c: var(--ambra); } .avatar.c-errore { --c: var(--rosso); }
 .avatar.c-finito { --c: var(--verde); } .avatar.c-fermo, .avatar.c-previsto { --c: var(--spento); }
@@ -685,7 +686,7 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .avatar .nuvola text { font: 700 10px var(--mono); fill: var(--inchiostro); }
 .avatar .subs circle { fill: var(--blu); stroke: var(--sup); stroke-width: 1; }
 .avatar .subs text { font: 600 7.5px var(--mono); fill: var(--blu); }
-.avatar .chi { font: 400 8px var(--mono); fill: var(--tenue); }
+.avatar .chi { font-family: var(--mono); font-weight: 400; fill: var(--tenue); }
 .avatar.viva .chi { fill: var(--testo); }
 .avatar .presa { fill: transparent; stroke: none; }
 .avatar:hover { opacity: 1; }
