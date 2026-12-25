@@ -236,6 +236,24 @@ function guardaPrevisti() {
   previstiDi = quadro
   void todo.previsti(V.nellaLingua(quadro), Date.now())
 }
+/** Quanti pixel ha il diagramma della Overview, a passi di 8: si dispone su quella misura. 0: il pannello non si vede. */
+function larghezzaDiagramma() {
+  const el = $('vista'), stile = getComputedStyle(el)
+  const px = el.clientWidth - parseFloat(stile.paddingLeft) - parseFloat(stile.paddingRight) - 14
+  return px > 0 ? Math.floor(px / 8) * 8 : 0
+}
+// Il pannello si allarga o si stringe: il diagramma si ridispone, al massimo una volta per fotogramma.
+let largaVista = 0, ridisponi = 0
+if (globalThis.ResizeObserver) new ResizeObserver(() => {
+  if (ridisponi || vista !== 'panoramica') return
+  ridisponi = requestAnimationFrame(() => {
+    ridisponi = 0
+    const adesso = larghezzaDiagramma()
+    if (!adesso || adesso === largaVista) return
+    largaVista = adesso
+    disegna()
+  })
+}).observe($('vista'))
 function disegna() {
   // Una riga in mano resta in mano: si ridisegna quando la si lascia.
   if (!quadro || trascina.attivo()) return
@@ -262,7 +280,7 @@ function disegnaQuadro(quadro, ora) {
   metti($('scr'), V.piede(quadro, ora, letti?.valore), 'piede')
   const q = { ...senzaGuaste(quadro), prefModelli }
   if (vista === 'ufficio' && !scelte.lista && !document.hidden) accendiFeste()
-  metti($('vista'), VISTE[vista](q, ora, { ...scelte, todo: todo?.valore ?? [], letti: letti?.valore, nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()], espressioni, feste: feste.inFesta, provaFuoco: Boolean(timerProva) }), 'vista')
+  metti($('vista'), VISTE[vista](q, ora, { ...scelte, todo: todo?.valore ?? [], letti: letti?.valore, nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()], espressioni, feste: feste.inFesta, provaFuoco: Boolean(timerProva), larghezza: larghezzaDiagramma() }), 'vista')
   // Un menu già toccato non segue più l'attributo `selected`: gli si dice qual è la chat scelta.
   for (const menu of document.querySelectorAll('[data-todo-chat]')) if (menu.value !== menu.dataset.sceltaDi) menu.value = menu.dataset.sceltaDi
   // La scheda della prova scelta sta sotto ogni vista: dal vivo finché gira, col registro quando è finita.

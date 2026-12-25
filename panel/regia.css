@@ -265,6 +265,7 @@ h2 small.num { margin-left: auto; color: var(--testo); font-weight: 600; font-si
 .diagramma { border: 1px solid var(--riga); background: var(--velo); padding: 10px 6px 6px; }
 .diagramma svg { display: block; width: 100%; height: auto; overflow: visible; }
 .diagramma > .largo { display: none; }
+.diagramma.su-misura > .stretto, .diagramma.su-misura > .largo { display: block; }
 .nodo rect { fill: var(--sup); stroke: var(--c, var(--menta2)); stroke-width: 1.5; }
 .nodo.acceso rect { stroke-width: 2; filter: drop-shadow(0 0 5px var(--c)); }
 .nodo.tu { --c: var(--inchiostro); } .nodo.tu rect { fill: var(--menta); stroke: var(--menta); }
@@ -1068,6 +1069,7 @@ html.light .scheda-prova.acceso { box-shadow: 0 0 0 1px var(--menta) inset, 0 -8
   .diagramma > .stretto { display: none; } .diagramma > .largo { display: block; }
   .mappa > .stretto { display: none; } .mappa > .largo { display: block; }
   .arco-testo { font-size: 11px; } .nodo .ruolo, .pillola text { font-size: 10.5px; }
+  .su-misura > .stretto .arco-testo, .su-misura > .stretto .ruolo, .su-misura > .stretto .pillola text { font-size: 9.5px; }
   /* La scheda del bot che tiene la coda prende tutta la riga: la scheda a sinistra, la coda accanto. */
   .bot.con-coda { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0 20px; align-items: start; }
   .bot-sx { display: block; min-width: 0; }

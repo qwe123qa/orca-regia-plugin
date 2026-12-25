@@ -1046,19 +1046,39 @@ function nodo({ x, y, w, h, figli = null, ora = 0, k = 'fermo', forma = 'carta',
   return `<g class="nodo c-${k}${acceso ? ' acceso' : ''}${ancheLavora ? ' anche-lavoro' : ''}${azione ? ' clic' : ''} ${classe}"${azione}${fuori ? ` data-scavalca="${e(fuori)}"` : ''}${dice.length ? info(dice) : ''}${preme}>${riquadro}${dentro}</g>${tasto}${appesi}`
 }
 
-function disegno(f, largo, vista = {}) {
+/** Quanti pixel fa un'unità del disegno quando la larghezza del pannello si sa: le scritte restano grandi uguali a ogni larghezza. */
+const SCALA = 1.15
+const W_MIN = 340, W_MAX = 900, W_LARGO = 620
+/** Quante unità è largo il disegno in un riquadro largo `px`: sotto e sopra i limiti si rimpicciolisce o s'ingrandisce tutto. */
+export const unitaPer = (px) => Math.round(Math.min(W_MAX, Math.max(W_MIN, px / SCALA)))
+/** Le carte più strette che si leggono ancora: un bot (di più se un nome non sta intero su due righe, fino a 96) e un worker. */
+const MIN_BOT = 72, MIN_BOT_NOMI = 96, MIN_WORKER = 84
+const RIGHE_WORKER = 2
+/** Lo spazio tra due carte quando ci passano i fili verso le righe sotto. */
+const TRA_FILI = 18
+/** `n` nodi su righe di al massimo `per`, il più possibile pari: 5 da 3 fanno [3, 2], 8 da 6 fanno [4, 4]. */
+export const inRighe = (n, per) => {
+  const righe = Math.max(1, Math.ceil(n / Math.max(1, per)))
+  return Array.from({ length: righe }, (_, i) => Math.floor(n / righe) + (i < n % righe ? 1 : 0))
+}
+
+/** `W`: quante unità è largo il disegno. 340 e 900 sono i due tagli di chi non sa quanto è largo il pannello. */
+function disegno(f, W, vista = {}) {
+  const largo = W >= W_LARGO
   const id = largo ? 'l' : 's'
-  const W = largo ? 900 : 340
   // Le misure dei due tagli: stretto (pannello laterale) e largo.
-  const m = largo
-    ? { tu: [450, 150], lead: [318, 210], uff: [600, 190], bot: 150, passoBot: 190, perRiga: 6, wk: 138, quanti: 6, pr: 210 }
-    : { tu: [170, 128], lead: [88, 160], uff: [261, 146], bot: 104, passoBot: 999, perRiga: 3, wk: 104, quanti: 3, pr: 176 }
-  // Le ordinate di worker e pull request scendono quando i bot stanno su più righe (vedi il punto 2).
+  const cx = W / 2, cresce = (da, a) => Math.round(da + (a - da) * Math.min(1, (W - W_MIN) / (W_LARGO - W_MIN)))
+  const k = W / W_MIN, piuLargo = Math.min(k, 1.3)
+  const m = {
+    ...(largo ? { tu: [cx, 150], lead: [cx - 132, 210], uff: [cx + 150, 190] } : { tu: [cx, 128 * piuLargo], lead: [88 * k, 160 * piuLargo], uff: [261 * k, 146 * piuLargo] }),
+    bot: cresce(104, 150), wk: cresce(104, 138), pr: cresce(176, 210)
+  }
+  // Dove stanno worker e pull request dipende da quante righe ci sono sopra (vedi il punto 2).
   // Senza un bot che tiene la coda (`diretto`) chi usa il pannello parla coi bot, e i fili vanno da lui a ognuno: la coda e
   // l'Office stanno ai suoi lati, scorciatoie senza fili, e tutto il resto sale di una riga.
   const diretto = f.diTutti
-  if (diretto) Object.assign(m, largo ? { lead: [118, 200], uff: [782, 200] } : { tu: [170, 92], lead: [58, 104], uff: [282, 104] })
-  const Y = diretto ? { tu: 29, lead: 29, bot: 148, wk: 268, pr: 350 } : { tu: 29, lead: 116, bot: 242, wk: 362, pr: 444 }
+  if (diretto) Object.assign(m, largo ? { lead: [118, 200], uff: [W - 118, 200] } : { tu: [cx, 92 * piuLargo], lead: [6 + 52 * piuLargo, 104 * piuLargo], uff: [W - 6 - 52 * piuLargo, 104 * piuLargo] })
+  const Y = diretto ? { tu: 29, lead: 29, bot: 148, pr: 0 } : { tu: 29, lead: 116, bot: 242, pr: 0 }
   const A = { tu: 46, lead: diretto ? 46 : 58, bot: 74, wk: 58, pr: 40 }
   const archi = [], scritte = [], nodi = []
   // I figli di un bot: quelli che ha adesso, più quelli appena spariti, che si dissolvono.
@@ -1132,34 +1152,135 @@ function disegno(f, largo, vista = {}) {
   nodi.push({ x: xu, y: Y.lead, w: wu, h: A.lead, k: u.aspettano ? 'aspetta' : u.errori ? 'errore' : u.lavoro ? 'lavoro' : 'fermo', forma: 'riga', ico: '·ufficio', nome: T.diagramma.office, righe: diretto ? [u.aspettano || u.errori ? statoUfficio : T.piede.working(u.lavoro)] : [T.diagramma.ofWorking(u.lavoro, u.agenti), statoUfficio], azione: azVista('ufficio', ''), dice: [T.hover.officeNode, T.hover.agentsWorking(plurale(u.agenti, ...T.n.agent), u.lavoro), statoUfficio, u.incroci ? plurale(u.incroci, ...T.n.overlap) : '', T.hover.officeView], ...(diretto ? { classe: 'scorciatoia' } : {}) })
 
   // 2. I bot a cui passa il lavoro: quelli veri e quelli in arrivo, tratteggiati.
-  // Fino a `perRiga` stanno su una riga, come sempre. Di più, vanno su più righe in una griglia, e il
-  // diagramma si allunga: così le carte non si stringono e i nomi restano interi (al massimo su due righe).
-  const n = f.bot.length, per = m.perRiga
-  const piu = n > per
-  const colonne = Math.max(1, Math.min(n, per)), spazio = piu ? 14 : 8
+  // Stanno su una riga finché ci stanno, stringendosi fino alla misura minima; poi vanno su più righe, il più possibile
+  // pari, e il diagramma si allunga: così i nomi restano interi (al massimo su due righe).
+  const n = f.bot.length
+  const stanno = (w, tra) => Math.max(1, Math.floor((W - 12 + tra) / (w + tra)))
+  let minimo = MIN_BOT
+  while (minimo < MIN_BOT_NOMI && f.bot.some((b) => spezza(nomeBreve(b), lettereNome(minimo)).join('').replace(/\s/g, '').length < nomeBreve(b).replace(/\s/g, '').length || spezza(nomeBreve(b), lettereNome(minimo)).at(-1).endsWith('…'))) minimo += 4
+  const piu = n > stanno(minimo, 8)
+  const righeBot = inRighe(n, piu ? stanno(minimo, TRA_FILI) : Math.max(1, n)), colonne = Math.max(1, righeBot[0])
+  // Quanti fili passeranno in uno spazio, più o meno: con tante righe lo spazio si allarga, finché le carte lo permettono.
+  const inUno = Math.ceil((n - colonne + f.bot.reduce((t, b) => t + (b.worker.length ? 1 : 0), 0)) / Math.max(1, colonne - 1))
+  const spazio = piu ? Math.max(TRA_FILI, Math.min(8 + 5 * inUno, (W - 12 - colonne * minimo) / Math.max(1, colonne - 1))) : 8
   // Tra una riga di bot e l'altra serve più posto quando qualcuno ha dei figli appesi sotto.
   const tra = [f.orchestratore, ...f.bot].some((b) => b && figliDi(b)) ? 34 : 24
   const wb = Math.min(m.bot, (W - 12 - (colonne - 1) * spazio) / colonne)
-  const passo = piu ? wb + spazio : Math.min(m.passoBot, (W - 12) / Math.max(n, 1))
-  const posto = (i) => ({ r: piu ? Math.floor(i / per) : 0, c: piu ? i % per : i })
-  const xb = f.bot.map((_, i) => W / 2 + (posto(i).c - (colonne - 1) / 2) * passo)
+  const passo = piu ? wb + spazio : Math.min(largo ? 190 : wb + 60, (W - 12) / Math.max(n, 1))
+  const posti = righeBot.flatMap((quanti, r) => Array.from({ length: quanti }, (_, c) => ({ r, c, quanti })))
+  const posto = (i) => posti[i]
+  const xb = f.bot.map((_, i) => W / 2 + (posto(i).c - (posto(i).quanti - 1) / 2) * passo)
   // Ogni riga è alta quanto serve al suo nome più lungo: 13 in più se uno va a capo, e 12 per ogni stato in più di
   // chi ne ha più d'uno (aspetta, ha errori, lavora), perché ogni stato sta su una riga.
   const maxNome = lettereNome(wb)
-  const righeBot = Math.max(1, Math.ceil(n / per))
-  const altaRiga = Array.from({ length: piu ? righeBot : 1 }, (_, r) => A.bot + (f.bot.some((b, i) => posto(i).r === r && spezza(nomeBreve(b), maxNome).length > 1) ? 13 : 0) + (f.bot.some((b, i) => posto(i).r === r && (b.stato[2] || b.stato[3])) ? 12 : 0) + (f.bot.some((b, i) => posto(i).r === r && b.stato[2] && b.stato[3]) ? 12 : 0))
-  const cima = [Y.bot - A.bot / 2]
-  for (let r = 1; r < altaRiga.length; r++) cima.push(cima[r - 1] + altaRiga[r - 1] + tra)
+  const altaRiga = righeBot.map((_, r) => A.bot + (f.bot.some((b, i) => posto(i).r === r && spezza(nomeBreve(b), maxNome).length > 1) ? 13 : 0) + (f.bot.some((b, i) => posto(i).r === r && (b.stato[2] || b.stato[3])) ? 12 : 0) + (f.bot.some((b, i) => posto(i).r === r && b.stato[2] && b.stato[3]) ? 12 : 0))
   const ultima = altaRiga.length - 1
-  const scende = cima[ultima] + altaRiga[ultima] - (Y.bot + A.bot / 2)
-  Y.wk += scende
-  Y.pr += scende
-  // I canali: gli spazi tra una colonna e l'altra. Ci scendono i fili verso le righe sotto la prima (a
-  // sinistra nel canale quelli che arrivano dal centro, a destra quelli che vanno ai worker), invece di passare
-  // dietro le carte. I fili che fanno la stessa strada si sovrappongono e fanno da dorsale.
-  const canale = (c) => W / 2 + (Math.min(c, colonne - 2) - (colonne - 1) / 2) * passo + passo / 2
-  const arrivo = f.bot.map((_, i) => (posto(i).r ? canale(posto(i).c) - 3 : xb[i]))
-  const mete = [...new Set(arrivo)].sort((x, y) => x - y)
+
+  // I worker, sotto il bot che li ha mandati: anche loro su una riga finché ci stanno, poi su due; di più, «+N».
+  const padroni = [...(o && !diretto ? [{ b: o, x: xh, y: yLeadGiu, r: -1, chi: 'centro' }] : []), ...f.bot.map((b, i) => ({ b, x: xb[i], r: posto(i).r, chi: 'bot' + i }))]
+  const tutti = padroni.flatMap((p) => p.b.worker.map((w, j) => ({ ...w, padrone: p, voluta: p.b === o ? 0 : p.x + (j - (p.b.worker.length - 1) / 2) * (m.wk + 8) })))
+  const perWk = tutti.length <= stanno(MIN_WORKER, 8) ? Math.max(1, tutti.length) : stanno(MIN_WORKER, TRA_FILI), quantiWk = perWk * RIGHE_WORKER
+  const mostrati = tutti.slice(0, tutti.length > quantiWk ? quantiWk - 1 : quantiWk).sort((x, y) => x.voluta - y.voluta)
+  const resto = tutti.length - mostrati.length
+  const righeWk = inRighe(mostrati.length + (resto ? 1 : 0), perWk), spazioWk = righeWk.length > 1 ? TRA_FILI : 8
+  const ww = Math.min(m.wk, (W - 12 - (righeWk[0] - 1) * spazioWk) / Math.max(righeWk[0], 1))
+  const volute = [...mostrati.map((w) => w.voluta), ...(resto ? [W] : [])], xw = [], rigaWk = []
+  righeWk.forEach((quanti, r) => {
+    const da = xw.length
+    // Su più righe si dispongono in centro, come i bot: i loro posti non dicono più di chi sono, lo dice il filo.
+    xw.push(...(righeWk.length > 1 ? Array.from({ length: quanti }, (_, c) => W / 2 + (c - (quanti - 1) / 2) * (ww + spazioWk)) : inFila(volute.slice(da, da + quanti), ww)))
+    for (let c = 0; c < quanti; c++) rigaWk.push(r)
+  })
+
+  // I fili che attraversano una riga di carte passano negli spazi tra l'una e l'altra (o di fianco alla riga, se c'è
+  // posto), ognuno nella sua corsia; tra due righe si spostano di lato, ognuno alla sua altezza. Le righe sono in ordine:
+  // quelle dei bot, poi quelle dei worker; il centro è la riga -1, le pull request quella dopo l'ultima.
+  const righe = [...righeBot.map((_, r) => ({ xs: xb.filter((_, i) => posto(i).r === r), w: wb })), ...righeWk.map((_, r) => ({ xs: xw.filter((_, i) => rigaWk[i] === r), w: ww }))]
+  const NB = righeBot.length, PR = righe.length
+  for (const g of righe) {
+    const xs = g.xs, primo = xs[0] - g.w / 2, fine = xs.at(-1) + g.w / 2
+    g.varchi = xs.slice(1).map((x, i) => ({ x: (x + xs[i]) / 2, l: x - xs[i] - g.w, chi: new Map() }))
+    if (primo >= 26) g.varchi.unshift({ x: primo - 10, l: 16, chi: new Map() })
+    if (fine <= W - 26) g.varchi.push({ x: fine + 10, l: 16, chi: new Map() })
+    if (!g.varchi.length) g.varchi.push({ x: 3, l: 0, chi: new Map() })
+  }
+  /** Un filo da `xa` sulla riga `da` a `xb` sulla riga `a`. I fili di uno stesso `chi` fanno la strada insieme. */
+  const filoTra = (chi, da, xa, a, x) => {
+    const passa = []
+    let qui = da < 0 ? x : xa
+    for (let r = da + 1; r < a; r++) {
+      const costo = (v) => Math.abs(v.x - x) + Math.abs(v.x - qui) / 2 + v.chi.size * 14
+      const v = righe[r].varchi.find((y) => y.chi.has(chi)) || [...righe[r].varchi].sort((y, z) => costo(y) - costo(z))[0]
+      v.chi.set(chi, x)
+      passa.push(v)
+      qui = v.x
+    }
+    return { chi, da, xa, a, x, passa }
+  }
+  const filiB = f.bot.map((_, i) => filoTra('verso' + i, -1, 0, posto(i).r, xb[i]))
+  const filiW = mostrati.map((w, i) => (w.padrone.r < 0 ? null : filoTra(w.padrone.chi, w.padrone.r, w.padrone.x, NB + rigaWk[i], xw[i])))
+  const filiPr = mostrati.map((w, i) => (w.pr ? filoTra('pr' + i, NB + rigaWk[i], xw[i], PR, m.tu[0]) : null))
+  // Le corsie di un varco, nell'ordine di dove vanno. Nello spazio tra due righe chi esce da un varco e chi entra in quello
+  // sotto non stanno sulla stessa ascissa: la corsia si sposta quel poco che basta, restando nel varco.
+  righe.forEach((g, r) => {
+    g.corsie = []
+    // Anche da dove parte un filo nella riga sopra, e dove ne arriva uno in quella sotto.
+    const capi = [...filiB, ...filiW, ...filiPr].flatMap((y) => (!y ? [] : y.da === r - 1 && y.da >= 0 ? [{ c: y.chi, x: y.xa }] : y.a === r + 1 && y.a < PR ? [{ c: y.chi, x: y.x }] : []))
+    for (const v of g.varchi) {
+      const chi = [...v.chi].sort((x, y) => x[1] - y[1]), largaCorsia = Math.min(7, Math.max(0, v.l - 6) / Math.max(1, chi.length - 1)), gioco = Math.max(0, v.l / 2 - 2)
+      v.corsie = new Map()
+      chi.forEach(([c], i) => {
+        const x = v.x + (i - (chi.length - 1) / 2) * largaCorsia
+        const libero = (y, tra) => Math.abs(y - v.x) <= gioco && [...(r ? righe[r - 1].corsie : []), ...capi].every((z) => z.c === c || Math.abs(z.x - y) >= tra) && g.corsie.every((z) => Math.abs(z.x - y) >= Math.min(3, tra))
+        const prove = Array.from({ length: 65 }, (_, n) => x + (n % 2 ? -1 : 1) * Math.ceil(n / 2) * 0.5)
+        const qui = prove.find((y) => libero(y, 4)) ?? prove.find((y) => libero(y, 3)) ?? prove.find((y) => libero(y, 2)) ?? x
+        v.corsie.set(c, qui)
+        g.corsie.push({ c, x: qui })
+      })
+    }
+  })
+  // Gli spostamenti di lato nello spazio sopra la riga `sopra`: due che si toccherebbero stanno a due altezze, e chi scende
+  // da un'ascissa dove un altro arriva si sposta più in alto di lui.
+  const lati = []
+  const spostato = (chi, sopra, x0, x1) => {
+    const l = { chi, sopra, da: Math.min(x0, x1), a: Math.max(x0, x1), x0, x1, t: 0 }
+    lati.push(l)
+    return l
+  }
+  for (const y of [...filiB, ...filiW, ...filiPr]) {
+    if (!y || !y.passa.length) continue
+    y.xs = [...y.passa.map((v) => v.corsie.get(y.chi)), ...(y.a < PR ? [y.x] : [])]
+    y.lati = y.xs.map((x, i) => (y.da + i < 0 || Math.abs(x - (i ? y.xs[i - 1] : y.xa)) < 0.5 ? null : spostato(y.chi, y.da + 1 + i, i ? y.xs[i - 1] : y.xa, x)))
+  }
+  // I worker del bot al centro: il loro filo gira attorno ai bot lungo il margine, invece di passarci dietro.
+  const giri = mostrati.map((w, i) => (w.padrone.r < 0 ? spostato('centro', NB + rigaWk[i], 3, xw[i]) : null))
+  // Prima chi arriva a un'ascissa, poi chi da lì scende: così il secondo trova libero sopra di lui.
+  const primaDi = (l) => lati.filter((y) => y !== l && y.sopra === l.sopra && y.chi !== l.chi && Math.abs(y.x1 - l.x0) < 4)
+  const messi = new Set()
+  for (let mancano = [...lati]; mancano.length; mancano = mancano.filter((l) => !messi.has(l))) {
+    const l = mancano.find((x) => primaDi(x).every((y) => messi.has(y))) || mancano[0]
+    l.t = Math.max(0, ...primaDi(l).filter((y) => messi.has(y)).map((y) => y.t + 1))
+    while ([...messi].some((y) => y.sopra === l.sopra && y.chi !== l.chi && y.t === l.t && y.da < l.a + 5 && l.da < y.a + 5)) l.t++
+    messi.add(l)
+  }
+  const inPiu = (sopra) => 7 * Math.max(0, ...lati.filter((l) => l.sopra === sopra).map((l) => l.t))
+  // Quanto sono alte le righe, e da dove cominciano: lo spazio tra due cresce con gli spostamenti che ci stanno.
+  const alte = [...altaRiga, ...righeWk.map(() => A.wk)], cima = [Y.bot - A.bot / 2]
+  for (let r = 1; r < PR; r++) cima.push(cima[r - 1] + alte[r - 1] + (r < NB ? tra : r === NB ? 54 : 26) + inPiu(r))
+  Y.pr = cima[PR - 1] + A.wk + 33 + A.pr / 2
+  for (const p of padroni) if (p.r >= 0) p.y = cima[p.r] + altaRiga[p.r]
+  const yLato = (l) => cima[l.sopra] - 9 - 7 * l.t
+  /** La strada di un filo, da `y0` a `y1`: dritta tra due righe vicine, per le sue corsie altrimenti. */
+  const strada = (y, y0, y1) => {
+    if (!y.passa.length) return `M${y.xa} ${y0} L${y.x} ${y1}`
+    const tratti = y.xs.map((x, i) => (y.da + i < 0 ? `L${x} ${cima[0] - 12}` : y.lati[i] ? `V${yLato(y.lati[i])} H${x}` : ''))
+    return `M${y.xa} ${y0} ${tratti.join(' ')} ${y.a < PR ? `V${y1}` : `V${cima[PR - 1] + A.wk} L${y.x} ${y1}`}`
+  }
+  /** La stessa strada dall'altra parte. */
+  const alContrario = (d) => 'M' + tracciato(d).punti.reverse().map((p) => p.join(' ')).join(' L')
+  // Dal centro parte un filo per ogni bot, nell'ordine in cui arrivano alla prima riga.
+  const arrivo = filiB.map((y) => (y.passa.length ? y.xs[0] : y.x))
+  const mete = [...arrivo].sort((x, y) => x - y)
   const lavoroDi = (b) => [b.consegne ? T.hover.handoffs(plurale(b.consegne, ...T.n.handoff), b.inCorso) : '', b.msgWorker ? T.hover.todayWithWorkers(messaggi(b.msgWorker)) : '']
   const filiBot = [], carteBot = []
   // Da dove partono i fili verso i bot: da chi usa il pannello, o dal bot che tiene la coda.
@@ -1170,11 +1291,12 @@ function disegno(f, largo, vista = {}) {
     const xa = xc + (mete.indexOf(arrivo[i]) - (mete.length - 1) / 2) * Math.min(26, (wc - 30) / Math.max(mete.length, 1))
     const chat = azApri(b.chat, 'bot:' + b.nome)
     const filo = chat + info(`${capo} ↔ ${b.nome}`, b.previsto ? T.hover.comingSoonNotBot : f.diTutti ? [dueStati(b.stato), T.hover.openInQueue(plurale(b.aperti, ...T.n.openItem))] : T.hover.today(messaggi(b.msg)), b.vivo ? T.hover.active15 : '', clicChat(b))
-    const via = r ? `M${xa} ${ycGiu} L${arrivo[i]} ${cima[0] - 12} V${su - 9} H${x} V${su - 2}` : `M${xa} ${ycGiu} L${x} ${su - 2}`
+    filiB[i].xa = xa
+    const via = strada(filiB[i], ycGiu, su - 2)
     // Il filo diretto dice lo stato del bot: ambra, e verso chi usa il pannello, se qualcosa lo aspetta; blu se il bot lavora.
     // Rosso se ha un errore: va verso chi usa il pannello anche quello.
     const tono = b.previsto ? 'previsto tratto' : diretto && b.stato[0] === 'aspetta' ? 'aspetta' : b.stato[0] === 'errore' ? 'errore' : (diretto ? b.stato[0] === 'lavoro' : b.vivo) ? 'vivo' : 'fermo'
-    const verso = tono === 'aspetta' || tono === 'errore' ? (r ? `M${x} ${su - 2} V${su - 9} H${arrivo[i]} V${cima[0] - 12} L${xa} ${ycGiu + 2}` : `M${x} ${su - 2} L${xa} ${ycGiu + 2}`) : via
+    const verso = tono === 'aspetta' || tono === 'errore' ? alContrario(strada(filiB[i], ycGiu + 2, su - 2)) : via
     // I fili accesi si disegnano dopo, sopra quelli fermi che fanno la stessa strada.
     filiBot.push([tono === 'aspetta' ? 3 : tono === 'errore' ? 2 : tono === 'vivo' ? 1 : 0, arco(verso, tono, b.msg, filo)])
     if (b.msg) scritte.push({ gruppo: 'bot', x: xa + (x - xa) * 0.6, y: yLeadGiu + (su - yLeadGiu) * 0.6 + 3, t: T.diagramma.msgToday(b.msg), classe: b.vivo ? 'vivo' : '', ancora: 'middle', extra: filo })
@@ -1186,16 +1308,13 @@ function disegno(f, largo, vista = {}) {
   nodi.push(...carteBot)
 
   // 3. I worker con un agente dentro, sotto il bot che li ha mandati.
-  const padroni = [...(o && !diretto ? [{ b: o, x: xh, y: yLeadGiu, r: -1, c: 0 }] : []), ...f.bot.map((b, i) => ({ b, x: xb[i], y: cima[posto(i).r] + altaRiga[posto(i).r], ...posto(i) }))]
-  const tutti = padroni.flatMap((p) => p.b.worker.map((w, j) => ({ ...w, padrone: p, voluta: p.b === o ? 0 : p.x + (j - (p.b.worker.length - 1) / 2) * (m.wk + 8) })))
-  const mostrati = tutti.slice(0, tutti.length > m.quanti ? m.quanti - 1 : m.quanti)
-  const resto = tutti.length - mostrati.length
-  const ww = Math.min(m.wk, (W - 12 - (mostrati.length + (resto ? 1 : 0) - 1) * 8) / Math.max(mostrati.length + (resto ? 1 : 0), 1))
-  const xw = inFila([...mostrati.map((w) => w.voluta), ...(resto ? [W] : [])], ww)
-  const yWk = Y.wk - A.wk / 2, yWkGiu = Y.wk + A.wk / 2, yPr = Y.pr - A.pr / 2
+  const yWk = cima[NB], yPr = Y.pr - A.pr / 2
   // I fili dritti dai bot ai worker: una scritta non ci sta sopra.
-  const dritti = mostrati.flatMap((w, i) => ((o && w.padrone.b === o) || w.padrone.r < ultima ? [] : [[w.padrone.x, w.padrone.y, xw[i], yWk - 2]]))
+  const dritti = mostrati.flatMap((w, i) => (w.padrone.r < ultima || rigaWk[i] ? [] : [[w.padrone.x, w.padrone.y, xw[i], yWk - 2]]))
   const sulFilo = (x0, y0, x1, y1) => dritti.some(([ax, ay, bx, by]) => Array.from({ length: 33 }, (_, i) => i / 32).some((t) => ax + (bx - ax) * t > x0 - 3 && ax + (bx - ax) * t < x1 + 3 && ay + (by - ay) * t > y0 && ay + (by - ay) * t < y1))
+  // Disegno più stretto del taglio largo: se la scritta di un bot non ha posto, o finisce sotto la carta di un altro,
+  // non se ne mette nessuna. Un bot senza scritta accanto a uno che ce l'ha sembrerebbe non avere consegne.
+  let senzaPosto = false
   for (const p of padroni) {
     const b = p.b
     // Due righe accanto al filo che scende dal bot: le consegne, e i messaggi di oggi coi worker. Con i bot
@@ -1205,37 +1324,38 @@ function disegno(f, largo, vista = {}) {
     // da nessuna parte restano nel riquadro che appare passando sopra il filo.
     const lunga = Math.max(0, ...et.map((t) => larga(t))) * (largo ? 6.8 : 5.9) + 4, fondo = p.y + 18 + (et.length - 1) * 12.5
     const xFondo = dritti.filter((d) => d[0] === p.x).map((d) => p.x + ((d[2] - p.x) * (fondo - p.y)) / (d[3] - p.y))
-    const posti = [[p.x + 12, true], [p.x - 12, false], [Math.max(p.x, ...xFondo) + 8, true, true], [Math.min(p.x, ...xFondo) - 8, false, true]]
+    const provati = [[p.x + 12, true], [p.x - 12, false], [Math.max(p.x, ...xFondo) + 8, true, true], [Math.min(p.x, ...xFondo) - 8, false, true]]
     // Lontana dal suo filo, mai sotto la carta di un altro bot: sembrerebbe parlare di lui.
     const diAltri = (x0, x1) => padroni.some((a) => a !== p && x0 < a.x + wb / 2 && x1 > a.x - wb / 2)
-    const scelto = posti.find(([x, destra, lontana]) => !(lontana && diAltri(destra ? x : x - lunga, destra ? x + lunga : x)) && (destra ? x + lunga < W - 2 : x - lunga > 2) && !sulFilo(destra ? x : x - lunga, p.y + 5, destra ? x + lunga : x, fondo))
+    const scelto = provati.find(([x, destra, lontana]) => !(lontana && diAltri(destra ? x : x - lunga, destra ? x + lunga : x)) && (destra ? x + lunga < W - 2 : x - lunga > 2) && !sulFilo(destra ? x : x - lunga, p.y + 5, destra ? x + lunga : x, fondo))
     const [xEt, aDestra] = scelto || [0, true]
+    if (W < W_MAX && et.length && (!scelto || diAltri(aDestra ? xEt : xEt - lunga, aDestra ? xEt + lunga : xEt))) senzaPosto = true
     if (scelto) et.forEach((t, i) => scritte.push({ gruppo: 'lavoro', x: xEt, y: p.y + 15 + i * 12.5, t, classe: b.inCorso ? 'vivo' : '', ancora: aDestra ? 'start' : 'end', extra: info(`${b.nome} → ${T.diagramma.itsWorkers}`, ...lavoroDi(b)) }))
   }
   mostrati.forEach((w, i) => {
     const k = STATO_WORKER[w.stato] || 'fermo'
     const da = w.da ? ' ' + durata((f.ora - w.da) / 1000) : '', per = w.da ? T.tempo.forDur(durata((f.ora - w.da) / 1000)) : ''
-    const p = w.padrone, capo = p.b
+    const p = w.padrone, capo = p.b, su = cima[NB + rigaWk[i]], giu = su + A.wk
     const terminale = azApri(w.apri)
     const dice = [T.hover.workerOf(w.nome, capo.nome), w.dove, w.su, `${dici(w.stato)}${per}`, w.pr ? T.hover.prChecks(w.pr.numero, CONTROLLI[w.pr.controlli] || T.pr.none) : T.hover.noPr, terminale ? (inChat(w.apri) ? T.hover.itsChat : T.hover.itsTerminal) : '']
-    // I worker del bot al centro stanno a sinistra: il loro filo gira attorno ai bot lungo il margine, invece di passarci dietro.
-    // Quelli di un bot che ha altre righe di bot sotto scendono per il canale accanto alla sua colonna.
-    const via = o && capo === o ? `M${xh - wh / 2} ${Y.lead} H3 V${yWk - 10} H${xw[i]} V${yWk - 2}` : p.r < ultima ? `M${p.x} ${p.y} V${p.y + 8} H${canale(p.c) + 3} V${yWk - 16} H${xw[i]} V${yWk - 2}` : `M${p.x} ${p.y} L${xw[i]} ${yWk - 2}`
+    const via = giri[i] ? `M${xh - wh / 2} ${Y.lead} H3 V${yLato(giri[i])} H${xw[i]} V${su - 2}` : strada(filiW[i], p.y, su - 2)
     archi.push(arco(via, k === 'lavoro' ? 'vivo' : k === 'aspetta' ? 'aspetta' : k === 'finito' ? 'finito' : k === 'errore' ? 'errore' : 'fermo', capo.msgWorker, terminale + info(`${capo.nome} → ${w.nome}`, `${dici(w.stato)}${per}`, ...lavoroDi(capo), terminale ? (inChat(w.apri) ? T.hover.itsChat : T.hover.workerTerminal) : '')))
     if (w.pr) {
+      const xp = filiPr[i].passa.length ? filiPr[i].xs.at(-1) : xw[i], yp = cima[PR - 1] + A.wk
+      filiPr[i].x = m.tu[0] + (xp - m.tu[0]) * 0.2
       const versoPr = info(T.hover.workerPrLine(w.nome, w.pr.numero), T.pr.checks(CONTROLLI[w.pr.controlli] || T.pr.none))
-      archi.push(arco(`M${xw[i]} ${yWkGiu} L${m.tu[0] + (xw[i] - m.tu[0]) * 0.2} ${yPr - 2}`, w.pr.controlli === 'lavoro' ? 'vivo' : w.pr.controlli || 'fermo', 0, versoPr))
-      scritte.push({ gruppo: 'pr', x: xw[i] + (m.tu[0] - xw[i]) * 0.4 + (xw[i] < m.tu[0] ? -8 : 8), y: yWkGiu + (yPr - yWkGiu) * 0.5 + 4, t: T.pr.num(w.pr.numero), classe: '', ancora: xw[i] < m.tu[0] ? 'end' : 'start', extra: versoPr })
+      archi.push(arco(strada(filiPr[i], giu, yPr - 2), w.pr.controlli === 'lavoro' ? 'vivo' : w.pr.controlli || 'fermo', 0, versoPr))
+      scritte.push({ gruppo: 'pr', x: xp + (m.tu[0] - xp) * 0.4 + (xp < m.tu[0] ? -8 : 8), y: yp + (yPr - yp) * 0.5 + 4, t: T.pr.num(w.pr.numero), classe: '', ancora: xp < m.tu[0] ? 'end' : 'start', extra: versoPr })
     }
-    nodi.push({ x: xw[i], y: Y.wk, w: ww, h: A.wk, k, ico: '·worker', nome: w.nome, righe: [dici(w.stato) + da], azione: terminale, dice })
+    nodi.push({ x: xw[i], y: su + A.wk / 2, w: ww, h: A.wk, k, ico: '·worker', nome: w.nome, righe: [dici(w.stato) + da], azione: terminale, dice })
   })
-  if (resto) nodi.push({ x: xw[mostrati.length], y: Y.wk, w: ww, h: A.wk, k: 'previsto', ico: '·worker', nome: `+${resto}`, righe: [T.diagramma.moreWorkers(resto)], classe: 'previsto', azione: azVista('ufficio', ''), dice: [`${plurale(resto, ...T.n.moreWorker)}`, T.hover.noRoom, T.hover.officeView] })
+  if (resto) nodi.push({ x: xw[mostrati.length], y: cima[PR - 1] + A.wk / 2, w: ww, h: A.wk, k: 'previsto', ico: '·worker', nome: `+${resto}`, righe: [T.diagramma.moreWorkers(resto)], classe: 'previsto', azione: azVista('ufficio', ''), dice: [`${plurale(resto, ...T.n.moreWorker)}`, T.hover.noRoom, T.hover.officeView] })
   if (!tutti.length) {
     const fermi = padroni.reduce((s, p) => s + p.b.fermi, 0), quantiFermi = quantiRami(fermi, padroni.flatMap((p) => p.b.schedeFerme || []), true)
-    nodi.push({ x: W / 2, y: Y.wk, w: Math.max(m.wk, 168), h: A.wk, k: 'previsto', ico: '·worker', nome: T.diagramma.workers, righe: [fermi ? T.diagramma.noneWorkingIdle(quantiFermi) : T.diagramma.noneWorking], classe: 'previsto', dice: [T.diagramma.workers, T.hover.noWorkerAgent, fermi ? quantiFermi : ''] })
+    nodi.push({ x: W / 2, y: yWk + A.wk / 2, w: Math.max(m.wk, 168), h: A.wk, k: 'previsto', ico: '·worker', nome: T.diagramma.workers, righe: [fermi ? T.diagramma.noneWorkingIdle(quantiFermi) : T.diagramma.noneWorking], classe: 'previsto', dice: [T.diagramma.workers, T.hover.noWorkerAgent, fermi ? quantiFermi : ''] })
   }
   // 4. Le pull request: ci arriva il lavoro dei worker.
-  if (!mostrati.some((w) => w.pr)) archi.push(arco(`M${m.tu[0]} ${yWkGiu} L${m.tu[0]} ${yPr - 2}`, 'fermo tratto', 0, info(T.hover.workersToPr, T.hover.noWorkerPr)))
+  if (!mostrati.some((w) => w.pr)) archi.push(arco(`M${m.tu[0]} ${cima[PR - 1] + A.wk} L${m.tu[0]} ${yPr - 2}`, 'fermo tratto', 0, info(T.hover.workersToPr, T.hover.noWorkerPr)))
   const statoPr = f.pr.aperte ? `${f.pr.aperte} ${T.stato.open}${f.pr.rosse ? ` · ${f.pr.rosse} ${T.stato.failing}` : ''}` : T.diagramma.noneOpen
   nodi.push({ x: m.tu[0], y: Y.pr, w: m.pr, h: A.pr, k: f.pr.rosse ? 'errore' : 'fermo', forma: 'riga', ico: '·pr', nome: T.diagramma.pullRequests, righe: [statoPr], dice: [T.diagramma.pullRequests, statoPr, T.hover.prLands] })
 
@@ -1271,7 +1391,7 @@ function disegno(f, largo, vista = {}) {
     return stanno
   }
   if (!provaTutte('bot', piu)) for (const d of carteBot) d.bollino = d.msg
-  provaTutte('lavoro')
+  provaTutte('lavoro', senzaPosto)
   for (const l of scritte.filter((x) => x.gruppo === 'pr')) {
     if (!libera(l)) continue
     tenute.push(l)
@@ -1442,7 +1562,9 @@ export function diagramma(q, ora, vista = {}) {
     </div>
     ${comeSiLegge(G.treeHelp)}`
   }
-  return `<figure class="diagramma">${disegno(f, false, vista)}${disegno(f, true, vista)}</figure>${totale}
+  // Se si sa quanto è largo il pannello c'è un disegno solo, fatto su quella misura; se no i due tagli, e sceglie il CSS.
+  const disegni = vista.larghezza ? disegno(f, unitaPer(vista.larghezza), vista) : disegno(f, W_MIN, vista) + disegno(f, W_MAX, vista)
+  return `<figure class="diagramma${vista.larghezza ? ' su-misura' : ''}">${disegni}</figure>${totale}
     <div class="legenda fili">
       <span class="c-aspetta"><i class="filo spesso"></i>${T.diagramma.legend.waiting}</span>
       <span class="c-errore"><i class="filo spesso"></i>${T.diagramma.legend.error}</span>

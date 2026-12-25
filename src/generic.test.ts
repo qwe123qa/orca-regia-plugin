@@ -5069,3 +5069,75 @@ test('the queue draws a dot only for a title that says a priority or an item due
     impostaLingua('en')
   }
 })
+
+/** A picture with `nb` bots and `nw` workers, at most one each, handed out in a scattered order. */
+const conNodi = (nb: number, nw: number, nome = (i: number) => `Bot ${i}`) => {
+  const base = quadro() as any
+  const bot = Array.from({ length: nb }, (_, i) => ({ ...base.bot[i % base.bot.length], id: `b0000000-0000-4000-8000-0000000000${10 + i}`, nome: nome(i), worker: [] as any[], figli: [] }))
+  for (let i = 0; i < nw; i++) bot[(i * 3) % nb].worker.push({ nome: `w${i}`, progetto: 'shop', pr: null, agenti: [{ agente: 'Claude Code', titolo: '', worker: true, stato: 'al lavoro', da: NOW, terminale: `t${i}`, percorso: '/x' }] })
+  return { ...base, bot }
+}
+/** The cards and the wires of a drawing, as they are drawn. */
+const geometria = (html: string) => {
+  const carte = [...html.matchAll(/<g class="nodo [^>]*><rect x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map((m) => ({ nome: /data-k="nodo:([^"]*)"/.exec(m[0])?.[1] ?? '', x: +m[1], y: +m[2], w: +m[3], h: +m[4] }))
+  const fili = [...html.matchAll(/<path class="tocco[^"]*" d="([^"]+)"/g)].map((m) => {
+    let x = 0, y = 0
+    return [...m[1].matchAll(/([MLHV])\s*([-\d.\s]+)/g)].map(([, c, a]) => {
+      const n = a.trim().split(/\s+/).map(Number)
+      if (c === 'H') x = n[0]
+      else if (c === 'V') y = n[0]
+      else [x, y] = n
+      return [x, y]
+    })
+  })
+  return { carte, fili, W: Number(/viewBox="0 0 ([\d.]+)/.exec(html)![1]) }
+}
+const perRiga = (carte: any[], inizia: string) => {
+  const righe = new Map<number, number>()
+  for (const c of carte.filter((x) => x.nome.startsWith(inizia))) righe.set(c.y, (righe.get(c.y) ?? 0) + 1)
+  return [...righe].sort((x, y) => x[0] - y[0]).map((x) => x[1])
+}
+
+test('the diagram decides how many cards stand in a row from the width and how many they are', async () => {
+  const viste: string = '../panel/viste.js', V = await import(viste)
+  const quanti = (nb: number, nw: number, larghezza: number) => {
+    const { carte } = geometria(V.diagramma(conNodi(nb, nw), NOW, { larghezza }))
+    return [perRiga(carte, 'Bot '), perRiga(carte, 'w')]
+  }
+  // The inner width of the diagram in a panel of 420, 520, 700 and 1100 pixels.
+  assert.deepEqual([376, 480, 656, 1040].map((px) => quanti(5, 3, px)), [[[3, 2], [3]], [[5], [3]], [[5], [3]], [[5], [3]]])
+  assert.deepEqual([quanti(8, 5, 480), quanti(8, 5, 1040), quanti(4, 4, 376)], [[[4, 4], [3, 2]], [[8], [5]], [[4], [2, 2]]])
+  assert.deepEqual([[5, 3], [8, 6], [7, 3], [3, 3], [1, 4]].map(([n, per]) => V.inRighe(n, per)), [[3, 2], [4, 4], [3, 2, 2], [3], [1]])
+  // Few cards do not grow past their size; long names get wider cards before they are cut.
+  for (const n of [1, 2, 3]) for (const px of [376, 656, 1040]) assert.ok(geometria(V.diagramma(conNodi(n, n), NOW, { larghezza: px })).carte.filter((c) => /^(Bot |w)/.test(c.nome)).every((c) => c.w <= 150))
+  const lunghi = V.diagramma(conNodi(5, 0, (i) => `Longname number${i}`), NOW, { larghezza: 480 }) as string
+  assert.ok(!/<text class="nome"[^>]*>[^<]*…/.test(lunghi))
+  // One drawing when the width is known, the two cuts otherwise.
+  assert.deepEqual([lunghi.split('role="group"').length - 1, V.diagramma(conNodi(5, 0), NOW).split('role="group"').length - 1], [1, 2])
+})
+
+test('no wire of the diagram crosses a card, two wires never run on top of each other, and no card overlaps another or leaves the drawing', async () => {
+  const viste: string = '../panel/viste.js', V = await import(viste)
+  for (const px of [300, 376, 430, 480, 560, 656, 800, 1040]) for (const nb of [1, 2, 3, 4, 5, 6, 7, 8, 10, 13]) for (const nw of [0, 1, 3, 5, 8]) {
+    if (nw > nb || (nw && nb % 3 === 0 && nw > nb / 3)) continue
+    const dove = `${px}px ${nb} bots ${nw} workers`, { carte, fili, W } = geometria(V.diagramma(conNodi(nb, nw), NOW, { larghezza: px }))
+    // The wires of the cards that are there (beyond two rows, the rest is «+N»), and the one to the pull requests.
+    assert.equal(fili.length, nb + carte.filter((c) => c.nome.startsWith('w')).length + 1, dove)
+    carte.forEach((a, i) => {
+      assert.ok(a.x >= 2 && a.x + a.w <= W - 2, dove)
+      for (const b of carte.slice(i + 1)) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${dove}: ${a.nome} on ${b.nome}`)
+    })
+    const tratti = fili.flatMap((f, k) => f.slice(1).map((p, i) => ({ k, a: f[i], b: p })))
+    for (const t of tratti) for (let i = 0; i <= 40; i++) {
+      const x = t.a[0] + ((t.b[0] - t.a[0]) * i) / 40, y = t.a[1] + ((t.b[1] - t.a[1]) * i) / 40
+      const c = carte.find((c) => x > c.x + 1 && x < c.x + c.w - 1 && y > c.y + 1 && y < c.y + c.h - 1)
+      assert.ok(!c, `${dove}: a wire on ${c?.nome}`)
+    }
+    for (const t of tratti) for (const u of tratti) if (t.k < u.k) for (const asse of [0, 1]) {
+      const altro = 1 - asse
+      if ([t.b, u.a, u.b].some((p) => Math.abs(p[asse] - t.a[asse]) > 1.5)) continue
+      const sopra = Math.min(Math.max(t.a[altro], t.b[altro]), Math.max(u.a[altro], u.b[altro])) - Math.max(Math.min(t.a[altro], t.b[altro]), Math.min(u.a[altro], u.b[altro]))
+      assert.ok(sopra < 3, `${dove}: two wires together for ${sopra}: ${JSON.stringify([t, u])}`)
+    }
+  }
+})
