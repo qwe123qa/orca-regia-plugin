@@ -25,7 +25,7 @@ Orca answers with what the plugin would be granted and a command to approve it: 
 ## What you get
 
 - **Overview**: a diagram of who hands work to whom, from you to your bots, their workers and the pull requests. Below it, the recent messages in one list.
-- **Queue**: the questions to decide now, with their options, then every open item by priority and deadline. A button on each question opens the item in Orca, where you answer.
+- **Queue**: the questions to decide now, with their options, then every open item by priority and deadline. A click on a question opens the item in Orca, where you answer.
 - **Office**: a map with one room per project and one avatar per bot and agent, showing who works, who waits on you and who has an error.
 - **To do**: your own list, in the order you want, with entries linked to chats.
 - **Automations**: what Orca runs by itself, the next run, how the last one went and its result.

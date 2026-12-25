@@ -1963,7 +1963,7 @@ const itemDemo = (n: number, text: string, extra: Record<string, unknown> = {}) 
 /** The `data-apri` targets of the buttons with that class, decoded. */
 const bersagli = (html: string, classe: string) => [...html.matchAll(new RegExp(`<button type="button" class="${classe}" data-apri="([^"]*)"`, 'g'))].map((m) => JSON.parse(m[1].replace(/&quot;/g, '"')))
 
-test('an item that mentions a Create bot card gets a callout whose button opens the bot in Orca like any item, and says so', async () => {
+test('an item that mentions a Create bot card gets a callout, and a click on it opens the bot in Orca, as the card says', async () => {
   // A bot with the proposed name already exists: nothing claims it was created.
   const q = conItem([itemDemo(1, 'Proposed **Quill** via a **Create bot** card in this chat: please press **Create bot**.')], [{ id: 'bot-quill', name: 'Quill', agent: 'claude', server: { name: 'hub', on: 'hub' } }])
   const v = q.coda.voci.find((x: any) => x.uid.endsWith(':demo-cb-1'))
@@ -1979,7 +1979,7 @@ test('an item that mentions a Create bot card gets a callout whose button opens 
   // which is where Orca shows the card. Never a terminal handle.
   assert.equal(v.chat, 'demo-chat-1')
   const atlas = { percorso: '/home/demo-server/.orca/bots/atlas', terminale: null, server: 'hub', bot: 'bot-atlas', chat: 'demo-chat-1' }
-  for (const classe of ['cb-apri', 'voce-testa']) {
+  for (const classe of ['dec-cosa', 'voce-testa']) {
     const tutti = bersagli(html, classe)
     assert.ok(tutti.length > 0, classe)
     for (const b of tutti) assert.deepEqual(b, atlas)
@@ -2007,7 +2007,7 @@ test('the callout of a bot whose home is not known says it goes to the bot\'s ca
   const V = await import('../panel/viste.js')
   // On a paired server the home is not needed: the click carries the bot, and the worker finds its home there.
   const suServer = V.coda(q, NOW, {})
-  assert.ok(suServer.includes('class="cb-apri" data-apri="{&quot;percorso&quot;:null,&quot;terminale&quot;:null,&quot;server&quot;:&quot;hub&quot;,&quot;bot&quot;:&quot;bot-atlas&quot;,&quot;chat&quot;:&quot;demo-chat-3&quot;}" data-ripiego="bot:Atlas"'), suServer)
+  assert.ok(suServer.includes('class="dec-cosa" data-apri="{&quot;percorso&quot;:null,&quot;terminale&quot;:null,&quot;server&quot;:&quot;hub&quot;,&quot;bot&quot;:&quot;bot-atlas&quot;,&quot;chat&quot;:&quot;demo-chat-3&quot;}" data-ripiego="bot:Atlas"'), suServer)
   assert.ok(suServer.includes('Open Atlas in Orca'))
   // On this computer there is nowhere to go but the bot's card.
   for (const b of q.bot as any[]) delete b.server
@@ -2018,7 +2018,7 @@ test('the callout of a bot whose home is not known says it goes to the bot\'s ca
   }
   const html = V.coda(q, NOW, {})
   assert.ok(html.includes('class="crea-bot"'))
-  assert.ok(html.includes('<button type="button" class="cb-apri" data-vai="bot:Atlas"'), html)
+  assert.ok(html.includes('<button type="button" class="dec-cosa" data-vai="bot:Atlas"'), html)
   assert.ok(html.includes('go to Atlas&#39;s card ›') && !html.includes('Open Atlas in Orca'))
 })
 
@@ -2091,18 +2091,24 @@ test('«Answer in Orca» opens the page of the item with the link of Orca; when 
   const V = await import(viste), { impostaLingua } = await import(testi), { ZH_TW } = await import(cinese)
   const q = quadro(), h = V.coda(q, NOW) as string
   const carte = (html: string): string[] => html.match(/<li class="dec [\s\S]*?<\/li>(?=<li class="dec |<\/ol>)/g) ?? []
-  const tasti = carte(h).flatMap((c) => [...c.matchAll(/<button type="button" class="tasto rispondi" data-apri="([^"]+)" data-pagina="([^"]+)"[^>]*>([^<]*)</g)])
+  const tasti = carte(h).flatMap((c) => [...c.matchAll(/<button type="button" class="dec-cosa" data-apri="([^"]+)" data-pagina="([^"]+)" data-k="[^"]+" aria-label="([^"]*)"/g)])
   // One on every card of «Decide now», with the bot and the number of that item.
   assert.ok(q.coda.decidi.length > 1)
-  assert.deepEqual(tasti.map((t) => [t[2], t[3]]), q.coda.decidi.map((u) => [u, 'Answer in Orca ›']))
+  assert.deepEqual(tasti.map((t) => [t[2], t[3]]), q.coda.decidi.map((u) => [u, `Answer in Orca: ${q.coda.voci.find((v) => v.uid === u)!.testo}`]))
   const mete = tasti.map((t) => JSON.parse(t[1].replaceAll('&quot;', '"')))
   assert.deepEqual(mete.map((m) => [m.bot, m.item]), q.coda.decidi.map((u) => { const v = q.coda.voci.find((x) => x.uid === u)!; return [q.bot.find((b) => b.nome === v.bot)!.id, v.numero] }))
   // It is the only thing to press on a card. The options are there, to read, with the recommended one marked.
   for (const c of carte(h)) assert.equal(c.match(/<(?:button|select|input|a)\b|data-apri=|data-vai=|tabindex/g)?.length, 2, c)
+  // A native button (Enter and Space work) whose area is the whole card, and a small line that says where it goes.
+  for (const c of carte(h)) assert.ok(c.includes('<span class="dove-porta" aria-hidden="true">Answer in Orca ›</span>'), c)
+  assert.ok(readFileSync(new URL('../panel/regia.css', import.meta.url), 'utf8').includes(".dec-cosa::after, .voce.risponde .voce-testa::after { content: ''; position: absolute; inset: 0;"))
   assert.ok(carte(h)[0].includes('<ul class="opzioni"><li>') && h.includes('class="consigliata"'))
   // The same item opened in its lane: read-only options, and the same way to answer.
   const aperte = V.coda(q, NOW, { aperte: q.coda.decidi }) as string
-  assert.equal(aperte.split('data-k="pagina:voce:').length - 1, q.coda.voci.filter((v) => v.stato === 'needs_you').length)
+  const righeCoda = [...aperte.matchAll(/<button type="button" class="voce-testa"([^>]*)data-k="voce:([^"]+)"/g)]
+  assert.equal(righeCoda.length, q.coda.voci.length)
+  for (const [, dati, u] of righeCoda) assert.equal(dati.includes(`data-pagina="${u}"`), q.coda.voci.find((v) => v.uid === u)!.stato === 'needs_you', u)
+  assert.ok(!aperte.includes('tasto rispondi'))
   // Nothing is left of what sent a choice to a bot, here or in the worker.
   assert.ok(!/data-scelta|data-bot-scelte|Send choices|choice goes/.test(aperte))
   for (const file of ['../panel/viste.js', '../panel/regia.js', './worker.ts', './fonti.ts']) assert.ok(!/regia\.scelta|regia\.botScelte|sceltaChat|invioScelte/.test(readFileSync(new URL(file, import.meta.url), 'utf8')), file)

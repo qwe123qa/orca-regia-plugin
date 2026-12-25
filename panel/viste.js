@@ -1656,20 +1656,18 @@ const quesitiDi = (v) => (v.domanda && Array.isArray(v.domanda.domande) ? v.doma
 
 /**
  * L'avviso di una voce che parla di una carta «Create bot»: Orca mostra quella carta solo nella chat del bot, non
- * nella coda. Il titolo della chat è solo un indizio; il tasto fa quello che fa ogni altra voce (apre il bot in Orca,
- * o la sua scheda) e dice proprio quello.
+ * nella coda. Il titolo della chat è solo un indizio. Qui è solo testo: il clic sulla voce apre il bot in Orca, o la sua scheda (`risposta`).
  */
-function avvisoCreaBot(v, dove, verso) {
+function avvisoCreaBot(v) {
   const o = v && v.creaBot
   if (!o) return ''
   const bot = v.bot || T.coda.theBot
-  const tasto = verso.inOrca ? T.coda.openBotInOrca(bot) : T.coda.goCard(bot)
-  return `<div class="crea-bot" role="note" aria-label="${e(T.coda.createBotBadge)}"><div class="cb-testa"><span class="cb-badge">${e(T.coda.createBotBadge)}</span>${o.nome ? `<b class="cb-nome">${e(o.nome)}</b>` : ''}${v.server?.nome ? `<span class="cb-dove">${e(v.server.nome)}</span>` : ''}</div><p class="cb-testo">${e(T.coda.createBotBody(o.nome, bot, v.server?.nome || '', v.chatTitolo || ''))}</p><button type="button" class="cb-apri"${verso.azione} data-k="crea-bot:${dove}:${e(v.uid)}">${e(tasto)} ›</button></div>`
+  return `<div class="crea-bot" role="note" aria-label="${e(T.coda.createBotBadge)}"><div class="cb-testa"><span class="cb-badge">${e(T.coda.createBotBadge)}</span>${o.nome ? `<b class="cb-nome">${e(o.nome)}</b>` : ''}${v.server?.nome ? `<span class="cb-dove">${e(v.server.nome)}</span>` : ''}</div><p class="cb-testo">${e(T.coda.createBotBody(o.nome, bot, v.server?.nome || '', v.chatTitolo || ''))}</p></div>`
 }
 
 /**
  * Le domande aperte di una voce, da leggere: per ogni domanda (`--ask`) il suo testo e le opzioni in elenco, con la
- * consigliata segnata. Qui non si sceglie niente: si risponde in Orca (`rispondi`). Il contesto (l'ultimo commento) si
+ * consigliata segnata. Qui non si sceglie niente: si risponde in Orca (`risposta`). Il contesto (l'ultimo commento) si
  * mostra solo quando una domanda non c'è.
  */
 function domanda(v) {
@@ -1698,39 +1696,45 @@ const versoChat = (q, v) => {
 }
 
 /**
- * Il solo tasto con cui si risponde a una voce che aspetta: la pagina dell'item in Orca, o la chat del bot quando
- * quella pagina non c'è; dice sempre dove porta. `avviso`: perché l'ultima volta la pagina non si è aperta.
+ * Dove porta un clic su una voce che aspetta una risposta: la pagina dell'item in Orca, o la chat del bot quando quella
+ * pagina non c'è. Una voce che parla di una carta «Create bot» porta sempre al bot: quella carta sta solo nella sua chat.
+ * `dice` è il posto, scritto piccolo in fondo (`dovePorta`); `info` la spiegazione al passaggio del mouse.
  */
-const rispondi = (v, verso, dove, avviso = '') =>
-  (verso.pagina
-    ? `<button type="button" class="tasto rispondi"${verso.pagina} data-pagina="${e(v.uid)}" data-k="pagina:${dove}:${e(v.uid)}" title="${e(T.coda.answerInOrcaHint)}">${T.coda.answerInOrca} ›</button>`
-    : `<button type="button" class="tasto rispondi"${verso.azione} data-k="va:${dove}:${e(v.uid)}">${e(verso.dice)} ›</button>`) +
-  (avviso ? `<p class="pagina-no c-aspetta" role="alert">${e(motivo(avviso))}</p>` : '')
+function risposta(v, verso) {
+  if (v.creaBot) {
+    const bot = v.bot || T.coda.theBot
+    const dice = verso.inOrca ? T.coda.openBotInOrca(bot) : T.coda.goCard(bot)
+    return { azione: verso.azione, dice, info: dice }
+  }
+  return verso.pagina ? { azione: `${verso.pagina} data-pagina="${e(v.uid)}"`, dice: T.coda.answerInOrca, info: T.coda.answerInOrcaHint } : { azione: verso.azione, dice: verso.dice, info: verso.dice }
+}
+const dovePorta = (dice) => `<span class="dove-porta" aria-hidden="true">${e(dice)} ›</span>`
+/** Perché l'ultima volta la pagina dell'item non si è aperta. */
+const nonAperta = (avviso) => (avviso ? `<p class="pagina-no c-aspetta" role="alert">${e(motivo(avviso))}</p>` : '')
 
-/**
- * Una decisione in cima: testo da leggere e un'azione sola, `rispondi`. Una voce che parla di una carta «Create bot»
- * ha invece il tasto del suo avviso: quella carta sta solo nella chat del bot.
- */
+/** Una decisione in cima. Si preme tutta: il titolo è il tasto, e in CSS copre la carta intera (`.dec-cosa::after`). */
 function decisione(v, ora, verso, lavora = '', avviso = '') {
-  const da = eta(v, ora)
+  const da = eta(v, ora), r = risposta(v, verso)
   return `<li class="dec p${v.priorita}"><div class="dec-capo">
     <span class="dec-testa">${pallino(v)}<span class="prog taglia">${e(nomeCorsia(v.progetto))}</span>${scadenza(v, ora)}${vecchioSu(v)}</span>
-    <span class="dec-cosa">${e(v.testo)}</span>
+    <button type="button" class="dec-cosa"${r.azione} data-k="dec:${e(v.uid)}" aria-label="${e(T.coda.answerItem(r.dice, v.testo))}" title="${e(r.info)}">${e(v.testo)}</button>
   </div>
-  <div class="dec-domande">${avvisoCreaBot(v, 'dec', verso)}${domanda(v)}</div>
-  ${da || lavora ? `<div class="dec-piede">${da ? `<span class="muto num">${T.coda.open(da)}</span>` : ''}${lavora}</div>` : ''}${v.creaBot ? '' : `<div class="dec-va">${rispondi(v, verso, 'dec', avviso)}</div>`}</li>`
+  <div class="dec-domande">${avvisoCreaBot(v)}${domanda(v)}</div>
+  <div class="dec-piede">${da ? `<span class="muto num">${T.coda.open(da)}</span>` : ''}${lavora}${dovePorta(r.dice)}</div>${nonAperta(avviso)}</li>`
 }
 
 /**
- * Una voce in corsia: pallino, testo senza il progetto, stato breve, età, scadenza. Un clic apre la chat della voce; se c'è
- * una domanda da leggere, il triangolo accanto la apre qui sotto; se la voce aspetta una risposta, il tasto lì è `rispondi`.
+ * Una voce in corsia: pallino, testo senza il progetto, stato breve, età, scadenza. Un clic apre la chat della voce, o,
+ * se la voce aspetta una risposta, il posto dove si risponde (`risposta`): allora si preme tutta, anche aperta. Se c'è una
+ * domanda da leggere, il triangolo accanto la apre qui sotto.
  */
 function voceCorsia(v, ora, aperta, verso, lavora = '', atti = '', avviso = '') {
   const [k, testo] = STATO_BREVE[v.stato] || [chiave((STATO_ITEM[v.stato] || ['fermo'])[0]), (STATO_ITEM[v.stato] || [0, v.stato])[1]]
   const da = eta(v, ora), id = `task-${v.numero}`
   const sotto = Boolean(v.domanda || v.chi || v.creaBot)
-  return `<li class="voce p${v.priorita}${haPallino(v) ? '' : ' grigia'}${aperta ? ' aperta' : ''}"><button type="button" class="voce-testa"${verso.azione} data-k="voce:${e(v.uid)}" title="${e(verso.dice)}">${pallino(v)}<span class="cosa">${e(v.testo)}</span><span class="sotto"><span class="st c-${k}">${e(testo)}</span>${da ? `<span class="num">${T.coda.open(da)}</span>` : ''}${scadenza(v, ora)}${vecchioSu(v)}${lavora}</span></button>${atti}${sotto ? `<button type="button" class="voce-apre" data-voce="${e(v.uid)}" data-k="voce-apre:${e(v.uid)}" aria-expanded="${aperta ? 'true' : 'false'}" aria-controls="${id}" aria-label="${e(T.coda.details(v.testo))}" title="${e(T.coda.details(v.testo))}"><span aria-hidden="true">${aperta ? '▾' : '▸'}</span></button>
-    <div class="dettaglio" id="${id}"${aperta ? '' : ' hidden'}>${avvisoCreaBot(v, 'voce', verso)}${domanda(v)}${v.chi ? `<div class="muto">${e(v.chi)}</div>` : ''}${v.creaBot ? '' : v.stato === 'needs_you' ? rispondi(v, verso, 'voce', avviso) : `<button type="button" class="collega"${verso.azione}>${e(verso.dice)} ›</button>`}</div>` : ''}</li>`
+  const r = v.creaBot || v.stato === 'needs_you' ? risposta(v, verso) : null
+  return `<li class="voce p${v.priorita}${haPallino(v) ? '' : ' grigia'}${aperta ? ' aperta' : ''}${r ? ' risponde' : ''}"><button type="button" class="voce-testa"${r ? r.azione : verso.azione} data-k="voce:${e(v.uid)}" title="${e(r ? r.info : verso.dice)}">${pallino(v)}<span class="cosa">${e(v.testo)}</span><span class="sotto"><span class="st c-${k}">${e(testo)}</span>${da ? `<span class="num">${T.coda.open(da)}</span>` : ''}${scadenza(v, ora)}${vecchioSu(v)}${lavora}</span></button>${atti}${sotto ? `<button type="button" class="voce-apre" data-voce="${e(v.uid)}" data-k="voce-apre:${e(v.uid)}" aria-expanded="${aperta ? 'true' : 'false'}" aria-controls="${id}" aria-label="${e(T.coda.details(v.testo))}" title="${e(T.coda.details(v.testo))}"><span aria-hidden="true">${aperta ? '▾' : '▸'}</span></button>
+    <div class="dettaglio" id="${id}"${aperta ? '' : ' hidden'}>${avvisoCreaBot(v)}${domanda(v)}${v.chi ? `<div class="muto">${e(v.chi)}</div>` : ''}${r ? dovePorta(r.dice) : `<button type="button" class="collega"${verso.azione}>${e(verso.dice)} ›</button>`}</div>` : ''}${nonAperta(avviso)}</li>`
 }
 
 const FILTRI = { oggi: (v) => v.oggi, decidere: (v) => v.stato === 'needs_you', corso: (v) => v.stato === 'in_progress', previste: (v) => v.stato === 'planned' }

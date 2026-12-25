@@ -305,6 +305,7 @@ const TESTI = {
     answerIn: (nome) => `answer in ${nome}'s chat`,
     answerInOrca: 'Answer in Orca',
     answerInOrcaHint: 'Opens this item in Orca. What you write there is your own answer.',
+    answerItem: (dove, titolo) => `${dove}: ${titolo}`,
     goCard: (nome) => `go to ${nome}'s card`,
     details: (cosa) => `Show the question: ${cosa}`,
     createBotBadge: 'Create bot card',

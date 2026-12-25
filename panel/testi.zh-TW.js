@@ -307,6 +307,7 @@ export const ZH_TW = {
     answerIn: (nome) => `在 ${nome} 的聊天裡回答`,
     answerInOrca: '在 Orca 回答',
     answerInOrcaHint: '在 Orca 開啟這個項目，在那裡寫的就是你本人的回答。',
+    answerItem: (dove, titolo) => `${dove}：${titolo}`,
     goCard: (nome) => `前往 ${nome} 的卡片`,
     details: (cosa) => `顯示問題：${cosa}`,
     createBotBadge: '建立機器人的卡片',
