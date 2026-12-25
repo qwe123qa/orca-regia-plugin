@@ -146,13 +146,13 @@ export function nellaLingua(q) {
 export const comeSiLegge = (testo) => `<details class="nota"><summary>${T.howToRead}</summary><p>${testo}</p></details>`
 
 /** Il bersaglio di un clic: la cartella, il terminale e, se la cosa sta su un server abbinato, quel server. */
-const doveVa = (b) => ({ percorso: b.percorso || null, terminale: b.terminale || null, ...(b.server ? { server: b.server } : {}), ...((b.server || b.chat) && b.bot ? { bot: b.bot } : {}), ...(b.chat && b.bot ? { chat: b.chat } : {}) })
+const doveVa = (b) => ({ percorso: b.percorso || null, terminale: b.terminale || null, ...(b.server ? { server: b.server } : {}), ...((b.server || b.chat) && b.bot ? { bot: b.bot } : {}), ...(b.chat && b.bot ? { chat: b.chat } : {}), ...(b.item && b.bot ? { bot: b.bot, item: b.item } : {}) })
 /** Un agente che vive in una chat di Orca, non in un terminale: al posto del terminale ha l'id della sessione. */
 const inChat = (b) => String(b?.terminale ?? '').startsWith('orca_session_id:')
 /** Dove porta un clic su un worker del bot `b`: se è una chat, a quella chat, che si apre dal suo bot. */
 const versoWorker = (dove, b) => (inChat(dove) && b.id ? { ...dove, bot: b.id, chat: dove.terminale } : dove)
 /** C'è dove andare: una cartella, un terminale, un bot di un server abbinato (la sua casa la trova il worker), o una chat di un bot. */
-const siApre = (b) => Boolean(b && (b.percorso || b.terminale || (b.bot && (b.server || b.chat))))
+const siApre = (b) => Boolean(b && (b.percorso || b.terminale || (b.bot && (b.server || b.chat || b.item))))
 /** Attributi di un elemento che, cliccato, porta Orca su una scheda o un terminale. */
 const apri = (bersaglio) =>
   siApre(bersaglio)
@@ -1779,15 +1779,19 @@ function menuScelte(q) {
 /** Dove si risponde a una voce: la chat del bot che ce l'ha. Se Orca non la trova (o non si sa dov'è), la sua scheda nella Panoramica. */
 const versoChat = (q, v) => {
   const nome = (v && v.bot) || q.coda.bot
-  const chat = chatDi(q.bot.find((b) => b.nome === nome && (!v || (b.server?.via ?? '') === (v.server?.via ?? ''))), (v && v.chat) || '')
-  return { azione: azApri(chat, 'bot:' + nome), dice: chat ? T.coda.answerIn(nome) : T.coda.goCard(nome), inOrca: Boolean(chat) }
+  const b = q.bot.find((b) => b.nome === nome && (!v || (b.server?.via ?? '') === (v.server?.via ?? '')))
+  const chat = chatDi(b, (v && v.chat) || '')
+  // La pagina dell'item in Orca: lì la risposta è di chi usa Orca. Un bot che si conosce solo dal file di stato non ha un id di Orca.
+  const pagina = v && b && !b.soloMotore ? azApri({ percorso: null, terminale: null, ...chat, bot: b.id, item: v.numero }) : ''
+  return { azione: azApri(chat, 'bot:' + nome), dice: chat ? T.coda.answerIn(nome) : T.coda.goCard(nome), inOrca: Boolean(chat), pagina }
 }
 
 /**
  * Una decisione in cima: la testa (progetto, scadenza, titolo) è un tasto che apre la chat del bot, sotto
- * ci sono le domande coi loro tasti, in fondo il link alla chat. Una carta senza opzioni lo mostra sempre.
+ * ci sono le domande coi loro tasti, in fondo i link alla pagina dell'item in Orca (sempre) e alla chat. Una carta senza opzioni lo mostra
+ * sempre. `avviso`: perché la pagina dell'item non si è aperta.
  */
-function decisione(v, ora, verso, esiti, bot, lavora = '', atti = '') {
+function decisione(v, ora, verso, esiti, bot, lavora = '', atti = '', avviso = '') {
   const da = eta(v, ora)
   const conTasti = quesitiDi(v).some((x) => x.opzioni.length)
   return `<li class="dec p${v.priorita}${conTasti ? ' con-tasti' : ''}"><button type="button" class="dec-tasto"${verso.azione} data-k="dec:${e(v.uid)}" title="${e(verso.dice)}">
@@ -1795,7 +1799,7 @@ function decisione(v, ora, verso, esiti, bot, lavora = '', atti = '') {
     <span class="dec-cosa">${e(v.testo)}</span>
   </button>
   <div class="dec-domande">${domanda(v, 'dec', esiti, bot, verso)}</div>
-  <div class="dec-piede">${da ? `<span class="muto num">${T.coda.open(da)}</span>` : ''}${lavora}${atti}<button type="button" class="va collega"${verso.azione} data-k="va:${e(v.uid)}">${e(verso.dice)} ›</button></div></li>`
+  <div class="dec-piede">${da ? `<span class="muto num">${T.coda.open(da)}</span>` : ''}${lavora}${atti}${verso.pagina ? `<button type="button" class="va collega pagina"${verso.pagina} data-pagina="${e(v.uid)}" data-k="pagina:${e(v.uid)}" title="${e(T.coda.answerInOrcaHint)}">${T.coda.answerInOrca} ›</button>` : ''}<button type="button" class="va collega"${verso.azione} data-k="va:${e(v.uid)}">${e(verso.dice)} ›</button></div>${avviso ? `<p class="dopo-scelta c-aspetta pagina-no" role="alert">${e(motivo(avviso))}</p>` : ''}</li>`
 }
 
 /**
@@ -1868,7 +1872,7 @@ export function coda(q, ora, vista = {}) {
   const quante = fila.reduce((n, x) => n + x.voci.length, 0)
 
   const decidi = prime.length
-    ? `<ol class="decidi">${prime.map((v) => decisione(v, ora, verso(v), esiti, botDi(v), lavora(v), atti(v, 'dec'))).join('')}</ol>
+    ? `<ol class="decidi">${prime.map((v) => decisione(v, ora, verso(v), esiti, botDi(v), lavora(v), atti(v, 'dec'), vista.pagine?.[v.uid])).join('')}</ol>
       <p class="sola-lettura muto">${q.invioScelte && q.invioScelte.suo && !EDIZIONE.scelteAllaCoda ? T.coda.choicesGoOwner : bot ? T.coda.choicesGo(e(bot)) : q.invioScelte && q.invioScelte.manca ? T.coda.choicesBotMissing(e(q.invioScelte.manca)) : T.coda.readOnly(c.diTutti ? T.coda.theBot : e(c.bot))}${c.aspettano > prime.length ? T.coda.otherWait(c.aspettano - prime.length) : ''}</p>`
     : `<div class="quieto"><b>${T.coda.nothingToDecideToday}</b><span>${T.coda.whenChoice(c.diTutti ? T.coda.itShowsUp : T.coda.botPutsIt(e(c.bot)))}</span></div>`
 

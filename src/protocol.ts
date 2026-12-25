@@ -331,7 +331,8 @@ export type Messaggio = {
  * `chat`: l'id di una chat del bot `bot` (la sua Home, o quella di un item). Con tutti e due il clic apre quella chat e non
  * solo la casa del bot; senza, o se Orca non ci riesce, vale il resto.
  */
-export type Bersaglio = { percorso: string | null; terminale: string | null; server?: string; bot?: string; chat?: string }
+/** `item`: il numero di un item di `bot`; si apre la sua pagina in Orca, e solo se non si può il resto. */
+export type Bersaglio = { percorso: string | null; terminale: string | null; server?: string; bot?: string; chat?: string; item?: number }
 
 export type Attesa = {
   /** Stabile finché la stessa cosa aspetta: serve a non ripetere l'avviso. */
@@ -649,7 +650,7 @@ declare module 'orca' {
     /** Rilegge adesso tutte le fonti (senza sovrapporsi a un giro in corso). */
     'regia.aggiorna': { output: Quadro }
     /** Porta Orca su una scheda o su un terminale. Non scrive niente. */
-    'regia.apri': { input: Bersaglio; output: { aperto: boolean; come?: 'terminale' | 'scheda' | 'chat'; motivo?: string } }
+    'regia.apri': { input: Bersaglio; output: { aperto: boolean; come?: 'terminale' | 'scheda' | 'chat' | 'item'; motivo?: string } }
     /** L'immagine caricata di un bot (per id), tra quelle già lette dalle case dei bot. Null: non ne ha. */
     'regia.foto': { input: { bot: string }; output: { impronta: string; url: string } | null }
     /**

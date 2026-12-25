@@ -38,9 +38,10 @@ let vista = 'panoramica'
 // Della coda anche `esiti`: le scelte premute in questo pannello (copiate, in invio, non riuscite, cambiate), per
 // V.chiaveScelta; quelle già inviate le sa il worker (`quadro.scelte`). Spariscono quando la domanda cambia
 // o la voce esce dalla coda.
+// e `pagine`: per uid, perché la pagina dell'item in Orca non si è aperta, fino al prossimo tentativo.
 // Dell'Office anche `schedeBot`, le schede dei bot aperte o richiuse a mano (per id, nello storage del plugin: la chiave ha ancora il nome di quando stavano nella Overview), e `mostra`,
 // la scheda a cui si è appena arrivati dal diagramma.
-const scelte = { scavalco: '', lista: false, scelto: '', tipo: '', fonte: '', nuovi: false, auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, schedeBot: {}, mostra: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false }
+const scelte = { pagine: {}, scavalco: '', lista: false, scelto: '', tipo: '', fonte: '', nuovi: false, auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, schedeBot: {}, mostra: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false }
 const CHIAVE_CHIUSE = 'coda.corsieChiuse'
 const CHIAVE_SCHEDE = 'panoramica.schedeBot'
 // Le cose da fare: solo nello storage del plugin (todo.js: `cassettoTodo`), montate in fondo.
@@ -490,6 +491,20 @@ function vai(dove) {
   return true
 }
 
+/** «Answer in Orca»: la pagina dell'item. Se si apre altro, o niente, lo dice la sua carta. */
+async function apriPagina(d) {
+  let esito
+  try {
+    esito = await api.plugin.request('regia.apri', JSON.parse(d.apri))
+  } catch {
+    esito = { aperto: false }
+  }
+  const { [d.pagina]: _, ...resto } = scelte.pagine
+  const perche = esito?.motivo || (esito?.aperto ? '' : T.pannello.cannotOpen)
+  scelte.pagine = perche ? { ...resto, [d.pagina]: perche } : resto
+  disegna()
+}
+
 async function apriInOrca(d) {
   let esito
   try {
@@ -728,11 +743,13 @@ document.addEventListener('click', async (evento) => {
   nascondiFumetto()
   // Un messaggio premuto è letto, e lo è anche una chat aperta da qualsiasi altro punto del pannello.
   if (d.letta) void letti?.cambia((v) => V.segnaLetti(v, [[d.letta, Number(d.lettaOra)]]))
-  else if (d.apri) {
+  else if (d.apri && !d.pagina) {
     const chat = JSON.parse(d.apri).chat, c = chat && quadro?.conversazioni?.find((x) => x.id === chat)
     if (c) void letti?.cambia((v) => V.segnaLetti(v, [['c:' + c.id, c.quando]]))
   }
-  if (d.todo) {
+  if (d.pagina) {
+    await apriPagina(d)
+  } else if (d.todo) {
     await faTodo(d.todo, d.id)
   } else if ('scelta' in d) {
     await scegli(d)

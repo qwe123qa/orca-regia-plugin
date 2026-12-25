@@ -179,7 +179,7 @@ test('settings: the defaults assume nothing, and odd values fall back to them', 
 
 // ---------- the worker, on a stand-in Orca and stand-in files ----------
 
-type Finte = { cli: Record<string, unknown>; dip: Dipendenze; lanci: string[][]; letti: string[]; guardati: string[]; timer: { ms: number; fn: () => void }[]; elencati: string[]; byte: string[]; invii: { argomenti: string[]; ingresso: string }[] }
+type Finte = { cli: Record<string, unknown>; dip: Dipendenze; lanci: string[][]; letti: string[]; guardati: string[]; timer: { ms: number; fn: () => void }[]; elencati: string[]; byte: string[]; invii: { argomenti: string[]; ingresso: string }[]; link: string[] }
 const SB = HOME + '/orca/sandbox'
 /** `sandbox`: files under ~/orca/sandbox by relative path (`attive/<id>.json`, `registri/<name>.log`); without it there is no sandbox. */
 function finte(file: Record<string, string> = {}, sandbox?: Record<string, string>): Finte {
@@ -196,6 +196,7 @@ function finte(file: Record<string, string> = {}, sandbox?: Record<string, strin
     }
     return undefined
   }
+  const link_: string[] = []
   const nelSb = (p: string) => (sandbox && p.startsWith(SB + '/') ? sandbox[p.slice(SB.length + 1)] : undefined)
   const dip: Dipendenze = {
     casa: HOME,
@@ -213,6 +214,7 @@ function finte(file: Record<string, string> = {}, sandbox?: Record<string, strin
       invii.push({ argomenti, ingresso })
       return JSON.stringify({ ok: true, result: { messageId: 'msg_demo' } })
     },
+    apriLink: async (link) => void link_.push(link),
     leggiFile: async (percorso) => {
       letti.push(percorso)
       const casa = /\/\.orca\/bots\/([^/]+)\/bot\.json$/.exec(percorso)?.[1]
@@ -252,7 +254,7 @@ function finte(file: Record<string, string> = {}, sandbox?: Record<string, strin
       return { chiudi() {} }
     }
   }
-  return { cli, dip, lanci, letti, guardati, timer, elencati, byte, invii }
+  return { cli, dip, lanci, letti, guardati, timer, elencati, byte, invii, link: link_ }
 }
 
 let attivo: { deactivate(): Promise<void> | void } | undefined
@@ -2465,6 +2467,60 @@ test('a chat link runs `bot chats open` with the chat and the bot, both validate
   assert.deepEqual(await prova('missing'), { aperta: false, motivo: 'spawn orca ENOENT' })
 })
 
+test('«Answer in Orca» opens the page of the item with the link of Orca; when it cannot, it opens the chat and the card says why', async () => {
+  const { linkItem, comandoLink } = await import('./fonti')
+  assert.equal(linkItem(ATLAS, 64), `orca://bot/${ATLAS}?botItem=64`)
+  for (const [bot, n] of [['Atlas', 64], [ATLAS + '?x', 64], [ATLAS, 0], [ATLAS, -1], [ATLAS, 1.5], [ATLAS, NaN]] as const) assert.throws(() => linkItem(bot, n), /invalid/)
+  assert.deepEqual(['darwin', 'win32', 'linux'].map((s) => comandoLink('orca://x', s)), [['/usr/bin/open', 'orca://x'], ['rundll32.exe', 'url.dll,FileProtocolHandler', 'orca://x'], ['xdg-open', 'orca://x']])
+
+  const [viste, testi, cinese]: string[] = ['../panel/viste.js', '../panel/testi.js', '../panel/testi.zh-TW.js']
+  const V = await import(viste), { impostaLingua } = await import(testi), { ZH_TW } = await import(cinese)
+  const q = quadro(), h = V.coda(q, NOW) as string
+  const tasti = [...h.matchAll(/<button type="button" class="va collega pagina" data-apri="([^"]+)" data-pagina="([^"]+)"[^>]*>([^<]*)</g)]
+  // One on every card of «Decide now», with the bot and the number of that item.
+  assert.ok(q.coda.decidi.length > 1)
+  assert.deepEqual(tasti.map((t) => [t[2], t[3]]), q.coda.decidi.map((u) => [u, 'Answer in Orca ›']))
+  const mete = tasti.map((t) => JSON.parse(t[1].replaceAll('&quot;', '"')))
+  assert.deepEqual(mete.map((m) => [m.bot, m.item]), q.coda.decidi.map((u) => { const v = q.coda.voci.find((x) => x.uid === u)!; return [q.bot.find((b) => b.nome === v.bot)!.id, v.numero] }))
+  // The buttons of the options and the link to the chat are still there, and go where they went.
+  assert.ok(h.includes('data-scelta=') && /(?:'|&#39;)s chat ›/.test(h))
+  assert.ok(![...h.matchAll(/class="scelta[^>]*>/g)].some((m) => m[0].includes('&quot;item&quot;')))
+
+  const f = finte(), { worker } = await monta(f, {})
+  await worker.request('regia.aggiorna')
+  const meta = { percorso: null, terminale: null, bot: ATLAS, item: 64 }, apri = (x: object) => worker.request('regia.apri', x as any) as Promise<any>
+  assert.deepEqual(await apri(meta), { aperto: true, come: 'item' })
+  assert.deepEqual([f.link, f.invii.length], [[`orca://bot/${ATLAS}?botItem=64`], 0])
+  // The system does not open it: the chat. Nothing opens at all: said too.
+  f.dip.apriLink = async () => { throw new Error('no app') }
+  const CHAT = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', base = f.dip.lancia
+  f.dip.lancia = async (e, a, s) => (a.slice(0, 3).join(' ') === 'bot chats open' ? JSON.stringify({ ok: true, result: { chatId: CHAT, focused: true } }) : base(e, a, s))
+  const chat = await apri({ ...meta, chat: CHAT }), niente = await apri(meta)
+  assert.deepEqual(chat, { aperto: true, come: 'chat', motivo: "Opened the bot's chat, not the item page: the link to Orca did not open." })
+  assert.deepEqual(niente, { aperto: false, motivo: 'Cannot open the item page: the link to Orca did not open. Open the item in Orca by hand.' })
+  // A bot of a paired server, an unknown bot, a number that is not one: no link is tried.
+  f.dip.apriLink = async (l) => void f.link.push(l)
+  const altrove = await apri({ ...meta, server: 'hub' }), ignoto = await apri({ ...meta, bot: '99999999-9999-4999-8999-999999999999' })
+  assert.deepEqual([altrove.aperto, ignoto.aperto, (await apri({ ...meta, item: '1&x' })).aperto, f.link.length], [false, false, false, 1])
+  assert.ok(altrove.motivo.includes('only for the bots of this computer') && ignoto.motivo.includes('the item was not found'))
+
+  // The card says it, escaped, and only that card; in Chinese in its own words.
+  const uid = q.coda.decidi[0], con = (m: string) => V.coda(q, NOW, { pagine: { [uid]: m } }) as string
+  assert.equal(con(chat.motivo).split('pagina-no').length, 2)
+  assert.ok(con('<b>x').includes('&lt;b&gt;x') && !h.includes('pagina-no'))
+  try {
+    impostaLingua('zh-TW')
+    assert.ok(con(chat.motivo).includes('已改開機器人的聊天，沒開到項目頁：通往 Orca 的連結打不開。') && con(chat.motivo).includes('在 Orca 回答 ›'))
+    assert.ok(con(niente.motivo).includes('無法開啟項目頁：通往 Orca 的連結打不開。'))
+  } finally {
+    impostaLingua('en')
+  }
+  assert.ok(ZH_TW.coda.answerInOrca)
+  // The panel puts the reason on the card, and does not mark the chat as read.
+  const regia = readFileSync(new URL('../panel/regia.js', import.meta.url), 'utf8')
+  assert.ok(/if \(d\.pagina\) \{\n\s*await apriPagina\(d\)/.test(regia) && regia.includes('else if (d.apri && !d.pagina)'))
+})
+
 // The effort of the orchestration workers: `worker-show --full`, in the background, once per dispatch.
 const DISPATCH_DEMO = ['ctx_demo_p2', 'ctx_demo_11', 'ctx_demo_n1', 'ctx_demo_9', 'ctx_demo_j3', 'ctx_demo_7']
 /** The dispatches `worker-show` was launched for, in order. */
@@ -2972,7 +3028,7 @@ test('a chat link of a bot on a paired server runs `bot chats open` on that serv
   assert.deepEqual(aperti, [CASA_QUILL])
   // «answer in Quill's chat» on its item goes to the same server, with the item's own chat when Orca gives it, the Home chat otherwise.
   const voce = q.coda.voci.find((v: any) => v.uid === CLIC.item)
-  const versoQuill = [...V.coda(q, NOW, {}).matchAll(/data-apri="([^"]*)"/g)].map((m) => JSON.parse(m[1].replace(/&quot;/g, '"'))).filter((b: any) => b.bot === QUILL)
+  const versoQuill = [...V.coda(q, NOW, {}).matchAll(/data-apri="([^"]*)"/g)].map((m) => JSON.parse(m[1].replace(/&quot;/g, '"'))).filter((b: any) => b.bot === QUILL && !b.item)
   assert.ok(versoQuill.length > 0)
   for (const b of versoQuill) assert.deepEqual(b, { percorso: f.casa, terminale: null, server: 'hub', bot: QUILL, chat: voce.chat ?? CHAT })
   // A server whose Orca does not have the command: the home opens as before, and the note says why.

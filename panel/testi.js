@@ -303,6 +303,8 @@ const TESTI = {
     noQuestion: 'No written question: the details are in the chat.',
     recommended: 'recommended',
     answerIn: (nome) => `answer in ${nome}'s chat`,
+    answerInOrca: 'Answer in Orca',
+    answerInOrcaHint: 'Opens this item in Orca. What you write there is your own answer.',
     goCard: (nome) => `go to ${nome}'s card`,
     details: (cosa) => `Show the question: ${cosa}`,
     createBotBadge: 'Create bot card',

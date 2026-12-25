@@ -203,6 +203,8 @@ export type Dipendenze = {
   vero: (percorso: string) => Promise<string>
   /** I byte di un file normale, al massimo `massimo`: uno più grande è un errore e non viene letto. */
   leggiByte: (percorso: string, massimo: number) => Promise<Uint8Array>
+  /** Dà al sistema un link `orca://` (`linkItem`), che lo passa a Orca. Riuscito: il sistema l'ha preso; cosa mostra Orca non si sa. */
+  apriLink: (link: string) => Promise<void>
   dopo: (ms: number, fn: () => void) => { annulla: () => void }
   /**
    * Tiene d'occhio una cartella (non quelle dentro): `cambia` riceve il nome di quello che è cambiato,
@@ -265,6 +267,10 @@ export function cliDiWindows(
   return [...new Set(basi.filter((b): b is string => Boolean(b)).map((b) => win32.join(b, 'bin', 'orca.exe')))]
 }
 
+/** Il comando di sistema che apre un link, senza passare da una shell. */
+export const comandoLink = (link: string, sistema: string = process.platform): string[] =>
+  sistema === 'darwin' ? ['/usr/bin/open', link] : sistema === 'win32' ? ['rundll32.exe', 'url.dll,FileProtocolHandler', link] : ['xdg-open', link]
+
 export function dipendenzeVere(): Dipendenze {
   return {
     casa: homedir(),
@@ -297,6 +303,11 @@ export function dipendenzeVere(): Dipendenze {
         )
         figlio.stdin?.on('error', () => {})
         figlio.stdin?.end(ingresso)
+      }),
+    apriLink: (link) =>
+      new Promise((ok, no) => {
+        const [comando, ...argomenti] = comandoLink(link)
+        execFile(comando, argomenti, { env: envPerLaCli(), timeout: 10_000, windowsHide: true }, (errore) => (errore ? no(errore) : ok()))
       }),
     leggiFile: (percorso) => readFile(percorso, 'utf8'),
     elenca: (cartella) => readdir(cartella),
@@ -399,6 +410,16 @@ export async function apriChat(dip: Dipendenze, eseguibile: string, x: { bot: st
 
 /** Il numero di un item, per i comandi: un intero positivo e basta. */
 const NUMERO_ITEM = /^[1-9][0-9]{0,8}$/
+
+/**
+ * Il link di Orca alla pagina di un item, quella dove risponde chi usa Orca. Solo l'id del bot e il numero: apre, non scrive niente.
+ * Un'Orca che non conosce `botItem` apre la casa del bot.
+ */
+export function linkItem(bot: string, numero: number): string {
+  if (!ID_BOT.test(bot)) throw new Error('invalid bot id for linkItem')
+  if (!NUMERO_ITEM.test(String(numero))) throw new Error('invalid item number for linkItem')
+  return `orca://bot/${bot}?botItem=${numero}`
+}
 
 /**
  * Gli argomenti di `item1`, `scelta` e `sceltaChat`, coi segnaposto riempiti e controllati: il bot è un

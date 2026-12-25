@@ -28,6 +28,12 @@ const CLICK = '點擊：'
 const WEEK = ['日', '一', '二', '三', '四', '五', '六']
 const due = (n) => [n, n]
 
+/** Perché la pagina di un item non si è aperta, come lo dice il worker (`apriItem`). */
+const PERCHE_PAGINA = {
+  'Orca opens item pages only for the bots of this computer': 'Orca 只能開啟這台電腦上機器人的項目頁',
+  'the item was not found': '找不到這個項目',
+  'the link to Orca did not open': '通往 Orca 的連結打不開'
+}
 export const ZH_TW = {
   click: CLICK,
   openInOrca: '在 Orca 中開啟',
@@ -299,6 +305,8 @@ export const ZH_TW = {
     noQuestion: '沒有寫下問題：詳細內容在聊天裡。',
     recommended: '建議',
     answerIn: (nome) => `在 ${nome} 的聊天裡回答`,
+    answerInOrca: '在 Orca 回答',
+    answerInOrcaHint: '在 Orca 開啟這個項目，在那裡寫的就是你本人的回答。',
     goCard: (nome) => `前往 ${nome} 的卡片`,
     details: (cosa) => `顯示問題：${cosa}`,
     createBotBadge: '建立機器人的卡片',
@@ -874,6 +882,8 @@ export const ZH_TW = {
       [/^Cannot read which rules were already sent: nothing was sent\.$/, () => '無法讀取哪些規則已經傳送過：沒有傳送任何內容。'],
       [/^Opened its workspace: this worker is a chat, and its tab could not be brought to the front\.$/, () => '已開啟它的工作區，這個工作者是聊天，沒辦法直接切到它的分頁。'],
       [/^Opened its workspace: its terminal could not be brought to the front\.$/, () => '已開啟它的工作區，沒辦法直接切到它的終端機。'],
+      [/^Opened the bot's (chat|workspace), not the item page: ([\s\S]*)\.$/, (x, y) => `已改開機器人的${x === 'chat' ? '聊天' : '工作區'}，沒開到項目頁：${PERCHE_PAGINA[y] ?? y}。`],
+      [/^Cannot open the item page: ([\s\S]*)\. Open the item in Orca by hand\.$/, (x) => `無法開啟項目頁：${PERCHE_PAGINA[x] ?? x}。請自行在 Orca 開啟這個項目。`],
       [/^Cannot find this tab in Orca\.$/, () => '在 Orca 中找不到這個分頁。'],
       [/^The chat has its tab again in ([\s\S]*)'s workspace: open that workspace in Orca to see it\.$/, (x) => `聊天的分頁已在 ${x} 的工作區中重新開啟：請在 Orca 中開啟該工作區查看。`],
       [/^Opened ([\s\S]*)'s workspace, not the chat: ([\s\S]*)\.$/, (x, y) => `已開啟 ${x} 的工作區，而不是聊天：${y}。`],

@@ -13,7 +13,7 @@
 // I server Orca abbinati si leggono solo se nel menu «Paired servers» del pannello se ne sceglie uno, o tutti. Quello
 // che riguarda un bot di un server (la domanda riletta, la scelta mandata, la scheda aperta) va a quel server, o niente.
 import type { OrcaWorkerApi } from 'orca/worker'
-import { apriChat, CASE_BOT, comandiARotazione, dipendenzeVere, dividiPercorso, eseguibileBuono, espandi, FILE_DI_CASA, ID_BOT, ID_CHAT, leggiCliAGiri, leggiFoto, leggiFotoDeiServer, leggiItem, leggiMotore, leggiRegistro, leggiSandbox, leggiSchedeDi, mandaRegola, mandaScelta, memoriaCli, memoriaDeposito, SANDBOX, FORSE, type Dipendenze, type Presa } from './fonti'
+import { apriChat, CASE_BOT, comandiARotazione, dipendenzeVere, dividiPercorso, eseguibileBuono, espandi, FILE_DI_CASA, ID_BOT, ID_CHAT, leggiCliAGiri, leggiFoto, leggiFotoDeiServer, leggiItem, linkItem, leggiMotore, leggiRegistro, leggiSandbox, leggiSchedeDi, mandaRegola, mandaScelta, memoriaCli, memoriaDeposito, SANDBOX, FORSE, type Dipendenze, type Presa } from './fonti'
 import { botScelteDa, chatDiGruppo, chiaveScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, linguaDiAdesso, linguaPannello, linguaSceltaDa, messaggioScelta, regolePerBot, squadreDi, teamDa, testoAvvisoViolazioni, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, voceBarra, type FotoBot, type ParteCli, type Squadre } from './norma'
 import { falliteNuove, finita, MINUTI_PREDEFINITI, minutiSollecitoDa, sollecita, sollecitiDa, sollecitoDi, statoFalliteDa, testoFallite, testoSollecito, type Solleciti, type StatoFallite } from './promemoria'
 import { CHIAVE_LETTI, lettiAlGiro, lettiDa, nonLetti, type Letti } from '../panel/letti.js'
@@ -1245,6 +1245,29 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     return casa.aperto ? { ...casa, motivo: `Opened ${nome}'s workspace, not the chat: ${esito.motivo}.` } : casa
   }
 
+  /**
+   * «Answer in Orca»: la pagina dell'item, col link di Orca. Il link vale solo per i bot di questo computer; se no, o se il
+   * sistema non lo apre, si apre la chat del bot (o la sua casa) e si dice cosa si è aperto e perché.
+   */
+  async function apriItem({ item, ...b }: Bersaglio): Promise<{ aperto: boolean; come?: 'terminale' | 'scheda' | 'chat' | 'item'; motivo?: string }> {
+    const suo = b.server ? undefined : (memoria.grezza?.bots ?? []).find((x: any) => String(x?.id).toLowerCase() === String(b.bot).toLowerCase() && !serverDi(x))
+    let perche = b.server ? 'Orca opens item pages only for the bots of this computer' : 'the item was not found'
+    if (suo) {
+      try {
+        await dip.apriLink(linkItem(String(suo.id), Number(item)))
+        return { aperto: true, come: 'item' }
+      } catch (e) {
+        orca.log('orca:// link: ' + messaggio(e))
+        perche = 'the link to Orca did not open'
+      }
+    }
+    const r = await apri(b)
+    // Con un motivo suo la chat non è venuta davanti: quella che si vede è la casa.
+    const laChat = r.come === 'chat' && !r.motivo
+    if (r.aperto) return { ...r, motivo: laChat ? `Opened the bot's chat, not the item page: ${perche}.` : `Opened the bot's workspace, not the item page: ${perche}.` }
+    return { aperto: false, motivo: `Cannot open the item page: ${perche}. Open the item in Orca by hand.` }
+  }
+
   async function apriScheda(b: Bersaglio): Promise<{ aperto: boolean; come?: 'terminale' | 'scheda'; motivo?: string }> {
     const nonTrovato = { aperto: false, motivo: 'Cannot find this tab in Orca.' }
     const terminale = typeof b?.terminale === 'string' && /^[\w:.-]{1,120}$/.test(b.terminale) ? b.terminale : null
@@ -1375,7 +1398,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     visto()
     return tutto()
   })
-  orca.panels.handle('regia.apri', (bersaglio) => apri(bersaglio))
+  orca.panels.handle('regia.apri', (bersaglio) => (bersaglio?.item === undefined ? apri(bersaglio) : apriItem(bersaglio)))
   // Un'opzione premuta nella coda: la scelta va al bot dell'impostazione, se c'è. Solo da un clic nel pannello, mai da un giro.
   orca.panels.handle('regia.scelta', (chiesta) => scegli(chiesta))
   // Il menu «Send choices to» della Queue: quale bot riceve le scelte. Non manda niente.

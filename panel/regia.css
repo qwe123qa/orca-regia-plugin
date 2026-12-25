@@ -903,6 +903,9 @@ main { padding-top: 18px; }
    una carta senza opzioni è l'unica strada, e resta sempre. */
 .dec.con-tasti .dec-piede .va { visibility: hidden; }
 .dec.con-tasti:hover .dec-piede .va, .dec.con-tasti:focus-within .dec-piede .va { visibility: visible; }
+.dec.con-tasti .dec-piede .va.pagina { visibility: visible; }
+.dec-piede .va.pagina { flex: none; order: 1; }
+.pagina-no { margin: 0; padding: 0 14px 12px; }
 .dec-piede .muto { color: var(--tenue); }
 .sola-lettura { margin-top: 12px; color: var(--tenue); }
 /* I quattro contatori: il numero è il titolo, l'etichetta la nota. */
