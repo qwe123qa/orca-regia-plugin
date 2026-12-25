@@ -946,7 +946,7 @@ const CONTROLLI = T.pr.state
  * c'è la foto profilo, un po' più grande. `azione` è cosa fa al clic, `dice` le righe del riquadro
  * al passaggio del mouse (l'ultima dice cosa fa il clic). `pillola` stacca l'ultima riga in un tasto a sé.
  */
-/** Quante lettere del nome stanno in una carta larga `w` (col carattere grande, o piccolo sotto i 62 di altezza). Con le scritte rimpicciolite (`car`) resta libero un decimo per lato. */
+/** Quante lettere del nome stanno in una carta larga `w` (col carattere grande, o piccolo sotto i 62 di altezza). Con le scritte rimpicciolite (`car`) resta libero un po' per lato (`ARIA`). */
 const lettereNome = (w, grande = true, car = null) => Math.floor((car && car.t < 1 ? w * (1 - 2 * ARIA) : w - 8) / ((grande ? 7.6 : 6.1) * (car ? car.nome : 1)))
 /**
  * Un nome su una riga o, se non ci sta, su due: si va a capo a uno spazio quando c'è, altrimenti dove
@@ -1066,10 +1066,10 @@ export const inRighe = (n, per) => {
   return Array.from({ length: righe }, (_, i) => Math.floor(n / righe) + (i < n % righe ? 1 : 0))
 }
 
-/** Le scritte più piccole che si leggono ancora, in pixel: un nome e uno stato. */
-const NOME_PX = 11, STATO_PX = 10
+/** Le scritte più piccole, in pixel: il nome di un bot, quello di un worker (che è già più piccolo) e uno stato. */
+const NOME_PX = 13, NOME_WORKER_PX = 11.5, STATO_PX = 11
 /** Quanto resta libero ai lati di un nome, in parti della carta. */
-const ARIA = 0.1
+const ARIA = 0.08
 /**
  * Quanto si rimpiccioliscono le scritte e l'icona di una carta larga `w`: intere alla misura piena, al minimo leggibile
  * alla più stretta, in proporzione nel mezzo. Vale per tutta la riga: se un nome non ci sta (`nomi`) scendono tutti
@@ -1078,7 +1078,7 @@ const ARIA = 0.1
 function caratteri({ w, piena, minima, px, base, grande, nomi, tetto = 1 }) {
   const t = Math.min(tetto, Math.max(0, Math.min(1, (w - minima) / (piena - minima))))
   const corpo = grande ? 12.5 : 10, passo = grande ? 7.6 : 6.1
-  const minNome = Math.min(1, NOME_PX / px / corpo), minStato = Math.min(1, STATO_PX / px / base)
+  const minNome = Math.min(1, (grande ? NOME_PX : NOME_WORKER_PX) / px / corpo), minStato = Math.min(1, STATO_PX / px / base)
   const lungo = Math.max(1, ...nomi.map(larga)), ciSta = t < 1 ? (w * (1 - 2 * ARIA)) / (passo * lungo) : 1
   const nome = Math.max(minNome, Math.min(minNome + (1 - minNome) * t, ciSta)), stato = minStato + (1 - minStato) * t
   return { t, nome, stato, icona: grande ? nome : 0.8 + 0.2 * t, base, grande }
@@ -1189,7 +1189,7 @@ function disegno(f, W, vista = {}) {
   const tra = [f.orchestratore, ...f.bot].some((b) => b && figliDi(b)) ? 34 : 24
   const wb = Math.min(m.bot, (W - 12 - (colonne - 1) * spazio) / colonne)
   // Le scritte seguono la larghezza delle carte dei bot, anche in cima e nelle pull request. Coi due tagli fissi no.
-  const px = vista.larghezza ? vista.larghezza / W : 0, base = largo ? 10.5 : 9.5
+  const px = vista.larghezza ? vista.larghezza / W : 0, base = largo ? 10.5 : Math.min(10, Math.max(9.6, STATO_PX / px))
   const car = px ? caratteri({ w: wb, piena: 150, minima: MIN_BOT, px, base, grande: true, nomi: f.bot.map(nomeBreve) }) : null
   const cn = car ? car.nome : 1, cr = car ? car.stato : 1
   for (const d of nodi) d.car = car
