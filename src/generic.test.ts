@@ -1,6 +1,7 @@
 // The plugin on a setup it has never seen: invented bots and projects (demo/demo.mjs), and nothing
 // configured. These tests are about the generic parts: who holds the queue, how titles are read, the
 // optional state file, the settings, and what the worker reads and launches.
+import { lettiAlGiro } from '../panel/letti.js'
 import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import { readFileSync } from 'node:fs'
 import { BOTS, HOME, demoCli, demoHomes, demoSandbox, demoState } from '../demo/demo.mjs'
@@ -3244,7 +3245,9 @@ test('unread messages: what a bot said last and was not opened; the first run st
   const vuoto = V.lettiDa(null), prima = q([c('a', 900), c('z', 1005)], [m('1', 800)])
   assert.equal(V.nonLetti(prima, vuoto), 0)
   assert.equal(V.lettiAlGiro({ ...prima, fonti: { ...base.fonti, cli: { ...base.fonti.cli, ok: false } } }, vuoto), vuoto)
-  const partito = V.lettiAlGiro(prima, vuoto)
+  // The panel never decides the starting point: the worker does, with this same function.
+  assert.equal(V.lettiAlGiro(prima, vuoto), vuoto)
+  const partito = lettiAlGiro(prima, vuoto) as any
   assert.deepEqual([partito, V.nonLetti(prima, partito)], [{ da: 1005, voci: {} }, 0])
   assert.equal(V.lettiAlGiro(prima, partito), partito)
   // Then: a new answer, a chat still being answered, one with no answer, an old one, mail of a worker, mail of Orca.
@@ -3302,6 +3305,85 @@ test('unread messages: what a bot said last and was not opened; the first run st
   assert.equal(V.nonLetti(tante, pieno), 0)
   assert.ok(!/SECRET/.test(JSON.stringify([dati, pieno, tutti, scritto])))
   for (const rotto of [null, 'x', [], { da: 'x', voci: [] }, { da: -1, voci: { 'c:a': 'x', altro: 3 } }]) assert.deepEqual(V.lettiDa(rotto), { da: null, voci: {} })
+})
+
+test('fresh install: the worker sets the unread starting point once, and neither a panel nor a later round moves it', async () => {
+  const V = await leViste()
+  const avvio = async (iniziali: Record<string, any>, muta = false) => {
+    const f = finte(), dati = structuredClone(iniziali), scritti: any[] = []
+    const st = { ora: NOW, muta, rotto: false, leggeMale: false, f, dati, scritti, primaDiScrivere: () => {} }
+    const lancia = f.dip.lancia
+    f.dip.adesso = () => st.ora
+    f.dip.lancia = async (...a) => { if (st.muta) throw new Error('mute'); return lancia(...a) }
+    const storage = {
+      get: async (k: string) => { if (st.leggeMale && k === 'letti') throw new Error('storage down'); return structuredClone(dati[k] ?? null) },
+      set: async (k: string, x: any) => { if (k === 'letti') { if (st.rotto) throw new Error('storage down'); scritti.push(structuredClone(x)) } dati[k] = structuredClone(x) },
+      delete: async (k: string) => void delete dati[k]
+    }
+    const host = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false }, 'notifications.show': { delivered: true }, 'statusBar.update': { ok: true } } })
+    const worker = await mountWorker({ default: (orca: any) => avvia(Object.create(orca, { storage: { value: storage } }), f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+    attivo = worker
+    return { ...st, st, giro: async () => (await checked(worker).request('regia.aggiorna')) as any, chiudi: () => worker.deactivate() }
+  }
+  // The CLI is silent: nothing is decided. It answers: the starting point is stored, with the panel never opened.
+  const a = await avvio({}, true)
+  await a.giro()
+  assert.deepEqual(a.scritti, [])
+  a.st.muta = false
+  const q = await a.giro(), { da } = a.dati.letti
+  assert.ok(da >= NOW)
+  assert.deepEqual([a.scritti, V.nonLetti(q, a.dati.letti)], [[{ da, voci: {} }], 0])
+  // An answer that arrives before the first opening is unread, also for the panel that opens then.
+  const c = { ...q.conversazioni[0], id: 'nuova', quando: da + 10, inCorso: false, risposta: 'x' }
+  const poi = { ...q, quando: da + 5000, conversazioni: [c] }
+  assert.equal(V.nonLetti(poi, V.lettiAlGiro(poi, V.lettiDa(a.dati.letti))), 1)
+  // Almost together: a panel that had read an empty register decides nothing, and if it writes a click over the
+  // starting point, the next round puts back the same one, not a later one, and keeps the click.
+  const vecchio = V.lettiDa(null)
+  assert.equal(V.lettiAlGiro(poi, vecchio), vecchio)
+  a.dati.letti = { da: null, voci: { 'c:a': 7 } }
+  a.st.ora = NOW + 60_000
+  await a.giro()
+  assert.deepEqual(a.dati.letti, { da, voci: { 'c:a': 7 } })
+  await a.giro()
+  assert.equal(a.scritti.length, 2)
+  await a.chiudi()
+  // A write that fails is tried again with the same starting point; a read that fails writes nothing.
+  const b = await avvio({})
+  b.st.rotto = true
+  await b.giro()
+  assert.deepEqual(b.scritti, [])
+  b.st.rotto = false
+  b.st.ora = NOW + 60_000
+  await b.giro()
+  assert.deepEqual(b.scritti, [{ da, voci: {} }])
+  await b.chiudi()
+  const d = await avvio({ letti: { da: 5, voci: { 'c:a': 7 } } })
+  d.st.leggeMale = true
+  await d.giro()
+  d.st.leggeMale = false
+  // Who already has a starting point: the worker writes nothing.
+  await d.giro()
+  assert.deepEqual([d.scritti, d.dati.letti], [[], { da: 5, voci: { 'c:a': 7 } }])
+})
+
+test('no bots: the Overview says to create one; with the CLI silent the Office says it cannot read, not that there are none', async () => {
+  const V = await leViste(), dove: string = '../panel/testi.js', T = (await import(dove)) as any
+  const vuoto = { ...(quadro() as any), bot: [], botInArrivo: [], progetti: [], conversazioni: [], messaggi: [] }
+  const muto = { ...vuoto, fonti: { ...vuoto.fonti, cli: { ...vuoto.fonti.cli, ok: false } } }
+  for (const [lingua, guida, nessuno, zitta] of [['en', 'create one in Orca first', /No bots: |No agents to show/, 'The Orca CLI is not answering: the '], ['zh-TW', '先在 Orca 建立一個', /沒有機器人：|沒有可顯示的代理程式/, 'Orca CLI 沒有回應：恢復後，']] as const) {
+    T.impostaLingua(lingua)
+    try {
+      assert.ok(V.panoramica(vuoto, NOW).includes(guida))
+      assert.ok(!V.panoramica(muto, NOW).includes(guida) && !V.panoramica(quadro() as any, NOW).includes(guida))
+      for (const f of [(q: any) => V.tabelle(q, NOW, {}), (q: any) => V.ufficio(q, NOW, {}), (q: any) => V.ufficio(q, NOW, { lista: '1' })]) {
+        assert.match(f(vuoto), nessuno)
+        assert.ok(f(muto).includes(zitta) && !nessuno.test(f(muto)), f(muto).slice(-300))
+      }
+    } finally {
+      T.impostaLingua('en')
+    }
+  }
 })
 
 test('the unread count is one: status bar, line at the bottom and Overview; it goes down at once, and changes neither colour nor notifications', async () => {

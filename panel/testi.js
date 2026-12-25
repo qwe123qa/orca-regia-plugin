@@ -458,11 +458,13 @@ const TESTI = {
     title: 'What the bots are doing',
     nActive: (n) => `${n} active`,
     nComing: (n) => `, ${n} coming soon`,
-    noBots: 'No bots: the Orca CLI lists none.'
+    noBots: 'No bots: the Orca CLI lists none.',
+    noCli: 'The Orca CLI is not answering: the bots come back as soon as it does.'
   },
 
   // Overview.
   panoramica: {
+    noBots: 'No bots yet: create one in Orca first, and it appears here.',
     between: (lead) => `between you, ${lead}the bots and the workers`
   },
 
@@ -586,6 +588,7 @@ const TESTI = {
     onlyProvider: (nome) => `${nome} only ✕`,
     clearProvider: 'Clear the provider filter',
     noAgents: 'No agents to show.',
+    noCli: 'The Orca CLI is not answering: the agents come back as soon as it does.',
     emptyRooms: 'Empty rooms',
     clickDesk: 'Clicking a desk takes Orca to that agent.',
     howToShow: 'How to show the office',

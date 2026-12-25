@@ -4,7 +4,7 @@ import { EDIZIONE } from './edizione.js'
 import * as AUTO from './automazioni.js'
 import { espressioneDi, espressioneViva, legendaEspressioni, parolaEspressione, sogliaSonno } from './espressioni.js'
 import * as CTX from './contesto.js'
-import { daLeggere, nonLetti } from './letti.js'
+import { daLeggere, lettiAlGiro as giroLetti, nonLetti } from './letti.js'
 import { chiaveItem, tastoDaFare } from './todo.js'
 import { ERRORI_FUOCO, fiamme, fuochi } from './effetti.js'
 import { LINGUE, T, lingua } from './testi.js'
@@ -426,6 +426,8 @@ export function contiTabellone(q) {
   return { agenti: g.tutti.length, lavoro: g.lavoro.length, aspettano: g.aspettano.length, errori: g.errori.length, ...CTX.conti(g), fornitori: g.fornitori.map((f) => ({ id: f.id, nome: f.nome, lavoro: f.lavoro.length, agenti: f.agenti })) }
 }
 export * from './letti.js'
+/** Nel pannello la partenza non si crea mai: la decide il worker, e un pannello aperto dopo non la sposta in avanti. */
+export const lettiAlGiro = (q, letti) => (letti.da === null ? letti : giroLetti(q, letti))
 
 /** Quanti errori ci sono: quelli dei bot e degli agenti che hanno avviato, e gli agenti in errore dell'Office che non sono di nessun bot. */
 export function contaErrori(q) {
@@ -1922,7 +1924,7 @@ export function tabelle(q, ora, vista = {}) {
   }
   return `<h2>${T.bot.title} <small>${T.bot.nActive(q.bot.length)}${q.botInArrivo.length ? T.bot.nComing(q.botInArrivo.length) : ''}</small>${tutte}</h2>
     <div class="bots">${ordinati.map((b) => tabellaBot(b, ora, q, vista)).join('')}${q.botInArrivo.map((nome, i) => previstoHtml(nome, q.bot.length + i)).join('')}</div>
-    ${q.bot.length + q.botInArrivo.length ? '' : `<p class="niente">${T.bot.noBots}</p>`}`
+    ${q.bot.length + q.botInArrivo.length ? '' : `<p class="niente">${q.fonti.cli.ok ? T.bot.noBots : T.bot.noCli}</p>`}`
 }
 
 /**
@@ -1947,6 +1949,7 @@ function menuServer(q) {
  */
 export function panoramica(q, ora, vista = {}) {
   return `<h2>${T.who} <small>${T.panoramica.between(q.coda.diTutti ? '' : `${e(q.coda.bot)}, `)}</small></h2>
+    ${q.fonti.cli.ok && !q.bot.length && !q.botInArrivo.length ? `<p class="niente">${T.panoramica.noBots}</p>` : ''}
     ${diagramma(q, ora, vista)}
     ${recenti(q, ora, vista)}
     ${menuServer(q)}`
@@ -2097,7 +2100,7 @@ function stanzeUfficio(q, ora, vista) {
     const stanzeLista = piene.map((p, i) => `<fieldset class="stanza"><legend><span class="t">${nn(i)} ${e(p.nome)}</span> <span>${plurale(p.tutti, ...T.n.agent)}, ${ramiDellaStanza(p, q)}</span></legend><ul class="scrivanie">${p.agenti.map((a, j) => scrivania(a, ora, j, fotoBot, q, sbx.perAgente.get(a.chiave))).join('')}</ul></fieldset>`)
     if (recinto) stanzeLista.splice(piene.filter(stanzaBot).length, 0, recinto)
     return `${filtri}${modo}
-    <div class="uffici">${stanzeLista.join('') || (conSandbox ? '' : `<p class="niente">${T.ufficio.noAgents}</p>`)}</div>
+    <div class="uffici">${stanzeLista.join('') || (conSandbox ? '' : `<p class="niente">${q.fonti.cli.ok ? T.ufficio.noAgents : T.ufficio.noCli}</p>`)}</div>
     ${vuoteHtml}
     ${comeSiLegge(`${nota} ${T.ufficio.clickDesk}`)}`
   }
@@ -2132,7 +2135,7 @@ function stanzeUfficio(q, ora, vista) {
     // Dopo la stanza dei bot, che resta la prima.
     stanze.splice(stanze.filter(stanzaBot).length, 0, { nome: T.sandbox.room, recinto: true, schede: 0, agenti: dentro, vive: sbx.vive, finite: sbx.finite.slice(0, 2) })
   }
-  if (!stanze.length) return `${filtri}${modo}<p class="niente">${T.ufficio.noAgents}</p>${vuoteHtml}`
+  if (!stanze.length) return `${filtri}${modo}<p class="niente">${q.fonti.cli.ok ? T.ufficio.noAgents : T.ufficio.noCli}</p>${vuoteHtml}`
   const scelto = vista.scelto ? stanze.flatMap((x) => x.agenti.map((a) => ({ a, stanza: x.recinto ? a.casaSua : x.nome }))).find((x) => x.a.chiave === vista.scelto && !x.a.esce && !x.a.ospite) : null
   const dati = { q, ora, fotoBot, entrati: vista.entrati || [], passati: vista.passati || [], scelto: scelto ? scelto.a.chiave : '', prova: vista.prova || '', fuoco: conEsp && contaErrori(q) >= ERRORI_FUOCO, provaFuoco: conEsp && Boolean(vista.provaFuoco), feste: conEsp ? vista.feste || [] : [] }
   return `${filtri}${modo}

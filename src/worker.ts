@@ -16,7 +16,7 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import { apriChat, CASE_BOT, comandiARotazione, dipendenzeVere, dividiPercorso, eseguibileBuono, espandi, FILE_DI_CASA, ID_BOT, ID_CHAT, leggiCliAGiri, leggiFoto, leggiFotoDeiServer, leggiItem, leggiMotore, leggiRegistro, leggiSandbox, leggiSchedeDi, mandaRegola, mandaScelta, memoriaCli, memoriaDeposito, SANDBOX, FORSE, type Dipendenze, type Presa } from './fonti'
 import { botScelteDa, chatDiGruppo, chiaveScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, legamiDa, legamiTra, linguaDiAdesso, linguaPannello, linguaSceltaDa, messaggioScelta, regolePerBot, squadreDi, teamDa, testoAvvisoViolazioni, unisciLegami, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, voceBarra, type FotoBot, type Legame, type ParteCli, type Squadre } from './norma'
 import { falliteNuove, finita, MINUTI_PREDEFINITI, minutiSollecitoDa, sollecita, sollecitiDa, sollecitoDi, statoFalliteDa, testoFallite, testoSollecito, type Solleciti, type StatoFallite } from './promemoria'
-import { CHIAVE_LETTI, lettiDa, nonLetti, type Letti } from '../panel/letti.js'
+import { CHIAVE_LETTI, lettiAlGiro, lettiDa, nonLetti, type Letti } from '../panel/letti.js'
 import { EDIZIONE } from './edizione'
 import { impostazioniDa, NOME, type Impostazioni } from './opzioni'
 import { parole } from './testi'
@@ -347,7 +347,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
 
     // La barra di stato si tocca solo quando cambia; il pannello viene avvisato a ogni giro, così sa
     // sempre quanto sono freschi i dati.
-    await leggiLetti()
+    await partenzaLetti(nuovo)
     await aggiornaBarra(nuovo)
     await avvisaViolazioni(nuovo, imp.avvisi)
     for (const avviso of avvisi) if (avviso) await orca.host.call('notifications.show', avviso).catch((e) => orca.log('avviso: ' + messaggio(e)))
@@ -355,14 +355,30 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     return nuovo
   }
 
-  // I messaggi letti: li scrive il pannello, qui si leggono soltanto (a ogni giro, e appena cambiano).
+  // I messaggi letti: li scrive il pannello, qui si leggono (a ogni giro, e appena cambiano). Il worker scrive solo la
+  // partenza `da`, la prima volta: così conta anche ciò che arriva prima che il pannello venga aperto.
   let letti: Letti | undefined
-  async function leggiLetti(): Promise<void> {
+  let partenza: number | null = null
+  /** Vero se lo storage ha risposto e la partenza non c'è ancora. */
+  async function leggiLetti(): Promise<boolean> {
     try {
-      letti = lettiDa(await orca.storage.get(CHIAVE_LETTI))
+      const salvati = lettiDa(await orca.storage.get(CHIAVE_LETTI))
+      // Un pannello che non aveva ancora visto la partenza può averla riscritta vuota: vale quella già decisa.
+      letti = salvati.da === null && partenza !== null ? { ...salvati, da: partenza } : salvati
+      return salvati.da === null
     } catch {
       // Lo storage non risponde: vale quello che si sapeva.
+      return false
     }
+  }
+
+  /** Installazione nuova: la partenza si decide una volta sola, al primo giro in cui la CLI risponde. */
+  async function partenzaLetti(q: Quadro): Promise<void> {
+    if (!(await leggiLetti()) || !letti || (partenza === null && !q.fonti.cli.ok)) return
+    letti = partenza === null ? lettiAlGiro(q, letti) : letti
+    partenza = letti.da
+    // Se non si scrive, il prossimo giro riprova con la stessa partenza.
+    await orca.storage.set(CHIAVE_LETTI, letti).catch((e) => orca.log('letti: ' + messaggio(e)))
   }
 
   /** La voce nella barra di stato, nella lingua di `linguaWorker`: si riscrive solo se è cambiata. */

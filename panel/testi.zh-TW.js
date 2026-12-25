@@ -442,10 +442,12 @@ export const ZH_TW = {
     title: '機器人在做什麼',
     nActive: (n) => `${n} 個活動中`,
     nComing: (n) => `，${n} 個即將加入`,
-    noBots: '沒有機器人：Orca CLI 沒有列出任何機器人。'
+    noBots: '沒有機器人：Orca CLI 沒有列出任何機器人。',
+    noCli: 'Orca CLI 沒有回應：恢復後，機器人就會回來。'
   },
 
   panoramica: {
+    noBots: '還沒有機器人：先在 Orca 建立一個，它就會出現在這裡。',
     between: (lead) => `在你、${lead.replace(/, $/, '、')}機器人和工作者之間`
   },
 
@@ -565,6 +567,7 @@ export const ZH_TW = {
     onlyProvider: (nome) => `僅 ${nome} ✕`,
     clearProvider: '清除供應商篩選',
     noAgents: '沒有可顯示的代理程式。',
+    noCli: 'Orca CLI 沒有回應：恢復後，代理程式就會回來。',
     emptyRooms: '空房間',
     clickDesk: '點擊一張桌子，Orca 就會跳到那個代理程式。',
     howToShow: '辦公室的顯示方式',
