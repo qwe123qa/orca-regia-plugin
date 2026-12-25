@@ -4103,8 +4103,18 @@ test('the switch of the office faces: on by default, kept in the panel storage, 
   assert.deepEqual([dati[CHIAVE_ESPRESSIONI], visti], [false, [false]])
   assert.equal((await sezioneEspressioni({ storage, cambiate: () => {} } as any)).vedi, false)
   assert.equal((await sezioneEspressioni({ storage: { get: async () => { throw new Error('no') } }, cambiate: () => {} } as any)).vedi, true)
+  // The test fire: a button of the same section, off when the effects are off or it burns already.
+  const dove: string = '../panel/prefs.js'
+  const { conProvaFuoco } = await import(dove)
+  const come = { accese: true, brucia: false }
+  let accesi = 0
+  const conTasto = conProvaFuoco(s.sezione, { stato: () => come, prova: () => void accesi++ })
+  conTasto.premi()
+  assert.equal(accesi, 1)
+  assert.ok(conTasto.disegna().startsWith(s.sezione.disegna()) && /data-pref-tasto="fuoco"[^>]*>Test the fire for 5 seconds</.test(conTasto.disegna()) && !/<button[^>]* disabled/.test(conTasto.disegna()))
+  for (const o of [{ accese: false, brucia: false }, { accese: true, brucia: true }]) assert.ok(/<button[^>]* disabled/.test(conProvaFuoco(s.sezione, { stato: () => o, prova: () => {} }).disegna()))
   const css = readFileSync(new URL('../panel/regia.css', import.meta.url), 'utf8')
-  for (const nome of ['ronfa', 'fuma', 'fotogramma', 'bagliore', 'fumata', 'favilla', 'sale', 'vampa', 'slancio', 'peso', 'spegne', 'raffredda', 'brilla', 'brilla-poi']) {
+  for (const nome of ['ronfa', 'fuma', 'scorre', 'bagliore', 'fumata', 'sale', 'vampa', 'slancio', 'peso', 'spegne', 'raffredda', 'brilla', 'brilla-poi']) {
     const corpo = new RegExp(`@keyframes ${nome} \\{(.*)\\}\\n`).exec(css)![1]
     assert.deepEqual([...corpo.matchAll(/([a-z-]+):/g)].map((m) => m[1]).filter((p) => !['transform', 'translate', 'opacity'].includes(p)), [])
   }
@@ -4138,7 +4148,7 @@ test('fireworks: once when an open item is done, never for what was done before 
 
 test('fireworks go off in the room of the project, or on the bot when no room matches; fire from three errors on; both follow the switch', async () => {
   const V = await import('../panel/viste.js')
-  const { centriFesta, fiamme } = await import('../panel/effetti.js')
+  const { centriFesta, fiamme, quadretti } = await import('../panel/effetti.js')
   const base = quadroDi(cliDiUnBot({ schede: [progetto([])] }))
   const con = (errori: number) => ({ ...base, bot: base.bot.map((b: any) => ({ ...b, figli: [] })), progetti: [
     { nome: 'Bots', schede: [], agenti: [omino('Uno', 'fermo', NOW, { bot: true, terminale: null })] },
@@ -4149,15 +4159,21 @@ test('fireworks go off in the room of the project, or on the bot when no room ma
   const due = V.ufficio(con(2), NOW, {}), tre = V.ufficio(con(3), NOW, {})
   assert.deepEqual([V.contaErrori(con(2)), V.contaErrori(con(3))], [2, 3])
   assert.equal(quante(due, 'fiamma'), 0)
-  // Two cuts of the map, one room each (the one with the errors), six frames of fire a room.
-  assert.deepEqual([quante(tre, 'incendio'), quante(tre, 'fiamma'), quante(due, 'incendio')], [2, 12, 0])
+  // Two cuts of the map, one room each (the one with the errors), one strip of flames and one of sparks a room.
+  assert.deepEqual([quante(tre, 'incendio'), quante(tre, 'fiamma'), quante(tre, 'faville'), quante(due, 'incendio')], [2, 2, 2, 0])
   // The more errors in a room, the bigger its fire; the same picture gives the same fire, and the pieces have a limit.
   const stanzaCon = (n: number) => ({ x: 8, y: 8, w: 168, h: 220, posti: Array.from({ length: 6 }, (_, i) => ({ x: 20 + (i % 2) * 50, y: 30 + Math.floor(i / 2) * 60, lato: 28, seduto: true, a: { stato: i < n ? 'errore' : 'fermo' } })) })
   const roghi = [1, 2, 3, 6].map((n) => fiamme(stanzaCon(n)))
-  const cima = (h: string) => { const f = h.split('class="fiamma')[1], alta = Number(/viewBox="0 0 \d+ (\d+)"/.exec(f)![1]); return alta - Math.min(...[...f.matchAll(/M([\d]+) (\d+)h/g)].filter((m) => Number(m[1]) > 12 && Number(m[1]) < 44).map((m) => Number(m[2]))) }
-  assert.ok(cima(roghi[0]) < cima(roghi[1]) && cima(roghi[1]) < cima(roghi[2]))
-  assert.deepEqual(roghi.map((h) => quante(h, 'favilla')), [5, 9, 14, 14])
-  assert.ok(roghi.every((h) => h.split('<i ').length - 1 <= 28) && roghi[3] === roghi[2] && fiamme(stanzaCon(2)) === roghi[1])
+  // How many cells of the middle are on fire: more with every step, up to three errors.
+  const accesi = [1, 2, 3, 6].map((n) => { const { col, giro, celle } = quadretti(stanzaCon(n)); return celle.filter((v: number, k: number) => v && k % col > 6 && k % col < col - 6 && giro).length })
+  assert.ok(accesi[0] < accesi[1] && accesi[1] < accesi[2] && accesi[2] === accesi[3])
+  // Six moving pieces whatever the size, and little markup: the pixels are painted on the canvas, not written in the page.
+  const pezzi = (h: string) => ['bagliore', 'cornice', 'fumata', 'canvas data-striscia'].reduce((n, c) => n + h.split(c).length - 1, 0)
+  assert.ok(roghi.every((h) => pezzi(h) === 6 && h.length < 3000) && fiamme(stanzaCon(2)) === roghi[1])
+  // The test fire takes every room at its biggest, with no error at all, and follows the switch.
+  const prova = V.ufficio(con(0), NOW, { provaFuoco: true })
+  assert.equal(quante(prova, 'incendio l3'), 6)
+  assert.ok(!V.ufficio(con(0), NOW, {}).includes('incendio') && !V.ufficio(con(0), NOW, { provaFuoco: true, espressioni: false }).includes('incendio'))
   assert.deepEqual([...tre.matchAll(/class="stanza-m[^"]*brucia" data-stanza="([^"]+)"/g)].map((m: any) => m[1]), ['shop', 'shop'])
   // Who works in the burning room keeps typing, and nothing changes place.
   assert.equal(quante(tre, 'batte-v'), 12)
@@ -4182,10 +4198,11 @@ test('fireworks go off in the room of the project, or on the bot when no room ma
     const dentro = (st: any, x: number, y: number) => x > st.x && x < st.x + st.w && y > st.y && y < st.y + st.h
     const shop = stanze.find((x: any) => x.nome === 'shop'), bots = stanze.find((x: any) => x.nome === 'Bots')
     for (const st of stanze) {
-      const h = fiamme(st), [, col, righe] = /class="fiamma a0".*?viewBox="0 0 (\d+) (\d+)"/.exec(h)!.map(Number), l = (st.w - 2) / col
-      for (const m of h.matchAll(/M(\d+) (\d+)h(\d+)v1/g)) {
-        const [x, y, n] = [m[1], m[2], m[3]].map(Number), x1 = st.x + 1 + x * l, y1 = st.y + st.h - 1 - (righe - y) * 3
-        assert.ok(y1 >= st.y + 16 && st.posti.every((p: any) => x1 >= p.x + p.lato || x1 + n * l <= p.x || y1 >= p.y + p.lato + (p.seduto ? 12 : 0) || y1 + 3 <= p.y))
+      const { col, righe, giro, celle } = quadretti(st), l = (st.w - 2) / col
+      for (let k = 0; k < celle.length; k++) {
+        if (!celle[k]) continue
+        const x1 = st.x + 1 + (k % col) * l, y1 = st.y + st.h - 1 - (righe - Math.floor(k / (col * giro))) * 3
+        assert.ok(y1 >= st.y + 16 && st.posti.every((p: any) => x1 >= p.x + p.lato || x1 + l <= p.x || y1 >= p.y + p.lato + (p.seduto ? 12 : 0) || y1 + 3 <= p.y))
       }
     }
     // The whole burst (40 wide) stays on the map, and the three are apart from each other.

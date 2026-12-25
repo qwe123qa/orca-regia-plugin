@@ -8,6 +8,7 @@
 //     id: 'colori',                      // unico; il riquadro lo mette in `data-sezione`
 //     disegna: () => '<fieldset class="pref">…</fieldset>',  // l'HTML, ridisegnato a ogni apertura e dopo un cambio
 //     cambia: (el) => true               // un input della sezione è cambiato: true per ridisegnare il riquadro
+//     premi: () => {}                    // un tasto della sezione (`data-pref-tasto`) è stato premuto
 //   }
 // `cambia` riceve solo gli eventi `change` nati dentro la sua sezione. Dopo il ridisegno il focus torna sull'input
 // equivalente (stesso `data-pref` e, per un radio, stesso `value`; o stesso `id`, o stesso `name`); anche dopo
@@ -35,6 +36,17 @@ export function riquadroPrefs(sezioni) {
 const MINUTI = [10, 30, 60, 0]
 export const sezioneSollecito = (scelti, t) =>
   `<fieldset class="pref"><legend class="pref-t">${t.label}</legend><div class="pref-colori" role="radiogroup" aria-label="${t.label}">${MINUTI.map((m) => `<label class="pref-r"><input type="radio" name="pref-sollecito" value="${m}"${m === scelti ? ' checked' : ''} data-pref="sollecito"><span>${m ? t.minutes(m) : t.off}</span></label>`).join('')}</div><p class="pref-n">${t.hint}</p></fieldset>`
+
+/** La sezione «office» col tasto che dà fuoco alle stanze per prova. `stato()`: gli effetti sono accesi, e se brucia già; `prova()`: accende. */
+export function conProvaFuoco({ disegna }, { stato, prova }) {
+  return {
+    disegna: () => {
+      const { accese, brucia } = stato(), t = T.espressioni
+      return `${disegna()}<button type="button" class="pref-tasto" data-pref-tasto="fuoco" data-pref="prova-fuoco"${accese && !brucia ? '' : ' disabled'}>${brucia ? t.fireOn : t.tryFire}</button><p class="pref-n">${accese ? t.tryFireHint : t.tryFireOff}</p>`
+    },
+    premi: () => prova()
+  }
+}
 
 /** Come ritrovare, dopo il ridisegno, l'input appena cambiato. Vuoto: non si ritrova. */
 const cssEsc = (x) => (globalThis.CSS?.escape ? CSS.escape(x) : String(x).replace(/["\\]/g, '\\$&'))
@@ -82,7 +94,11 @@ export function montaPrefs({ tasto, riquadro, sezioni }) {
     riquadro.hidden = !apri
     tasto.setAttribute('aria-expanded', String(apri))
   })
-  riquadro.addEventListener('click', (evento) => evento.stopPropagation())
+  riquadro.addEventListener('click', (evento) => {
+    evento.stopPropagation()
+    const premuto = evento.target instanceof Element ? evento.target.closest('[data-pref-tasto]') : null
+    if (premuto) sezioni.find((s) => s.id === premuto.closest('[data-sezione]')?.dataset.sezione)?.premi?.(premuto)
+  })
   riquadro.addEventListener('change', (evento) => {
     const el = evento.target
     if (!(el instanceof HTMLElement)) return

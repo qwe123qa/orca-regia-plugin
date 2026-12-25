@@ -2134,7 +2134,7 @@ function stanzeUfficio(q, ora, vista) {
   }
   if (!stanze.length) return `${filtri}${modo}<p class="niente">${T.ufficio.noAgents}</p>${vuoteHtml}`
   const scelto = vista.scelto ? stanze.flatMap((x) => x.agenti.map((a) => ({ a, stanza: x.recinto ? a.casaSua : x.nome }))).find((x) => x.a.chiave === vista.scelto && !x.a.esce && !x.a.ospite) : null
-  const dati = { q, ora, fotoBot, entrati: vista.entrati || [], passati: vista.passati || [], scelto: scelto ? scelto.a.chiave : '', prova: vista.prova || '', fuoco: conEsp && contaErrori(q) >= ERRORI_FUOCO, feste: conEsp ? vista.feste || [] : [] }
+  const dati = { q, ora, fotoBot, entrati: vista.entrati || [], passati: vista.passati || [], scelto: scelto ? scelto.a.chiave : '', prova: vista.prova || '', fuoco: conEsp && contaErrori(q) >= ERRORI_FUOCO, provaFuoco: conEsp && Boolean(vista.provaFuoco), feste: conEsp ? vista.feste || [] : [] }
   return `${filtri}${modo}
     <figure class="mappa">${mappa(stanze, false, dati)}${mappa(stanze, true, dati)}</figure>
     <div class="legenda mappa-legenda">
@@ -2308,7 +2308,8 @@ function mappa(stanze, largo, dati) {
     const x = da[0] + ((a[0] - da[0]) / l) * bordo, y = da[1] + ((a[1] - da[1]) / l) * bordo
     return `<i class="pezzo impulso-v ${tono}" data-g="x:${r(x)} y:${r(y)} l:${r(l - 2 * bordo)} a:${r((Math.atan2(a[1] - da[1], a[0] - da[0]) * 180) / Math.PI)}"><i class="punto"></i></i>`
   }).join('')
-  const brucia = (st) => dati.fuoco && !st.recinto && st.posti.some((p) => p.a.stato === 'errore' && !p.a.esce)
+  // Il fuoco di prova (le preferenze) prende tutte le stanze, al massimo; se no brucia chi ha un errore.
+  const brucia = (st) => !st.recinto && (dati.provaFuoco || (dati.fuoco && st.posti.some((p) => p.a.stato === 'errore' && !p.a.esce)))
   const stanza = (st, n) => {
     if (st.recinto) return recinto(st)
     // La stanza recintata non ha un numero: le altre si contano come se non ci fosse.
@@ -2328,7 +2329,7 @@ function mappa(stanze, largo, dati) {
   const tutti = pi.stanze.flatMap((st) => st.posti.map((p) => avatar(p, st, id, dati)))
   const vivi = pi.stanze.flatMap((st) => st.posti.map((p) => avatarVivo(p, dati))).join('')
   const quanti = pi.stanze.reduce((n, st) => n + st.posti.filter((p) => !p.a.esce).length, 0)
-  return `<svg class="${largo ? 'largo' : 'stretto'}" viewBox="0 0 ${pi.W} ${pi.H}" role="group" aria-label="${e(T.ufficio.mapAria(plurale(pi.stanze.length, ...T.n.room), plurale(quanti, ...T.n.agent)))}"><defs><pattern id="pav-${id}" width="8" height="8" patternUnits="userSpaceOnUse"><rect class="punto-p" x="3.5" y="3.5" width="1" height="1"/></pattern></defs>${pi.stanze.map(stanza).join('')}${impulsi}${tutti.join('')}</svg><div class="strato sopra ${largo ? 'largo' : 'stretto'}" data-g="w:${pi.W}" aria-hidden="true"><div class="effetti">${pi.stanze.filter(brucia).map(fiamme).join('')}</div><div class="effetti">${dati.feste.map((f) => fuochi(f, pi.stanze)).join('')}</div>${luci}${vivi}</div>`
+  return `<svg class="${largo ? 'largo' : 'stretto'}" viewBox="0 0 ${pi.W} ${pi.H}" role="group" aria-label="${e(T.ufficio.mapAria(plurale(pi.stanze.length, ...T.n.room), plurale(quanti, ...T.n.agent)))}"><defs><pattern id="pav-${id}" width="8" height="8" patternUnits="userSpaceOnUse"><rect class="punto-p" x="3.5" y="3.5" width="1" height="1"/></pattern></defs>${pi.stanze.map(stanza).join('')}${impulsi}${tutti.join('')}</svg><div class="strato sopra ${largo ? 'largo' : 'stretto'}" data-g="w:${pi.W}" aria-hidden="true"><div class="effetti">${pi.stanze.filter(brucia).map((st) => fiamme(st, dati.provaFuoco ? 3 : undefined)).join('')}</div><div class="effetti">${dati.feste.map((f) => fuochi(f, pi.stanze)).join('')}</div>${luci}${vivi}</div>`
 }
 
 /** La scheda dell'avatar scelto: chi è, cosa sta facendo, le sue statistiche, e il tasto per andare da lui. */

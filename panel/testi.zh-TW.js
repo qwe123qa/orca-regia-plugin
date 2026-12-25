@@ -548,7 +548,11 @@ export const ZH_TW = {
     legend: { asleep: '打瞌睡：等你太久', smoking: '冒煙：錯誤' },
     help: (n) => `等你超過 ${n} 分鐘的會打瞌睡；出錯的頭上會冒煙，直到錯誤消失。項目完成時，所屬的房間會放煙火；同時有 3 個以上錯誤時，有錯誤的房間會著火。`,
     prefsHead: '辦公室',
-    show: '辦公室表情與動作'
+    show: '辦公室表情與動作',
+    tryFire: '試燒 5 秒',
+    fireOn: '燃燒中…',
+    tryFireHint: '會切到辦公室，放一次最大的火。只影響畫面，不改資料也不發通知。',
+    tryFireOff: '要先開啟「辦公室表情與動作」。'
   },
   ufficio: {
     workingFor: (d) => `工作中 · ${d}`,

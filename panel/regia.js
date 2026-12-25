@@ -6,11 +6,11 @@ import { T } from './testi.js'
 import { avviaColori, sezioneColori } from './colors.js'
 import { sezioneModelli, PREF_MODELLI } from './models.js'
 import { cassetto } from './cassetto.js'
-import { FESTA_ASPETTA_MS, FESTA_MS, finiti } from './effetti.js'
+import { dipingi, FESTA_ASPETTA_MS, FESTA_MS, finiti, PROVA_FUOCO_MS } from './effetti.js'
 import { sezioneEspressioni } from './espressioni.js'
 import * as TODO from './todo.js'
 import { montaTrascina } from './trascina.js'
-import { montaPrefs, sezioneSollecito } from './prefs.js'
+import { montaPrefs, conProvaFuoco, sezioneSollecito } from './prefs.js'
 import { avviaLingua, sezioneLingua } from './lingua.js'
 
 const api = globalThis.orca
@@ -72,6 +72,17 @@ function accendiFeste() {
   if (fermo || !espressioni || !pronte.length) return
   feste.inFesta = pronte
   setTimeout(() => { feste.inFesta = []; disegna() }, FESTA_MS + 100)
+}
+// Il fuoco di prova: cinque secondi sulla mappa dell'Office, poi si spegne da sé. Solo a schermo: niente dati, niente avvisi.
+let timerProva = 0
+function provaFuoco() {
+  if (timerProva || !espressioni) return
+  timerProva = setTimeout(() => { timerProva = 0; disegna(); prefs?.ridisegna() }, PROVA_FUOCO_MS)
+  vista = 'ufficio'
+  scelte.lista = false
+  prefs?.chiudi()
+  disegna()
+  document.querySelector('.mappa')?.scrollIntoView({ block: 'nearest' })
 }
 let timerMosse = 0
 const ultimo = { vista: '', fonti: '', schede: '', piede: '', prova: '' }
@@ -137,6 +148,7 @@ function metti(el, html, chiave) {
   for (const f of el.querySelectorAll('[data-foto]')) if (rotte.has(sorgente(f))) f.classList.add('rotta')
   vesti(el)
   misura(el)
+  if (chiave === 'vista') dipingi(el)
 }
 
 /**
@@ -242,7 +254,7 @@ function disegnaQuadro(quadro, ora) {
   metti($('scr'), V.piede(quadro, ora, letti?.valore), 'piede')
   const q = { ...senzaGuaste(quadro), prefModelli }
   if (vista === 'ufficio' && !scelte.lista && !document.hidden) accendiFeste()
-  metti($('vista'), VISTE[vista](q, ora, { ...scelte, todo: todo?.valore ?? [], letti: letti?.valore, nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()], espressioni, feste: feste.inFesta }), 'vista')
+  metti($('vista'), VISTE[vista](q, ora, { ...scelte, todo: todo?.valore ?? [], letti: letti?.valore, nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()], espressioni, feste: feste.inFesta, provaFuoco: Boolean(timerProva) }), 'vista')
   // Un menu già toccato non segue più l'attributo `selected`: gli si dice qual è la chat scelta.
   for (const menu of document.querySelectorAll('[data-todo-chat]')) if (menu.value !== menu.dataset.sceltaDi) menu.value = menu.dataset.sceltaDi
   // La scheda della prova scelta sta sotto ogni vista: dal vivo finché gira, col registro quando è finita.
@@ -1063,6 +1075,7 @@ const sollecitoPref = {
 // La sezione «office»: le espressioni degli avatar sulla mappa.
 const sezEspressioni = await sezioneEspressioni({ storage: api.storage, cambiate: (v, daFuori) => { espressioni = v; disegna(); if (daFuori) prefs?.ridisegna() } })
 espressioni = sezEspressioni.vedi
+Object.assign(sezEspressioni.sezione, conProvaFuoco(sezEspressioni.sezione, { stato: () => ({ accese: espressioni, brucia: Boolean(timerProva) }), prova: provaFuoco }))
 todo = await cassetto({ storage: api.storage, chiave: TODO.CHIAVE_TODO, pulisci: TODO.todoDa, cambiate: () => disegna() })
 letti = await cassetto({ storage: api.storage, chiave: V.CHIAVE_LETTI, pulisci: V.lettiDa, cambiate: () => disegna() })
 // Gli item fissati delle versioni di prima: non si leggono più, e si buttano.

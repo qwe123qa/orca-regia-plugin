@@ -569,7 +569,11 @@ const TESTI = {
     legend: { asleep: 'Zzz: waiting on you for too long', smoking: 'smoke: error' },
     help: (n) => `Who has waited on you for more than ${n} minutes dozes off; who has an error smokes until it is gone. An item that closes as done sets off fireworks in its room; with 3 errors or more at once, the rooms that have one catch fire.`,
     prefsHead: 'Office',
-    show: 'Office expressions and effects'
+    show: 'Office expressions and effects',
+    tryFire: 'Test the fire for 5 seconds',
+    fireOn: 'Burning…',
+    tryFireHint: 'Opens the office and shows the biggest fire. Only on screen: nothing is changed or sent.',
+    tryFireOff: 'Turn on the office expressions and effects first.'
   },
   ufficio: {
     workingFor: (d) => `working · ${d}`,

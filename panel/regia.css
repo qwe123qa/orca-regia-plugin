@@ -712,27 +712,27 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
    secondi e poi spariscono. Senza animazioni l'incendio resta fermo e intero, e i fuochi non si vedono. */
 .stanza-m.brucia .muro { stroke: var(--rosso); }
 .brace { fill: var(--rosso); opacity: 0.09; }
-/* L'incendio non esce dalla sua stanza, se non un filo di fumo nello spazio sopra il muro. Il fuoco è un giro di fotogrammi
-   che si danno il cambio (opacity); luce, fumo e faville si muovono con transform e opacity. */
-.incendio { position: absolute; left: calc(var(--x) * var(--u)); top: calc((var(--y) - 6) * var(--u)); width: calc(var(--lw) * var(--u)); height: calc((var(--lh) + 6) * var(--u)); overflow: clip; --fumo: #7d8582; --velo: 0.24; }
+/* L'incendio non esce dalla sua stanza, se non un filo di fumo nello spazio sopra il muro. Sei pezzi si muovono, solo con
+   transform e opacity: la luce e la cornice, due veli di fumo, e due tele coi fotogrammi in fila che scorrono a scatti,
+   dieci al secondo. */
+.incendio { position: absolute; left: calc(var(--x) * var(--u)); top: calc((var(--y) - 6) * var(--u)); width: calc(var(--lw) * var(--u)); height: calc((var(--lh) + 6) * var(--u)); overflow: clip; --fumo: #7d8582; --velo: 0.3; }
 .incendio.l1 { --forza: 0.5; } .incendio.l2 { --forza: 0.75; } .incendio.l3 { --forza: 1; }
-html.light .incendio { --fumo: #4b4f4e; --velo: 0.22; }
-.incendio > i { position: absolute; }
-.incendio .bagliore { inset: calc(6 * var(--u)) 0 0; background: linear-gradient(0deg, rgb(255 90 20 / 0.4), rgb(255 60 30 / 0.2) 55%, rgb(230 40 30 / 0.15)); opacity: calc(0.8 * var(--forza)); animation: bagliore 1.3s ease-in-out infinite; }
-.incendio .cornice { inset: calc(6 * var(--u)) 0 0; border: calc(1.6 * var(--u)) solid #ff6a24; box-shadow: inset 0 0 calc(12 * var(--u)) rgb(255 80 20 / 0.75); opacity: calc(0.9 * var(--forza)); animation: bagliore 0.7s ease-in-out infinite; }
-.incendio .fiamma { left: calc(1 * var(--u)); right: calc(1 * var(--u)); bottom: calc(1 * var(--u)); height: calc(var(--lh) * var(--u)); opacity: 0; animation: fotogramma 0.54s step-end infinite; }
-.incendio .a0 { opacity: 1; } .incendio .a1 { animation-delay: -0.45s; } .incendio .a2 { animation-delay: -0.36s; } .incendio .a3 { animation-delay: -0.27s; } .incendio .a4 { animation-delay: -0.18s; } .incendio .a5 { animation-delay: -0.09s; }
-.incendio svg { display: block; width: 100%; height: 100%; }
-.fiamma path { shape-rendering: crispEdges; } .fiamma .k0 { fill: #c92a14; } .fiamma .k1 { fill: #f4581c; } .fiamma .k2 { fill: #ff9d1f; } .fiamma .k3 { fill: #ffe04f; }
-.incendio .fumata { left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--lw) * var(--u)); height: calc(var(--lh) * var(--u)); opacity: var(--velo); animation: fumata 4.2s linear calc(var(--via) * 1s) infinite; }
+html.light .incendio { --fumo: #4b4f4e; --velo: 0.27; }
+.incendio > i { position: absolute; inset: calc(6 * var(--u)) 0 0; }
+.incendio .bagliore { background: linear-gradient(0deg, rgb(255 90 20 / 0.4), rgb(255 60 30 / 0.2) 55%, rgb(230 40 30 / 0.15)); opacity: calc(0.8 * var(--forza)); animation: bagliore 1.3s ease-in-out infinite; }
+.incendio .cornice { border: calc(1.6 * var(--u)) solid #ff6a24; box-shadow: inset 0 0 calc(12 * var(--u)) rgb(255 80 20 / 0.75); opacity: calc(0.9 * var(--forza)); animation: bagliore 0.7s ease-in-out infinite; }
+.incendio .fiamma, .incendio .faville { overflow: clip; }
+.incendio .fiamma { inset: auto calc(1 * var(--u)) calc(1 * var(--u)); height: calc(var(--lh) * var(--u)); }
+.incendio canvas { position: absolute; left: 0; top: 0; height: 100%; image-rendering: pixelated; animation: scorre 0.6s steps(6) infinite; }
+.incendio .fiamma canvas { width: 600%; } .incendio .faville canvas { width: 2400%; animation-duration: 2.4s; animation-timing-function: steps(24); }
+.pref-tasto { justify-self: start; font: inherit; color: var(--menta); background: none; border: 1px solid var(--menta2); padding: 4px 10px; cursor: pointer; }
+.pref-tasto:hover:not(:disabled), .pref-tasto:focus-visible { background: var(--menta2); color: var(--bg); } .pref-tasto:disabled { opacity: 0.5; cursor: default; }
+.incendio svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.incendio .fumata { opacity: var(--velo); animation: fumata 4.2s linear infinite; } .incendio .v1 { animation-delay: -2.1s; }
 .fumata path { fill: var(--fumo); shape-rendering: crispEdges; }
-.incendio .favilla { left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(2 * var(--u)); height: calc(2 * var(--u)); background: #ff8a1f; animation: favilla calc(var(--dura) * 1s) linear calc(var(--via) * 1s) infinite; }
-.incendio .grossa { width: calc(3 * var(--u)); height: calc(3 * var(--u)); background: #ffc93c; }
-html.light .incendio .favilla { background: #e8480c; } html.light .incendio .grossa { background: #f08a00; }
-@keyframes fotogramma { 0% { opacity: 1; } 16.667%, 100% { opacity: 0; } }
+@keyframes scorre { to { transform: translateX(-100%); } }
 @keyframes bagliore { 0%, 100% { opacity: calc(0.95 * var(--forza)); } 22% { opacity: calc(0.45 * var(--forza)); } 40% { opacity: calc(0.85 * var(--forza)); } 68% { opacity: calc(0.35 * var(--forza)); } }
-@keyframes fumata { 0% { opacity: 0; transform: translateY(calc(var(--su) * var(--u))) scale(0.6); } 25%, 65% { opacity: var(--velo); } 100% { opacity: 0; transform: translateY(calc(-26 * var(--u))) scale(1.25); } }
-@keyframes favilla { 0% { opacity: 0; transform: none; } 8%, 55% { opacity: 1; } 75% { opacity: 0.4; } 100% { opacity: 0; transform: translate(calc(var(--dx) * var(--u)), calc(-1 * var(--su) * var(--u))); } }
+@keyframes fumata { 0% { opacity: 0; transform: translateY(calc(var(--su) * var(--u))); } 25%, 65% { opacity: var(--velo); } 100% { opacity: 0; transform: translateY(calc(-26 * var(--u))); } }
 .strato .scoppio { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); }
 /* I fuochi escono dalla stanza ma non dalla mappa. */
 .strato > .effetti:has(> .scoppio) { position: absolute; inset: 0; overflow: clip; }
