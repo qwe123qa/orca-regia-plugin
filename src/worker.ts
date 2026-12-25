@@ -28,6 +28,10 @@ const COMANDO = EDIZIONE.comando ?? 'show'
 /** Le impostazioni del manifest, per chiave. */
 const CHIAVI: readonly string[] = EDIZIONE.chiavi ?? ['queueBot', 'titleFormat', 'laneOrder', 'animations', 'refreshSeconds', 'notifications', 'expectedBots', 'stateFile', 'orcaCli']
 const PRIMO_GIRO_MS = 1500
+/** Quanto dura al massimo il turno di un pannello per scrivere (`regia.turno`). */
+const TURNO_MS = 5000
+/** Quanti item dà `bot item list` in una pagina. */
+const PAGINA_ITEM = 50
 /**
  * La pausa dalla fine di un giro sulla CLI al successivo. In ogni giro ci sono sempre la coda dell'orchestratore, gli stati
  * degli agenti e la posta; il resto (item, lavori e chat degli altri bot, automazioni) va a rotazione, e
@@ -129,6 +133,8 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   let cli: { parte: ParteCli | null; quando: number | null; errore: string | null } = { parte: null, quando: null, errore: null }
   // I bot di cui nell'ultimo giro sulla CLI si sono letti davvero gli item.
   let itemLetti = new Set<string>()
+  // Tra questi, quelli il cui elenco sta tutto in una pagina: se ce n'è un'altra, un item che manca può essere lì.
+  let itemInteri: string[] = []
   let schedeApi: { id: string; path: string; host: string | null }[] = []
   const daApi = (w: any): { id: string; path: string; host: string | null } => ({ id: String(w.id), path: String(w.path), host: typeof w.hostId === 'string' ? w.hostId : null })
   let workspaces: any[] | null = null
@@ -266,6 +272,10 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
         const orchestratore = quadro?.coda.presente && !quadro.coda.diTutti ? quadro.bot.find((b) => b.nome === quadro?.coda.bot)?.id : undefined
         const grezza = await leggiCliAGiri(dip, imp.orca, memoria, { tutto, quanti, prioritario: orchestratore ?? imp.codaBot, tuttiGliItem: !imp.codaBot, server: server?.via, sforzi: await etichetteInVista(tutto) })
         itemLetti = new Set(grezza.letti)
+        itemInteri = [...itemLetti].filter((id) => {
+          const pagina = grezza.perBot[id]?.item
+          return Array.isArray(pagina?.items) && pagina.items.length < PAGINA_ITEM && !pagina.nextCursor
+        })
         cli = { parte: normaCli(grezza, dip.casa), quando: adesso, errore: null }
       } catch (e) {
         cli = { ...cli, errore: messaggio(e) }
@@ -340,6 +350,8 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     if (server) nuovo.serverScelto = server
     const scelta = await caricaLingua()
     if (scelta) nuovo.linguaScelta = scelta
+    // Di quali bot gli item si sono letti tutti nell'ultimo giro sulla CLI: per gli altri una voce che manca non è uscita.
+    if (cli.parte && !cli.errore && !cli.parte.parziale) Object.assign(nuovo, { itemLetti: [...itemInteri] })
     nuovo.scelte = await scelteDel(nuovo, conCli && !cli.errore && !cli.parte?.parziale && codaLetta(nuovo, imp), adesso)
     // Quanto è durato un giro sulla CLI: resta finché un altro giro sulla CLI non dice diverso (un giro senza CLI è istantaneo).
     if (conCli) durataCli = Math.max(0, dip.adesso() - adesso)
@@ -1338,6 +1350,36 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     return nonTrovato
   }
 
+  // Il turno per scrivere: lo storage non ha una scrittura «solo se è ancora com'era», e con due pannelli aperti l'uno potrebbe
+  // coprire l'altro. Si dà a uno alla volta, e scade da solo se chi l'ha preso sparisce. Per cosa serva, qui non si sa.
+  type InAttesa = { id: string; dai: (x: { dato: boolean }) => void }
+  const inAttesa: InAttesa[] = []
+  let turnoDi: { id: string; scade: ReturnType<typeof setTimeout> } | null = null
+  const avanti = (): void => {
+    const p = turnoDi ? undefined : inAttesa.shift()
+    if (!p) return
+    turnoDi = { id: p.id, scade: setTimeout(() => lasciaTurno(p.id), TURNO_MS) }
+    p.dai({ dato: true })
+  }
+  const lasciaTurno = (id: string): void => {
+    const i = inAttesa.findIndex((x) => x.id === id)
+    if (i >= 0) inAttesa.splice(i, 1)[0].dai({ dato: false })
+    if (turnoDi?.id !== id) return
+    clearTimeout(turnoDi.scade)
+    turnoDi = null
+    avanti()
+  }
+  ;(orca.panels as any).handle('regia.turno', (chiesta: any) => {
+    const id = typeof chiesta?.id === 'string' ? chiesta.id.slice(0, 60) : ''
+    if (!id || chiesta.lascia === true || inAttesa.length >= 50) {
+      if (id) lasciaTurno(id)
+      return { dato: false }
+    }
+    return new Promise<{ dato: boolean }>((dai) => {
+      inAttesa.push({ id, dai })
+      avanti()
+    })
+  })
   orca.panels.handle('regia.quadro', async () => {
     visto()
     return quadro ?? (await aggiorna())

@@ -1,5 +1,6 @@
 // Le cose da fare: un elenco di chi usa il pannello, ognuna col collegamento alla chat di cui parla. Sta solo nello storage del
 // plugin: il pannello lo legge e lo scrive da sé, il worker non lo vede, non finisce nei log e non arriva a nessun bot.
+// Gli item previsti (planned) ci entrano da soli: li mette il pannello (`prossimoGiro`), un pannello alla volta (`conTurno`).
 import { T } from './testi.js'
 import { azApri, chatDi, e, fa, giornoOra, nomeBreve, titoloPulito } from './viste.js'
 
@@ -10,18 +11,19 @@ const testo = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '')
 const pulito = (x) => testo(x, MASSIMO_TESTO).replace(/\s+/g, ' ').trim()
 /** Quello che c'è nello storage, ridotto a voci buone. */
 export const todoDa = (x) => (Array.isArray(x) ? x : []).filter((v) => v && typeof v === 'object' && typeof v.id === 'string' && v.id && pulito(v.testo)).slice(0, MASSIME)
-  .map((v) => ({ id: v.id.slice(0, 60), testo: pulito(v.testo), nata: typeof v.nata === 'number' ? v.nata : 0, fatta: typeof v.fatta === 'number' ? v.fatta : null, chat: v.chat && typeof v.chat === 'object' && typeof v.chat.id === 'string' && v.chat.id ? { id: v.chat.id.slice(0, 120), bot: testo(v.chat.bot, 120), nome: testo(v.chat.nome, 80), titolo: testo(v.chat.titolo, 120) } : null }))
+  .map((v) => ({ id: v.id.slice(0, 60), testo: pulito(v.testo), nata: typeof v.nata === 'number' ? v.nata : 0, fatta: typeof v.fatta === 'number' ? v.fatta : null, chat: v.chat && typeof v.chat === 'object' && typeof v.chat.id === 'string' && v.chat.id ? { id: v.chat.id.slice(0, 120), bot: testo(v.chat.bot, 120), nome: testo(v.chat.nome, 80), titolo: testo(v.chat.titolo, 120) } : null, ...(typeof v.item === 'string' && v.item ? { item: v.item.slice(0, 200) } : {}), ...(v.auto === true && typeof v.item === 'string' && v.item ? { auto: true } : {}) }))
 
 export const daFare = (lista) => lista.filter((v) => v.fatta === null)
 export const fatte = (lista) => lista.filter((v) => v.fatta !== null).sort((x, y) => y.fatta - x.fatta)
 
 // ---------- le modifiche: da una lista alla prossima, la stessa se non cambia niente ----------
-export const aggiungi = (lista, { id, testo: t, chat = null }, ora) => (pulito(t) && lista.length < MASSIME ? [...lista, { id, testo: pulito(t), nata: ora, fatta: null, chat }] : lista)
+export const aggiungi = (lista, { id, testo: t, chat = null, item = '', auto = false }, ora) => (pulito(t) && lista.length < MASSIME ? [...lista, { id, testo: pulito(t), nata: ora, fatta: null, chat, ...(item ? { item } : {}), ...(item && auto ? { auto: true } : {}) }] : lista)
 export const riscrivi = (lista, id, t) => (pulito(t) && lista.some((v) => v.id === id && v.testo !== pulito(t)) ? lista.map((v) => (v.id === id ? { ...v, testo: pulito(t) } : v)) : lista)
 /** Un altro collegamento per una voce (null: nessuno). La stessa chat: il collegamento resta com'è. */
 export const ricollega = (lista, id, chat) => (lista.some((v) => v.id === id && (v.chat?.id ?? '') !== (chat?.id ?? '')) ? lista.map((v) => (v.id === id ? { ...v, chat } : v)) : lista)
 export const togli = (lista, id) => (lista.some((v) => v.id === id) ? lista.filter((v) => v.id !== id) : lista)
-export const spunta = (lista, id, ora) => (lista.some((v) => v.id === id) ? lista.map((v) => (v.id === id ? { ...v, fatta: v.fatta === null ? ora : null } : v)) : lista)
+/** Fatta (`fatta`: quando) o da fare (null). È dove deve arrivare, non un rovescio: rifatta su un elenco già così non cambia niente. */
+export const spunta = (lista, id, fatta) => (lista.some((v) => v.id === id && (v.fatta === null) !== (fatta === null)) ? lista.map((v) => (v.id === id ? { ...v, fatta } : v)) : lista)
 export const pulisciFatte = (lista) => (fatte(lista).length ? daFare(lista) : lista)
 /** Una posizione più su (-1) o più giù (1), tra quelle ancora da fare. */
 export function sposta(lista, id, passo) {
@@ -96,13 +98,191 @@ export function daAltrove(q, tipo, id) {
   }
   const { b, i } = itemDi(q, id)
   if (!i) return null
-  return { testo: titoloPulito(q, b, i), chat: i.chat ? (legameDi(q, i.chat) ?? { id: i.chat, bot: b.id, nome: nomeBreve(b), titolo: '' }) : null }
+  return { testo: titoloPulito(q, b, i), chat: i.chat ? (legameDi(q, i.chat) ?? { id: i.chat, bot: b.id, nome: nomeBreve(b), titolo: '' }) : null, item: chiaveItem(b, i) }
 }
 /** La chat collegata non si può più aprire: Orca risponde e tra quelle aperte del suo bot non c'è. */
 export function scaduta(chat, q) {
   const b = q.bot.find((x) => x.id === chat.bot)
   if (!q.fonti.cli.ok || b?.soloMotore) return false
   return !b || Boolean(b.chatAperte && !b.chatAperte.includes(chat.id))
+}
+
+// ---------- gli item previsti, messi da soli ----------
+// Una voce porta `item` (la chiave dell'item da cui viene) e, se l'ha messa il pannello da solo, `auto`. In una chiave a parte,
+// `todoAuto`, quali item sono già stati messi, `{ <chiave>: quando }`: solo id e ore. Così uno tolto a mano non torna.
+export const CHIAVE_AUTO = 'todoAuto'
+const MASSIMI_AUTO = 500
+/** Oltre queste voci non se ne mettono altre da sole: il posto che resta è di chi scrive a mano. */
+const POSTO_AUTO = 250
+export const autoDa = (x) => Object.fromEntries((x && typeof x === 'object' && !Array.isArray(x) ? Object.entries(x) : []).filter(([k, n]) => k.length <= 200 && typeof n === 'number' && Number.isFinite(n) && n > 0).sort((x, y) => y[1] - x[1]).slice(0, MASSIMI_AUTO))
+
+/**
+ * Un item, per la sua chiave: «previsto», «via» (di sicuro non lo è più), o null: non si sa, e allora non si tocca niente.
+ * Chi manca è via solo se Orca dice com'è finito, o se in questo quadro gli item di quel bot si sono letti tutti (`itemLetti`).
+ */
+export function statoPrevisto(q, k) {
+  if (!q.fonti.cli.ok || q.fonti.cli.parziale) return null
+  const { b, i } = itemDi(q, k)
+  if (!b || b.soloMotore || b.server?.vecchio) return null
+  if (i) return i.stato === 'planned' ? 'previsto' : 'via'
+  const esito = b.esiti?.[String(k).slice(b.id.length + 1)]?.[0]
+  if (esito === 'planned') return null
+  if (/^(done|closed|cancell?ed)$/.test(esito ?? '')) return 'via'
+  return (q.itemLetti ?? []).includes(b.id) ? 'via' : null
+}
+
+/**
+ * Un giro: i previsti nuovi entrano in fondo, e le voci messe da sole il cui item non è più previsto si spuntano. Una voce
+ * spuntata qui perde `auto`: se la si riapre a mano resta aperta. Le voci scritte a mano non si toccano. `lista` e `messi`
+ * tornano gli stessi oggetti se non cambia niente.
+ */
+export function prossimoGiro(q, lista, messi, ora, nuovoId) {
+  if (!q.fonti.cli.ok || q.fonti.cli.parziale) return { lista, messi }
+  let dopo = lista
+  if (lista.some((v) => v.auto && statoPrevisto(q, v.item) === 'via')) {
+    dopo = lista.map((v) => {
+      if (!v.auto || statoPrevisto(q, v.item) !== 'via') return v
+      const { auto: _, ...resto } = v
+      return { ...resto, fatta: v.fatta ?? ora }
+    })
+  }
+  const previsti = q.bot.flatMap((b) => b.item.map((i) => chiaveItem(b, i))).filter((k) => k.length <= 200 && statoPrevisto(q, k) === 'previsto')
+  const nuovi = {}
+  for (const k of previsti.slice(0, MASSIMI_AUTO)) {
+    if (Object.hasOwn(messi, k)) continue
+    const v = daAltrove(q, 'voce', k)
+    // Già messo a mano. Le voci di prima non hanno `item`: si riconoscono dal testo e dalla chat.
+    const cera = dopo.some((x) => x.item === k || (!x.item && x.testo === pulito(v.testo) && (x.chat?.id ?? '') === (v.chat?.id ?? '')))
+    if (!cera) {
+      const con = dopo.length < POSTO_AUTO ? aggiungi(dopo, { id: nuovoId(), ...v, auto: true }, ora) : dopo
+      // Non c'è posto: niente segno, si riprova quando se ne fa.
+      if (con === dopo) continue
+      dopo = con
+    }
+    nuovi[k] = ora
+  }
+  if (!Object.keys(nuovi).length) return { lista: dopo, messi }
+  // Oltre il limite escono prima quelli che non sono più previsti, poi quelli di cui non si sa, i più vecchi per primi.
+  const peso = (k) => ({ previsto: 2, via: 0 })[statoPrevisto(q, k)] ?? 1
+  const tutti = Object.entries({ ...messi, ...nuovi }).map(([k, n]) => [k, n, peso(k)]).sort((x, y) => y[2] - x[2] || y[1] - x[1])
+  return { lista: dopo, messi: Object.fromEntries(tutti.slice(0, MASSIMI_AUTO).map(([k, n]) => [k, n])) }
+}
+
+// ---------- chi scrive: uno alla volta ----------
+/** Il worker dà il turno per 5 secondi: chi scrive da solo oltre questi non scrive più. */
+const TURNO_BUONO_MS = 2000
+/**
+ * `chiedi({ id, lascia? })` chiede il turno al worker, che lo dà a un pannello alla volta e non sa per cosa. Senza turno una
+ * modifica a mano si salva lo stesso (come prima che ci fosse); quella che si fa da sola (`obbligo`) no: ci riprova il giro dopo.
+ */
+export const conTurno = (chiedi) => async (fai, obbligo = false) => {
+  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+  let dato = false
+  try {
+    dato = (await chiedi({ id }))?.dato === true
+  } catch {
+    // Il worker non risponde.
+  }
+  const da = Date.now()
+  try {
+    return dato || !obbligo ? await fai(() => !obbligo || Date.now() - da < TURNO_BUONO_MS) : false
+  } finally {
+    void Promise.resolve().then(() => chiedi({ id, lascia: true })).catch(() => {})
+  }
+}
+
+/**
+ * L'elenco nello storage, come un cassetto (cassetto.js), ma con più finestre aperte nessuna copre l'altra: ogni modifica si
+ * vede subito, e si salva nel suo turno rifacendola su quello che c'è nello storage in quel momento.
+ */
+export async function cassettoTodo({ storage, turno, cambiate = () => {}, nuovoId }) {
+  // `certo`: l'ultimo elenco che si sa salvato.
+  let valore = [], certo = valore, letto = false, giro = 0, inVolo = 0, fila = Promise.resolve(), messi = null, gira = false
+  const leggi = async () => {
+    const mio = giro, dentro = todoDa(await storage.get(CHIAVE_TODO))
+    if (letto && (mio !== giro || inVolo)) return false
+    valore = certo = dentro
+    return (letto = true)
+  }
+  const rileggi = () => leggi().then((nuovo) => nuovo && cambiate()).catch(() => {})
+  try {
+    await leggi()
+  } catch {
+    // Lo storage non risponde: si riprova alla prima modifica, e fino ad allora non si scrive.
+  }
+  try {
+    storage?.onDidChange?.((cambio) => {
+      if (cambio && typeof cambio.key === 'string' && cambio.key !== CHIAVE_TODO) return
+      void rileggi()
+    })
+  } catch {
+    // Un Orca senza questo evento: le modifiche fatte altrove arrivano alla prossima lettura.
+  }
+  return {
+    get valore() { return valore },
+    /** `fai`: da un elenco al prossimo (lo stesso: niente da fare); si può chiamare due volte. Torna false se non si è salvato, e allora l'elenco torna quello che c'è nello storage. */
+    async cambia(fai) {
+      try {
+        if (!letto) await leggi()
+        const nuovo = fai(valore)
+        if (nuovo === valore) return true
+        valore = nuovo
+        giro++
+        inVolo++
+        cambiate()
+        let salvato = null
+        const scrivi = fila.then(() => turno(async () => {
+          const dentro = todoDa(await storage.get(CHIAVE_TODO)), poi = fai(dentro)
+          if (poi !== dentro) await storage.set(CHIAVE_TODO, poi)
+          salvato = certo = poi
+        })).finally(() => inVolo--)
+        fila = scrivi.catch(() => {})
+        await scrivi
+        if (!inVolo && salvato) {
+          valore = salvato
+          giro++
+          cambiate()
+        }
+        return true
+      } catch {
+        // Con altre modifiche in volo ci pensa l'ultima: riparte anche lei da quello che c'è nello storage.
+        if (letto && !inVolo) {
+          const mio = giro
+          await leggi().catch(() => {
+            // Non si può nemmeno rileggere: vale l'ultimo elenco che si sa salvato.
+            if (mio === giro && !inVolo) valore = certo
+          })
+          cambiate()
+        }
+        return false
+      }
+    },
+    /** A ogni quadro nuovo: i previsti (`prossimoGiro`). Il turno si chiede solo se c'è qualcosa da scrivere. */
+    async previsti(q, ora) {
+      if (!letto || gira || !q.fonti.cli.ok) return
+      if (messi) {
+        const p = prossimoGiro(q, valore, messi, ora, nuovoId)
+        if (p.lista === valore && p.messi === messi) return
+      }
+      gira = true
+      try {
+        await turno(async (buono) => {
+          const lista = todoDa(await storage.get(CHIAVE_TODO)), prima = autoDa(await storage.get(CHIAVE_AUTO))
+          const p = prossimoGiro(q, lista, prima, ora, nuovoId)
+          if (!buono()) return
+          // Prima l'elenco: se ci si ferma a metà, al giro dopo la voce c'è già e si segna soltanto.
+          if (p.lista !== lista) await storage.set(CHIAVE_TODO, p.lista)
+          if (p.messi !== prima) await storage.set(CHIAVE_AUTO, p.messi)
+          messi = p.messi
+        }, true)
+        await rileggi()
+      } catch {
+        // Lo storage non risponde: ci riprova il giro dopo.
+      } finally {
+        gira = false
+      }
+    }
+  }
 }
 
 // ---------- la vista ----------
@@ -138,7 +318,7 @@ const atto = (azione, v, segno, dice) => `<button type="button" class="atto" dat
 function voce(v, q, ora, vista, i = 0, quante = 0) {
   const fatta = v.fatta !== null, modifica = vista.todoModifica === v.id
   return `<li class="todo-v${fatta ? ' fatta' : ''}"${fatta ? '' : ` data-riga="${e(v.id)}"`}>${fatta ? '' : `<button type="button" class="maniglia" data-maniglia data-id="${e(v.id)}" data-k="todo-maniglia:${e(v.id)}" aria-label="${e(T.todo.moveOf(v.testo, i + 1, quante))}" title="${T.todo.move}">${SEGNI.maniglia}</button>`}<button type="button" class="todo-spunta" role="checkbox" aria-checked="${fatta}" data-todo="spunta" data-id="${e(v.id)}" data-k="todo-spunta:${e(v.id)}" aria-label="${e(v.testo)}">${fatta ? SEGNI.spunta : ''}</button>
-      <div class="todo-c">${modifica ? `<input type="text" class="todo-in" data-todo-in="modifica" data-id="${e(v.id)}" data-k="todo-in:${e(v.id)}" maxlength="${MASSIMO_TESTO}" value="${e(vista.todoBozza ?? v.testo)}" aria-label="${T.todo.edit}" autocomplete="off">` : `<span class="todo-t">${e(v.testo)}</span>`}<span class="todo-s">${modifica ? menuModifica(v, q, vista) : collegata(v.chat, q)}<span class="num" title="${giornoOra(v.nata, ora)}">${T.todo.added(fa(v.nata, ora))}</span></span></div>
+      <div class="todo-c">${modifica ? `<input type="text" class="todo-in" data-todo-in="modifica" data-id="${e(v.id)}" data-k="todo-in:${e(v.id)}" maxlength="${MASSIMO_TESTO}" value="${e(vista.todoBozza ?? v.testo)}" aria-label="${T.todo.edit}" autocomplete="off">` : `<span class="todo-t">${e(v.testo)}</span>`}<span class="todo-s">${modifica ? menuModifica(v, q, vista) : collegata(v.chat, q)}${v.auto && !fatta ? `<span class="todo-previsto" title="${T.todo.autoAdded}">${T.stato.planned}</span>` : ''}<span class="num" title="${giornoOra(v.nata, ora)}">${T.todo.added(fa(v.nata, ora))}</span></span></div>
       <span class="atti">${modifica ? atto('salva', v, SEGNI.spunta, T.todo.save) + atto('lascia', v, SEGNI.lascia, T.todo.cancel) : atto('modifica', v, SEGNI.modifica, T.todo.edit) + atto('elimina', v, SEGNI.elimina, T.todo.remove)}</span></li>`
 }
 

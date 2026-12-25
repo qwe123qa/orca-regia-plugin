@@ -4787,3 +4787,213 @@ test('the queue counts the planned items too, and that number filters the lanes 
     impostaLingua('en')
   }
 })
+
+// ---------- to do: the planned items, added by themselves ----------
+const ilTodo = async (): Promise<any> => { const dove: string = '../panel/todo.js'; return import(dove) }
+const contaId = () => { let n = 0; return () => `n${++n}` }
+/** One bot with those items, read for real in this picture unless `altro` says otherwise. */
+const conPrevisti = (item: object[], tutti: object[] = [], altro: object = {}) => ({ ...quadroDi(cliDiUnBot({ item, tutti })), itemLetti: [B1], ...altro })
+const mandaAvanti = (D: any, id = contaId()) => (q: any, s: any, ora = NOW) => D.prossimoGiro(q, s.lista, s.messi, ora, id)
+
+test('planned to do (a, e): every planned item gets one entry, with its title, its chat and the word planned; the ones already there at the start too', async () => {
+  const D = await ilTodo()
+  const q = conPrevisti([voceItem('1', 'planned'), voceItem('2', 'planned'), voceItem('3', 'in_progress'), voceItem('4', 'needs_you')]), va = mandaAvanti(D)
+  const s = va(q, { lista: [], messi: {} })
+  assert.deepEqual(s.lista.map((v: any) => [v.testo, v.chat.id, v.item, v.auto, v.fatta]), [['Item 1', S2, `${B1}:1`, true, null], ['Item 2', S2, `${B1}:2`, true, null]])
+  // The same words and link as the button of the queue.
+  const { testo, chat } = D.daAltrove(q, 'voce', `${B1}:1`)
+  assert.deepEqual([s.lista[0].testo, s.lista[0].chat], [testo, chat])
+  // Nothing new: the same objects, so nothing is written. What is saved reads back the same.
+  const poi = va(q, s)
+  assert.ok(poi.lista === s.lista && poi.messi === s.messi)
+  assert.deepEqual([D.todoDa(structuredClone(s.lista)), D.autoDa(structuredClone(s.messi))], [s.lista, s.messi])
+  const segni = (lista: any) => D.vistaTodo(q, NOW, { todo: lista }).split('class="todo-previsto"').length - 1
+  assert.equal(segni(s.lista), 2)
+  assert.equal(segni(D.aggiungi([], { id: 'm', testo: 'by hand' }, NOW)), 0)
+})
+
+test('planned to do (b): it is moved, edited and deleted like any other, and a deleted one never comes back', async () => {
+  const D = await ilTodo()
+  const q = conPrevisti([voceItem('1', 'planned'), voceItem('2', 'planned')]), va = mandaAvanti(D)
+  const s = va(q, { lista: [], messi: {} })
+  const mosse = D.riscrivi(D.posa(s.lista, 'n2', 'n1'), 'n1', 'my words')
+  assert.equal(va(q, { ...s, lista: mosse }).lista, mosse)
+  assert.deepEqual(mosse.map((v: any) => [v.id, v.testo, v.auto]), [['n2', 'Item 2', true], ['n1', 'my words', true]])
+  const senza = D.togli(mosse, 'n1')
+  assert.equal(va(q, { ...s, lista: senza }).lista, senza)
+  // Checked by hand and cleared: not back either, also when it is started and then planned again.
+  const pulita = D.pulisciFatte(D.spunta(senza, 'n2', NOW))
+  const partita = va(conPrevisti([voceItem('1', 'in_progress'), voceItem('2', 'in_progress')]), { ...s, lista: pulita })
+  assert.deepEqual(va(q, partita).lista, [])
+})
+
+test('planned to do (c): an item already added by hand is not added again, not even one saved before entries had their item', async () => {
+  const D = await ilTodo()
+  const q = conPrevisti([voceItem('1', 'planned'), voceItem('2', 'planned')]), va = mandaAvanti(D)
+  const vecchia = { id: 'old', testo: 'Item 2', nata: 5, fatta: null, chat: { id: S2, bot: B1, nome: 'Uno', titolo: 'Side' } }
+  const lista = D.riscrivi(D.aggiungi(D.todoDa([vecchia]), { id: 'm', ...D.daAltrove(q, 'voce', `${B1}:1`) }, NOW), 'm', 'reworded')
+  assert.deepEqual(lista[0], vecchia)
+  const s = va(q, { lista, messi: {} })
+  assert.equal(s.lista, lista)
+  // Deleted by hand: it does not come back as an automatic one.
+  assert.deepEqual(va(q, { ...s, lista: [] }).lista, [])
+})
+
+test('planned to do (d): when the item is started, closed, canceled or gone its entry is checked; the ones added by hand are not', async () => {
+  const D = await ilTodo()
+  const ids = ['1', '2', '3', '4', '5'], va = mandaAvanti(D)
+  const s = va(conPrevisti(ids.map((n) => voceItem(n, 'planned'))), { lista: [], messi: {} })
+  const mano = D.aggiungi(s.lista, { id: 'm', testo: 'by hand', chat: null, item: `${B1}:1` }, NOW)
+  const dopo = conPrevisti([voceItem('1', 'in_progress'), voceItem('5', 'planned')], [chiuso('2', 'done'), chiuso('3', 'canceled')])
+  const r = va(dopo, { ...s, lista: mano }, NOW + 9)
+  assert.deepEqual(r.lista.map((v: any) => v.fatta), [NOW + 9, NOW + 9, NOW + 9, NOW + 9, null, null])
+  // Opened again by hand: it stays open.
+  const riaperta = D.spunta(r.lista, 'n1', null)
+  assert.equal(va(dopo, { ...r, lista: riaperta }).lista, riaperta)
+})
+
+test('planned to do: what cannot be read is not «no longer planned», and nothing is checked', async () => {
+  const D = await ilTodo()
+  const pieno = conPrevisti([voceItem('1', 'planned')]), va = mandaAvanti(D), s = va(pieno, { lista: [], messi: {} })
+  const vuoto = conPrevisti([]), cli = (x: object) => ({ ...vuoto, fonti: { ...vuoto.fonti, cli: { ...vuoto.fonti.cli, ...x } } })
+  const casi: Record<string, any> = {
+    'the CLI is silent': cli({ ok: false }),
+    'an old list of bots': cli({ parziale: { secondi: 9, da: NOW } }),
+    'the items of this bot were not read': { ...vuoto, itemLetti: [B2] },
+    'a worker that does not say which were read': { ...vuoto, itemLetti: undefined },
+    'the bot is not listed': { ...vuoto, bot: vuoto.bot.filter((b: any) => b.id !== B1) },
+    'its server does not answer': { ...vuoto, bot: vuoto.bot.map((b: any) => ({ ...b, server: { nome: 's', via: 's', vecchio: true } })) },
+    'the closed ones still say planned': conPrevisti([], [voceItem('1', 'planned')])
+  }
+  for (const [nome, q] of Object.entries(casi)) assert.equal(va(q, s).lista, s.lista, nome)
+  assert.equal(va(vuoto, s).lista[0].fatta, NOW)
+})
+
+test('planned to do: the memory of what was added has a limit, drops first what is no longer planned, and room is left to write by hand', async () => {
+  const D = await ilTodo()
+  const vecchi = Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`${B1}:${1000 + i}`, NOW + i]))
+  const q = conPrevisti([voceItem('1000', 'planned'), voceItem('1', 'planned')]), s = mandaAvanti(D)(q, { lista: [], messi: vecchi })
+  assert.equal(Object.keys(s.messi).length, 500)
+  // 1000 is the oldest, but still planned: it stays known, so it does not come back.
+  assert.deepEqual([`${B1}:1000`, `${B1}:1`, `${B1}:1001`].map((k) => k in s.messi), [true, true, false])
+  assert.deepEqual(s.lista.map((v: any) => v.testo), ['Item 1'])
+  assert.equal(Object.keys(D.autoDa({ ...vecchi, a: 1, b: 2, c: 'x' })).length, 500)
+  for (const x of [null, [], 'x', 3]) assert.deepEqual(D.autoDa(x), {})
+  const tanti = mandaAvanti(D)(conPrevisti(Array.from({ length: 400 }, (_, i) => voceItem(String(i + 1), 'planned'))), { lista: [], messi: {} })
+  assert.deepEqual([tanti.lista.length, Object.keys(tanti.messi).length], [250, 250])
+})
+
+test('planned to do: two panels and the turn of the worker: no double entries, and an edit made meanwhile is never covered', async () => {
+  const D = await ilTodo()
+  const { worker } = await monta(finte(), {})
+  const chiedi = (x: any) => (worker as any).request('regia.turno', x)
+  const dati: Record<string, any> = {}, id = contaId(), q = conPrevisti([voceItem('1', 'planned'), voceItem('2', 'planned')])
+  // A slow storage, so that two writers do overlap; no event, the worst case.
+  const lento = () => new Promise((ok) => setTimeout(ok, 3)), m = magazzino(dati)
+  const storage = { get: async (k: string) => { const v = await m.get(k); await lento(); return v }, set: async (k: string, v: unknown) => { await lento(); await m.set(k, v) } }
+  const pannello = () => D.cassettoTodo({ storage, turno: D.conTurno(chiedi), nuovoId: id })
+  const a = await pannello(), b = await pannello()
+  await Promise.all([a.previsti(q, NOW), b.previsti(q, NOW)])
+  assert.deepEqual(dati.todo.map((v: any) => v.testo), ['Item 1', 'Item 2'])
+  // While one adds the third by itself, the other reorders and rewrites.
+  const [uno, due] = dati.todo.map((v: any) => v.id), tre = conPrevisti([voceItem('1', 'planned'), voceItem('2', 'planned'), voceItem('3', 'planned')])
+  const esiti = await Promise.all([a.previsti(tre, NOW), b.cambia((l: any) => D.posa(l, due, uno)), b.cambia((l: any) => D.riscrivi(l, uno, 'mine')), a.previsti(tre, NOW), b.previsti(tre, NOW)])
+  assert.deepEqual(esiti.slice(1, 3), [true, true])
+  assert.deepEqual(dati.todo.map((v: any) => v.testo), ['Item 2', 'mine', 'Item 3'])
+  // Without the worker an edit by hand is still saved; the automatic one waits.
+  const sola = await D.cassettoTodo({ storage, turno: D.conTurno(async () => { throw new Error('no') }), nuovoId: id })
+  await sola.previsti(conPrevisti([voceItem('9', 'planned')]), NOW)
+  assert.equal(await sola.cambia((l: any) => D.togli(l, uno)), true)
+  assert.deepEqual(dati.todo.map((v: any) => v.testo), ['Item 2', 'Item 3'])
+  // A storage that does not answer: nothing is written over what is there.
+  const rotta = await D.cassettoTodo({ storage: { ...storage, get: async () => { throw new Error('no') } }, turno: D.conTurno(chiedi), nuovoId: id })
+  await rotta.previsti(q, NOW)
+  assert.equal(await rotta.cambia(() => []), false)
+  assert.equal(dati.todo.length, 2)
+  // The picture says which bots had their items read, and only keys and times are kept beside the list.
+  assert.ok(Array.isArray(((await worker.request('regia.aggiorna')) as any).itemLetti))
+  assert.ok(Object.entries(dati.todoAuto).every(([k, n]) => k.startsWith(B1 + ':') && typeof n === 'number'))
+})
+
+test('planned to do: a full page of items is not the whole list, so what is missing from it is not checked; from a short page it is', async () => {
+  const D = await ilTodo()
+  const id = BOTS.bolt.id, f = finte(), lancia = f.dip.lancia
+  const pagina = (n: number, altro: object = {}) => ({ counts: {}, items: Array.from({ length: n }, (_, i) => voceItem(String(100 + i), 'in_progress')), ...altro })
+  let ora: object = { counts: {}, items: [voceItem('1', 'planned')] }
+  f.dip.lancia = async (exe: any, argomenti: any, ...resto: any[]) => {
+    const riga = argomenti.join(' ')
+    if (!riga.startsWith(`bot item list --bot ${id}`)) return (lancia as any)(exe, argomenti, ...resto)
+    return JSON.stringify({ ok: true, result: riga.includes('--all') ? pagina(50) : ora }) as any
+  }
+  const { worker } = await monta(f)
+  const leggi = async (): Promise<any> => worker.request('regia.aggiorna')
+  const va = mandaAvanti(D), k = `${id}:1`, s = va(await leggi(), { lista: [], messi: {} })
+  const sua = (r: any) => r.lista.find((v: any) => v.item === k)
+  assert.equal(sua(s).fatta, null)
+  // Pushed off the first page by fifty newer ones, or a page that says there is another.
+  for (const piena of [pagina(50), pagina(3, { nextCursor: 'x' })]) {
+    ora = piena
+    const q = await leggi()
+    assert.deepEqual([q.itemLetti.includes(id), q.bot.find((b: any) => b.id === id).item.length > 0, sua(va(q, s)).fatta], [false, true, null])
+  }
+  ora = pagina(49)
+  const q = await leggi()
+  assert.deepEqual([q.itemLetti.includes(id), sua(va(q, s, NOW + 5)).fatta], [true, NOW + 5])
+})
+
+test('to do: checking by hand says done, not the opposite: together with the automatic check, in either order, it ends up done', async () => {
+  const D = await ilTodo()
+  const prima = conPrevisti([voceItem('1', 'planned')]), dopo = conPrevisti([voceItem('1', 'in_progress')])
+  for (const ordine of ['auto', 'mano']) {
+    const dati: Record<string, any> = {}, m = magazzino(dati), turno = async (fai: any) => fai(() => true)
+    const apri = () => D.cassettoTodo({ storage: m, turno, nuovoId: contaId() })
+    const a = await apri()
+    await a.previsti(prima, NOW)
+    const b = await apri()
+    const mano = () => b.cambia((l: any) => D.spunta(l, 'n1', NOW + 1)), auto = () => a.previsti(dopo, NOW + 2)
+    // `b` still shows it open when it is pressed.
+    assert.equal(b.valore[0].fatta, null)
+    for (const fai of ordine === 'auto' ? [auto, mano] : [mano, auto]) await fai()
+    assert.equal(dati.todo[0].fatta, ordine === 'auto' ? NOW + 2 : NOW + 1, ordine)
+    assert.equal(b.valore[0].fatta === null, false)
+    // Read again, and round again: still done.
+    const c = await apri()
+    await c.previsti(dopo, NOW + 3)
+    assert.deepEqual([c.valore.length, c.valore[0].fatta === null], [1, false])
+  }
+  const l = D.spunta(D.aggiungi([], { id: 'x', testo: 'x' }, NOW), 'x', NOW)
+  assert.equal(D.spunta(l, 'x', NOW + 1), l)
+  assert.equal(D.spunta(l, 'x', null)[0].fatta, null)
+  // The panel decides from what it shows, outside the change that may run twice.
+  assert.ok(/const fatta = todo\.valore\.find[^\n]*\n\s*await cambia\(\(l\) => TODO\.spunta\(l, id, fatta\)\)/.test(readFileSync(new URL('../panel/regia.js', import.meta.url), 'utf8')))
+})
+
+test('to do: when a change is not saved the list goes back to what the storage holds, and saving it again really writes', async () => {
+  const D = await ilTodo()
+  const voce = (id: string) => ({ id, testo: id, nata: NOW, fatta: null, chat: null })
+  const dati: Record<string, any> = { todo: [voce('a'), voce('b')] }, m = magazzino(dati)
+  let scrive = false, legge = true, disegni = 0
+  const storage = { get: async (k: string) => { if (!legge) throw new Error('no'); return m.get(k) }, set: async (k: string, v: unknown) => { if (!scrive) throw new Error('no'); await m.set(k, v) } }
+  const c = await D.cassettoTodo({ storage, turno: async (fai: any) => fai(() => true), cambiate: () => void disegni++, nuovoId: contaId() })
+  const testi = () => c.valore.map((v: any) => v.testo)
+  const modifica = () => c.cambia((l: any) => D.riscrivi(l, 'a', 'new')), via = () => c.cambia((l: any) => D.togli(l, 'b'))
+  for (const fai of [modifica, via]) {
+    disegni = 0
+    assert.equal(await fai(), false)
+    assert.deepEqual([testi(), disegni], [['a', 'b'], 2])
+  }
+  // Two at once, both lost; then not even a reading: the last list known to be saved.
+  assert.deepEqual(await Promise.all([modifica(), via()]), [false, false])
+  assert.deepEqual(testi(), ['a', 'b'])
+  legge = false
+  assert.equal(await modifica(), false)
+  assert.deepEqual(testi(), ['a', 'b'])
+  legge = scrive = true
+  assert.equal(await modifica(), true)
+  assert.deepEqual([dati.todo.map((v: any) => v.testo), testi()], [['new', 'b'], ['new', 'b']])
+  // One lost, the next one saved: only what was saved stays.
+  let prima = true
+  storage.set = async (k: string, v: unknown) => { if (prima) { prima = false; throw new Error('no') } await m.set(k, v) }
+  assert.deepEqual(await Promise.all([c.cambia((l: any) => D.riscrivi(l, 'a', 'lost')), via()]), [false, true])
+  assert.deepEqual([dati.todo.map((v: any) => v.testo), testi()], [['new'], ['new']])
+})

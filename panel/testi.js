@@ -147,6 +147,8 @@ const TESTI = {
     notSaved: 'Not saved: the plugin storage does not answer. Try again.',
     added: (fa) => `added ${fa}`,
     linkGone: 'chat closed',
+    // Next to an entry the panel added by itself, on the word «planned».
+    autoAdded: 'Added by itself: this item is planned, and nobody has started it yet',
     edit: 'Edit',
     save: 'Save',
     cancel: 'Leave as it was',

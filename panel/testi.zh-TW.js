@@ -150,6 +150,7 @@ export const ZH_TW = {
     notOpen: '這個項目或對話已經不在了。',
     notSaved: '沒有儲存成功：外掛的儲存空間沒有回應，請再試一次。',
     added: (fa) => `${fa}新增`,
+    autoAdded: '自動加入：這個項目已規劃，還沒有人開工',
     linkGone: '已失效',
     edit: '編輯',
     save: '儲存',

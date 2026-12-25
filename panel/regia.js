@@ -43,7 +43,7 @@ let vista = 'panoramica'
 const scelte = { scavalco: '', lista: false, scelto: '', tipo: '', fonte: '', nuovi: false, auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, schedeBot: {}, mostra: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false }
 const CHIAVE_CHIUSE = 'coda.corsieChiuse'
 const CHIAVE_SCHEDE = 'panoramica.schedeBot'
-// Le cose da fare: solo nello storage del plugin (cassetto.js), montate in fondo.
+// Le cose da fare: solo nello storage del plugin (todo.js: `cassettoTodo`), montate in fondo.
 let todo = null
 // I messaggi letti: anche loro solo nello storage del plugin (viste.js: `lettiDa`).
 let letti = null
@@ -229,10 +229,18 @@ function guardaLetti() {
   const q = lettiDi = quadro
   void letti.cambia((v) => V.lettiAlGiro(q, v))
 }
+/** Un quadro nuovo: gli item previsti entrano tra le cose da fare, e quelli che non lo sono più si spuntano (todo.js). */
+let previstiDi = null
+function guardaPrevisti() {
+  if (!todo || !quadro || previstiDi === quadro) return
+  previstiDi = quadro
+  void todo.previsti(V.nellaLingua(quadro), Date.now())
+}
 function disegna() {
   // Una riga in mano resta in mano: si ridisegna quando la si lascia.
   if (!quadro || trascina.attivo()) return
   guardaLetti()
+  guardaPrevisti()
   // Le poche frasi fisse che il worker scrive nei dati vanno nella lingua scelta; i clic lavorano sul quadro com'è.
   disegnaQuadro(V.nellaLingua(quadro), Date.now())
 }
@@ -568,8 +576,9 @@ function ricordaSchede() {
 const nuovoId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 async function aggiungiTodo(voce) {
   let entrata = false
+  const id = nuovoId(), ora = Date.now()
   const salvato = await todo.cambia((l) => {
-    const dopo = TODO.aggiungi(l, { id: nuovoId(), ...voce }, Date.now())
+    const dopo = TODO.aggiungi(l, { id, ...voce }, ora)
     entrata = dopo !== l
     return dopo
   })
@@ -604,8 +613,11 @@ async function faTodo(azione, id) {
     const v = TODO.daAltrove(V.nellaLingua(quadro), azione.slice(3), id)
     if (!v) avviso(T.todo.notOpen)
     else if (await aggiungiTodo(v)) avviso(T.todo.addedToast)
-  } else if (azione === 'spunta') await cambia((l) => TODO.spunta(l, id, Date.now()))
-  else if (azione === 'elimina') await cambia((l) => TODO.togli(l, id))
+  } else if (azione === 'spunta') {
+    // Quello che si vuole si decide qui, da quello che si vede: se intanto si è spuntata da sola, resta fatta.
+    const fatta = todo.valore.find((v) => v.id === id)?.fatta === null ? Date.now() : null
+    await cambia((l) => TODO.spunta(l, id, fatta))
+  } else if (azione === 'elimina') await cambia((l) => TODO.togli(l, id))
   else if (azione === 'pulisci') await cambia(TODO.pulisciFatte)
   else if (azione === 'fatte') {
     scelte.todoChiuse = !scelte.todoChiuse
@@ -1076,7 +1088,7 @@ const sollecitoPref = {
 const sezEspressioni = await sezioneEspressioni({ storage: api.storage, cambiate: (v, daFuori) => { espressioni = v; disegna(); if (daFuori) prefs?.ridisegna() } })
 espressioni = sezEspressioni.vedi
 Object.assign(sezEspressioni.sezione, conProvaFuoco(sezEspressioni.sezione, { stato: () => ({ accese: espressioni, brucia: Boolean(timerProva) }), prova: provaFuoco }))
-todo = await cassetto({ storage: api.storage, chiave: TODO.CHIAVE_TODO, pulisci: TODO.todoDa, cambiate: () => disegna() })
+todo = await TODO.cassettoTodo({ storage: api.storage, turno: TODO.conTurno((x) => api.plugin.request('regia.turno', x, { timeoutMs: 3000 })), cambiate: () => disegna(), nuovoId })
 letti = await cassetto({ storage: api.storage, chiave: V.CHIAVE_LETTI, pulisci: V.lettiDa, cambiate: () => disegna() })
 // Gli item fissati delle versioni di prima: non si leggono più, e si buttano.
 void api.storage?.delete?.('fissati')?.catch(() => {})
