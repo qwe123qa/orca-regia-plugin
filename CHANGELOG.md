@@ -1,5 +1,26 @@
 # Changelog
 
+## Regia Office — first public version, not yet released
+
+An unofficial fork of [Regia by cryptosecco](https://github.com/cryptosecco/orca-regia-plugin), from its 0.9.7. Everything below this section is the original's own history, unchanged. It asks for the same capabilities as Regia 0.9.7. It runs more read commands of the Orca CLI, among them `automations runs`; the README lists them all.
+
+### New
+
+- **Traditional Chinese**, next to English. The panel follows Orca's language, or the one picked in **preferences**.
+- **Automations**: what Orca runs by itself, its next run, how the last one went, and the start of the bot's reply.
+- **To do**: your own list, with each entry linked to a chat, in the order you drag it to.
+- **Recent messages and unread**: chats and mail between agents in one list in the Overview. Unread answers are counted there, in the line at the bottom and in the status bar. On a new installation the count starts when the Orca CLI first answers, not when the panel is first opened.
+- **Reminders**: one notification for what has waited on you too long, and one for a failed automation.
+- **Office expressions and effects**: avatars that doze off or smoke, fireworks when an item is done, and fire with three errors or more at once. They can be turned off in **preferences**, which also has "Test the fire for 5 seconds".
+
+### Changed
+
+- The name is Regia Office, and so is the start of the subject of the choices it sends.
+- The views are Overview, Queue, Office, To do and Automations, plus Context and Overlaps with a state file. The Flows and Hierarchy views are gone; the messages of Flows are now in the Overview.
+- Bots and projects in the diagram open their chat on a click, and the diagram shows errors.
+- The line at the bottom no longer repeats what is to decide and what is overdue.
+- With the Orca CLI not answering, the Office says so instead of "no bots". With no bots at all, the Overview says to create one in Orca first.
+
 ## 0.9.7 — 2026-12-24
 
 It asks for the same capabilities and settings as 0.9.6, so updating needs no new approval. It runs one more command of the Orca CLI, and only when you click a chat link: `orca bot chats open`, see below.

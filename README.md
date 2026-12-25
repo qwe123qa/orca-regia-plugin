@@ -1,27 +1,36 @@
-# Regia
+# Regia Office
+
+[繁體中文說明](#繁體中文摘要)
+
+> **Read this first**
+>
+> - **An unofficial fork.** Regia Office is based on [Regia by cryptosecco](https://github.com/cryptosecco/orca-regia-plugin). It is not made or endorsed by its author, nor by Orca. Problems with this version belong in [this repository](https://github.com/qwe123qa/orca-regia-plugin), not in the original one.
+> - **It runs its own code with your account's permissions.** It calls the Orca CLI and reads `~/.orca/bots`. Orca shows a warning about this when you install it, and installs nothing until you approve. See "What it is allowed to do".
+> - **Used for real on macOS only.** On Windows and Linux this version has only been through automated tests that simulate those systems.
 
 A control room for your [Orca](https://github.com/stablyai/orca) bots, in a panel of the right sidebar. It answers four questions without opening a chat: what is waiting on you, what is in the queue, who is working on what, and how work flows between bots, workers and pull requests.
 
 It only shows, with one exception you turn on yourself: if you pick a bot, or "the bot that asked", in the Queue's **Send choices to** menu, a click on an option of a question sends your choice to that bot (with "the bot that asked", the one whose item it is), once. With nobody picked (the default) it sends nothing, ever. It never writes to an agent or a terminal, never answers an item by itself, and never presses a permission for you. Any other click takes Orca to a chat, a terminal or a workspace; a click on a chat link opens that chat with `orca bot chats open` (see "What a click opens").
 
-![The Overview: you at the top, the bot that holds the queue, the other bots, the agents they started and the pull requests](assets/overview-dark.webp)
+![The Overview: you at the top, Atlas holding the queue, five other bots, three workers and the pull requests, with amber lines where something waits on you](assets/overview-dark.webp)
 
-The pictures on this page are mock-ups: the panel itself, on invented bots and projects.
+The pictures on this page are mock-ups on invented bots and projects.
 
 ## What you get
 
 | View | What it shows |
 |---|---|
-| **Overview** | A diagram of who hands work to whom: you, the bots, the agents each bot started, the pull requests. Dashes flow toward whoever receives the work; amber means something waits on you, red that something failed. With no queue bot set, a line goes from you straight to each bot, blue while the bot or one of its workers is working, red when one of them ended with an error, amber when it waits on you (amber comes before red, red before blue), and the Queue and the Office stand at the sides as shortcuts to their views; with one set, that bot is the centre the work goes through. Each agent a bot started has its own card, whatever workspace it runs in. A bot is working when any of its chats is. A bot that has something waiting on you and is working meanwhile says both ("working · 1 waiting on you"): its card stays amber, with a blue edge; failures are written on the card too, and under the diagram a line gives their total when there are any. Below it, the recent messages in one list, newest first: the last question and answer of every open chat of your bots (click one to open the chat), and the mail between bots, coordinators and workers, subject and first line. Filter by chats or agents, and the mail by type. A request is marked as yours only when Orca says a person sent it; otherwise the row names the automation, the bot or the worker it came from, or says the sender is unknown. A dot and bold text mark a conversation whose last answer you have not read; mail between agents is never unread, as there is no chat to open. The title counts them, the "unread" switch, in the second row of filters under "all" and "conversations", lists all of them and nothing else, and "mark all as read" clears them. A message is read once you click it (or open its chat from anywhere in the panel) or write in that chat again; what was there when this was first installed counts as read. The plugin cannot tell what you read directly in Orca. |
+| **Overview** | A diagram of who hands work to whom: you, the bots, the agents each bot started, the pull requests. Dashes flow toward whoever receives the work; amber means something waits on you, red that something failed. With no queue bot set, a line goes from you straight to each bot, blue while the bot or one of its workers is working, red when one of them ended with an error, amber when it waits on you (amber comes before red, red before blue), and the Queue and the Office stand at the sides as shortcuts to their views; with one set, that bot is the centre the work goes through. Each agent a bot started has its own card, whatever workspace it runs in. A bot is working when any of its chats is. A bot that has something waiting on you and is working meanwhile says both ("working · 1 waiting on you"): its card stays amber, with a blue edge; failures are written on the card too, and under the diagram a line gives their total when there are any. Below it, the recent messages in one list, newest first: the last question and answer of every open chat of your bots (click one to open the chat), and the mail between bots, coordinators and workers, subject and first line. Filter by chats or agents, and the mail by type. A request is marked as yours only when Orca says a person sent it; otherwise the row names the automation, the bot or the worker it came from, or says the sender is unknown. A dot and bold text mark a conversation whose last answer you have not read; mail between agents is never unread, as there is no chat to open. The title counts them, the "unread" switch, in the second row of filters under "all" and "conversations", lists all of them and nothing else, and "mark all as read" clears them. A message is read once you click it (or open its chat from anywhere in the panel) or write in that chat again. On a new installation the starting point is set by the plugin's worker, in the background, the first time the Orca CLI answers: what was there by then counts as read, and what arrives later is unread, also before you first open the panel. The plugin cannot tell what you read directly in Orca. |
 | **Queue** | "Decide now": up to five items that wait on your answer, each question with its options as buttons (the recommended one marked). Then every open item in lanes, by priority and deadline: click one to open its chat, or the triangle beside it to read its question here. See "Choices" below for what a button does. |
-| **Automations** | Everything Orca runs by itself, by bot: whether it is enabled, how it starts (the schedule in words, or the event), its next run, how the last one went and, if it failed, which kind of failure it was (the text of the error can repeat an event, so it is not shown: `orca automations runs --id <id>` has it), and the chat it runs in. Under the last run, its result: the start of the bot's last reply (Orca gives the first 200 characters), three lines that open on a click, and a link to the chat of that run. The reply is shown only when it is surely of that run; otherwise there is only the link. At the top: the one that ran last, when and how it went, how many runs are left today, the next one, and failures in the last 7 days. The tab shows a red "✗ 2" while there are failed runs you have not seen, until you open it. Read only: nothing here creates, changes or starts an automation. |
-| **Office** | A map seen from above: one room per project, one avatar per bot and agent. A bot is one avatar however many chats it has, showing its most active one; the workers it started are agents of their own. Who is working sits at a desk, who waits on you has a question mark, who does both types with a question mark, the others rest on the couch. Avatars also have two expressions: who has waited on you past the reminder time (30 minutes when the reminder is off) dozes off (Zzz), and who has an error smokes until it is gone. When an item closes as done, three small fireworks (a rocket goes up, bursts, and its sparks fall and fade, two seconds in all) go off in the room of its project (on its bot, when no room matches): once per item, never for what was done before you opened the panel. With three errors or more at once, the rooms that have one catch fire until the errors are two or fewer: flames up from the floor and along the side walls, sparks, smoke and a flickering red light, bigger with one, two, or three errors and more in that room. The fire burns behind the faces and the names, and takes no clicks. **Test the fire for 5 seconds**, in the same box, shows the biggest one without any error: only on screen, nothing is changed or sent. **Office expressions and effects**, in the **preferences** box, turns all of them off; with reduced motion the fire stands still and there are no fireworks. A click on an avatar opens its card, with the button for its chat or terminal. The list of before is one click away ("list"). Below the rooms, one card per bot: what it is doing now, its open items, the agents it started, its next automation, the last thing it said. Click an open item to open its chat; one button opens or folds all the cards. |
+| **Office** | A map seen from above: one room per project, one avatar per bot and agent. A bot is one avatar however many chats it has, showing its most active one; the workers it started are agents of their own. Who is working sits at a desk, who waits on you has a question mark, who does both types with a question mark, the others rest on the couch. Avatars also have two expressions: who has waited on you past the reminder time (30 minutes when the reminder is off) dozes off (Zzz), and who has an error smokes until it is gone. When an item closes as done, three small fireworks (a rocket goes up, bursts, and its sparks fall and fade, two seconds in all) go off in the room of its project (on its bot, when no room matches): once per item, never for what was done before you opened the panel. With three errors or more at once, the rooms that have one catch fire until the errors are two or fewer: flames up from the floor and along the side walls, sparks, smoke and a flickering red light, bigger with one, two, or three errors and more in that room. The fire burns behind the faces and the names, and takes no clicks. **Test the fire for 5 seconds**, in the same box, shows the biggest one without any error: only on screen, nothing is changed or sent. **Office expressions and effects**, in the **preferences** box, turns all of them off; with reduced motion the fire stands still and there are no fireworks. A click on an avatar opens its card, with the button for its chat or terminal. The same agents as a list are one click away ("list"). Below the rooms, one card per bot: what it is doing now, its open items, the agents it started, its next automation, the last thing it said. Click an open item to open its chat; one button opens or folds all the cards. |
 | **To do** | Your own list. Write a line and press Enter; it is linked to the chat you last wrote in, unless you pick another one or none. Each entry has its chat (a click opens it), when you added it, and buttons to edit (the text and the linked chat) and delete it. Drag a line (or its handle on the left; by touch, only the handle) to put it where you want; from the keyboard, focus the handle and press the up and down arrows. The order is saved at once. The menu of chats is grouped by bot, in the order of Orca's sidebar, with the six most recent open chats of each. Checked ones go under "Completed", which folds and can be cleared. The small list button on a chat in the recent messages, and on an item of the Queue, adds it here with its title and its chat. If the chat is closed later, the entry stays and says so. |
+| **Automations** | Everything Orca runs by itself, by bot: whether it is enabled, how it starts (the schedule in words, or the event), its next run, how the last one went and, if it failed, which kind of failure it was (the text of the error can repeat an event, so it is not shown: `orca automations runs --id <id>` has it), and the chat it runs in. Under the last run, its result: the start of the bot's last reply (Orca gives the first 200 characters), three lines that open on a click, and a link to the chat of that run. The reply is shown only when it is surely of that run; otherwise there is only the link. At the top: the one that ran last, when and how it went, how many runs are left today, the next one, and failures in the last 7 days. The tab shows a red "✗ 2" while there are failed runs you have not seen, until you open it. Read only: nothing here creates, changes or starts an automation. |
 | **Context** | Only with a state file that carries it (see "The optional state file"): bots and agents together, fullest context window first, with marks at 60% and 80%. Those the file has no number for are listed at the bottom with a dash. |
+| **Overlaps** | Only with a state file set: which files two or more agents are touching at the same time, and which folders are shared or used by one agent alone. |
 
-The line at the bottom of every view says how many agents there are, how many are working and, when there are any, how many ended with an error. When there are unread messages it says how many, and a click there goes to the recent messages in the Overview, filtered to those. The filters on top of the Office give the count for each state (working, waiting on you, in error) and show only those agents. Providers are shown by the mark of the CLI the agent runs where the vendor's rules allow it (the `>_` of Codex, the mark of Grok CLI), and by a plain shape with the provider's name written next to it otherwise (Claude, Gemini). The name of the CLI is in the tooltip, and on top of an agent's card in the Office when its CLI has no mark of its own ("Claude Code", "Gemini CLI", "OpenCode"); when it is not known, or a provider's agents run more than one, the provider's name stays. See "CLI marks" below.
+The line at the bottom of every view says how many agents there are, how many are working and, when there are any, how many ended with an error (and, with a state file, how many overlaps there are). When there are unread messages it says how many, and a click there goes to the recent messages in the Overview, filtered to those. The filters on top of the Office give the count for each state (working, waiting on you, in error) and show only those agents. Providers are shown by the mark of the CLI the agent runs where the vendor's rules allow it (the `>_` of Codex, the mark of Grok CLI), and by a plain shape with the provider's name written next to it otherwise (Claude, Gemini). The name of the CLI is in the tooltip, and on top of an agent's card in the Office when its CLI has no mark of its own ("Claude Code", "Gemini CLI", "OpenCode"); when it is not known, or a provider's agents run more than one, the provider's name stays. See "CLI marks" below.
 
-The header stays silent while everything arrives: a line appears only when a source stops answering. Long explanations sit behind "how to read this". A status bar item shows how many decisions wait ("Regia · 3 to decide · 1 today · 2 unread") and how many conversations have an answer you have not read. Unread messages never change its colour and never notify. Regia does not notify you of a new question: Orca already does.
+The header stays silent while everything arrives: a line appears only when a source stops answering. Long explanations sit behind "how to read this". A status bar item shows how many decisions wait ("Regia Office · 3 to decide · 1 today · 2 unread") and how many conversations have an answer you have not read. Unread messages never change its colour and never notify. Regia Office does not notify you of a new question: Orca already does.
 
 It sends two notifications of its own, each once, also across a restart:
 
@@ -38,18 +47,21 @@ The panel updates by itself every few seconds, follows Orca's light or dark them
 
 | | |
 |---|---|
-| ![The Queue: three decisions to take now, then every open item in lanes by project](assets/queue-dark.webp) | ![The Office in the light theme: a map with one room per project and an avatar per agent](assets/office-light.webp) |
-| ![The Overview in the light theme](assets/overview-light.webp) | ![The Queue in the light theme](assets/queue-light.webp) |
+| ![The Queue: decisions to take now with their options, and every open item in lanes by project](assets/queue-dark.webp) | ![The Office: a map with one room per project and one avatar per bot and agent, and below it the first bot's card](assets/office-dark.webp) |
+| ![The Office with four errors: three rooms on fire, with flames and smoke, and the agents in error marked in red](assets/office-fire-dark.webp) | ![The To do list: five entries, four of them linked to a bot's chat, and two completed ones](assets/todo-dark.webp) |
+| ![The Automations: the latest run, what is left today, the next run and the failures of the last 7 days, then two cards with schedule and last result](assets/automations-dark.webp) | ![The Overview in the light theme](assets/overview-light.webp) |
 
 ## Install
 
 ```sh
-orca plugin install cryptosecco/orca-regia-plugin --json
+orca plugin install qwe123qa/orca-regia-plugin --json
 ```
 
 Orca answers with what the plugin would be granted and a command to approve it. Read that list (it is the one below), then run the command it prints. To try it from a folder while you change it: `orca plugin dev load <folder> --json`.
 
-Needs Orca 1.4.259 or newer. English only, for now.
+The plugin's id is `regia-office`. It is a separate plugin from the original Regia, not an update of it.
+
+Needs Orca 1.4.259 or newer. In English and Traditional Chinese.
 
 ## With a paired Orca server
 
@@ -70,7 +82,7 @@ Agents, bots, their workers and the Queue's items carry a small label with what 
 
 The **colors** section of the **preferences** box (the gear in the top bar), picks the panel's colour template. The change shows at once, without reloading the panel.
 
-- **Classic** (the default): the dark terminal look of the pictures above, on light paper when Orca is light.
+- **Classic** (the default): the dark terminal look of the dark pictures above, on light paper when Orca is light.
 - **Orca**: the colours of Orca around the panel. It reads the theme variables Orca passes to its panels, so it follows Orca's light or dark theme and any change to it, live; the status colours are Orca's own.
 - **Terminal**: green phosphor on a dark screen, whatever Orca's theme.
 - **High contrast**: black on white, or white on black when Orca is dark; text at 7:1 or more, for bright light.
@@ -89,7 +101,7 @@ It asks Orca for six capabilities:
 | `agent:read` | hearing when an agent's status changes. The CLI is read on the plugin's own timer, so an event does not start a read of its own |
 | `workspace:write` | the click: show a workspace, focus a terminal, show the right sidebar. Nothing else is written |
 | `notifications:show` | the desktop notifications; a setting turns them off |
-| `storage:own` | remembering which waits and which failed runs you were already told about, after how long to remind you, which lanes you collapsed, which bot receives your choices, which paired servers you read, your to-do list, which recent messages you have read (ids and times, at most 500, never the text), the colour template and how platform and model show, which choices were already sent, the teams corrected by hand in earlier versions and which bots were seen writing to each other |
+| `storage:own` | remembering which waits and which failed runs you were already told about, after how long to remind you, which lanes you collapsed, which bot receives your choices, which paired servers you read, your to-do list (its text, and the chat each entry is linked to), which recent messages you have read (the starting point, then ids and times, at most 500, never the text), the colour template and how platform and model show, the panel's language and the last known language of Orca, whether the Office expressions and effects are on, which bot cards are open, which choices were already sent, the teams corrected by hand in earlier versions and which bots were seen writing to each other |
 | `settings:own` | reading the settings below |
 
 ### What it reads
@@ -101,17 +113,21 @@ It asks Orca for six capabilities:
 - **`~/orca/sandbox/`, only if that folder exists**: the status files in `attive/` (only `*.json`, up to 64 kB each, links refused) and, when you open a finished run, its log in `registri/` (only a `.log` file named by that run's status file, up to 512 kB). See "The audit sandbox". If the folder is not there, nothing in it is read or watched.
 - **Nothing else.** In particular, no file of your projects.
 
-Messages between agents are read whole by the worker and cut to subject and first line before anything is shown or stored. Of a bot's chats the panel gets the last request and the last answer, and of an agent its last answer and the tool it is using, each cut to one short line; nothing of these is stored by the plugin. The event filters of an automation, the content of the events and what a run wrote are dropped as soon as the CLI answers. The instructions of an automation stay only in the memory of the plugin's worker, to recognise them in a chat and leave them out: they never reach the panel, the log or the storage. In a chat an automation runs in, the last request is shown only when Orca says a person wrote it and it has nothing of those instructions; otherwise only the bot's answer is. When the automations cannot be read, what was read stays good for ten minutes; after that, in every chat, only the requests Orca says a person wrote are shown, and the others say why they are not. Terminal previews are dropped.
+Messages between agents are read whole by the worker and cut to subject and first line before anything is shown or stored. Of a bot's chats the panel gets the last request and the last answer, and of an agent its last answer and the tool it is using, each cut to one short line; nothing of these is stored by the plugin, written to its log or put in a notification.
+
+Of an automation, the panel gets its name, its schedule or the name of its event, its times, how its runs went and the kind of a failure. The event filters, the content of the events, and the output and error text that Orca keeps for each run are dropped as soon as the CLI answers: they never reach the panel, the log, a notification or the storage. The **result** shown under the last run is not that output: it is the start of the bot's last reply in the chat of that run, the same text `bot chats` and `worktree ps` give for any chat. It is shown in the panel only, and never logged, notified or stored. The instructions of an automation stay only in the memory of the plugin's worker, to recognise them in a chat and leave them out: they never reach the panel, the log, a notification or the storage. In a chat an automation runs in, the last request is shown only when Orca says a person wrote it and it has nothing of those instructions; otherwise only the bot's answer is. When the automations cannot be read, what was read stays good for ten minutes; after that, in every chat, only the requests Orca says a person wrote are shown, and the others say why they are not. Terminal previews are dropped.
+
+The notification of a long wait names the bot and the matter, which can be the title of an item; the one of a failed automation gives its name, its bot and the kind of failure.
 
 Your to-do list stays in the plugin's own storage: the panel reads and writes it by itself, the worker does not look at it, and its text goes to no log and no bot.
 
 ### What it sends, and only when you ask
 
-One command writes, and only when you picked a bot, or "the bot that asked", in the Queue's **Send choices to** menu and you click an option of a question: `orca orchestration send --from regia --to bot:<id> [--item <number>] --type status --subject "Regia · choice · item <number>" --body-file -`. It sends a status message to that bot (in the item's chat when the item is that bot's and that chat is not a group of bots', in its Home chat otherwise) with the item, the question, the option you clicked with its exact label, and the time. The text comes only from the item as Orca has it, read again a moment before; the message body goes on standard input, never on the command line. No capability covers this: it is the CLI the plugin already runs. For an item of a bot on a paired server the same command carries `--environment <server>` and runs there. See "Choices".
+One command writes, and only when you picked a bot, or "the bot that asked", in the Queue's **Send choices to** menu and you click an option of a question: `orca orchestration send --from regia --to bot:<id> [--item <number>] --type status --subject "Regia Office · choice · item <number>" --body-file -`. It sends a status message to that bot (in the item's chat when the item is that bot's and that chat is not a group of bots', in its Home chat otherwise) with the item, the question, the option you clicked with its exact label, and the time. The text comes only from the item as Orca has it, read again a moment before; the message body goes on standard input, never on the command line. No capability covers this: it is the CLI the plugin already runs. For an item of a bot on a paired server the same command carries `--environment <server>` and runs there. See "Choices".
 
 ### What a click opens
 
-A click on an agent, a workspace or a terminal goes through Orca's plugin API (`terminal.focus`, `workspace.open`). A click on a chat link ("open chat", "answer in <bot>'s chat", a bot in the Office or in the diagram) runs one more command of the fixed list, and only then: `orca bot chats open <chat id> --bot <bot id> --focus`. It gives that chat its tab in the bot's workspace again, also when Orca had closed it, and brings it to the front. It sends nothing to the bot. The bot's id comes from `bot list`, the chat id from the item, the recent chat or the to-do entry you clicked or, for a bot in the diagram and for "open chat" on its card, from the chat that has been waiting on you longest (an item's, or a session of the bot in `worktree ps`), else the one that started a worker that failed, else the one it is working in, else its Home chat in `bot chats`; each must have the shape of an id, or the command does not run. For a bot on a paired server the command carries `--environment <server>`, and the bot's workspace is opened too. If Orca does not have the command yet (it is missing from older versions), refuses or does not answer within 10 seconds, the click opens the bot's workspace as it did before 0.9.7, and a note on screen says why.
+A click on an agent, a workspace or a terminal goes through Orca's plugin API (`terminal.focus`, `workspace.open`). A click on a chat link ("open chat", "answer in <bot>'s chat", a bot in the Office or in the diagram) runs one more command of the fixed list, and only then: `orca bot chats open <chat id> --bot <bot id> --focus`. It gives that chat its tab in the bot's workspace again, also when Orca had closed it, and brings it to the front. It sends nothing to the bot. The bot's id comes from `bot list`, the chat id from the item, the recent message or the to-do entry you clicked or, for a bot in the diagram and for "open chat" on its card, from the chat that has been waiting on you longest (an item's, or a session of the bot in `worktree ps`), else the one that started a worker that failed, else the one it is working in, else its Home chat in `bot chats`; each must have the shape of an id, or the command does not run. For a bot on a paired server the command carries `--environment <server>`, and the bot's workspace is opened too. If Orca does not have the command yet (it is missing from older versions), refuses or does not answer within 10 seconds, the click opens the bot's workspace as it did before 0.9.7, and a note on screen says why.
 
 ### What it never does
 
@@ -122,7 +138,7 @@ A click on an agent, a workspace or a terminal goes through Orca's plugin API (`
 
 ## Settings
 
-Everything works with nothing set. Settings → Plugins → Regia:
+Everything works with nothing set. Settings → Plugins → Regia Office:
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -190,14 +206,12 @@ A run that ends stays in the Office for a quarter of an hour, so its log can sti
 
 ### The optional state file
 
-Orca's CLI and plugin API tell the plugin which agents exist and what state they are in. For orchestration workers, `orchestration worker-list` also gives the agent and its model, and `orchestration worker-show` the effort it was started with (a dispatch that reuses a worker already running in the same terminal launches nothing, so it shows the effort of the dispatch that started that worker, with the same agent and model); for every other agent they do not tell which model it runs, nor how full its context window is or which files it touches. If you have a tool that writes that to a JSON file, give its path here and the Office gains model, effort, context and cache for each agent, and a fifth view, **Overlaps**, shows when two agents touch the same files.
+Orca's CLI and plugin API tell the plugin which agents exist and what state they are in. For orchestration workers, `orchestration worker-list` also gives the agent and its model, and `orchestration worker-show` the effort it was started with (a dispatch that reuses a worker already running in the same terminal launches nothing, so it shows the effort of the dispatch that started that worker, with the same agent and model); for every other agent they do not tell which model it runs, nor how full its context window is or which files it touches. If you have a tool that writes that to a JSON file, give its path here and the Office gains model, effort, context and cache for each agent, and one more view, **Overlaps**, shows when two agents touch the same files.
 
 If the file also carries the context window (`contesto` and `finestra` below) of at least one agent, the panel shows it wherever that agent is:
 
 - a ring on the frame of its picture, in the Overview, the Office map and the Office list: it fills clockwise from the bottom-left corner, green below 60%, amber from 60%, red from 80%, with the number next to it;
 - one more view, **Context**, with everybody in order.
-
-![The Context view: bots and agents, fullest context window first, with marks at 60% and 80%](assets/context-dark.webp)
 
 An agent without both numbers has no ring and no percentage: nothing is estimated. Without a state file, or with one that carries no context, none of this appears, and nothing else is read to find out.
 
@@ -281,8 +295,8 @@ That agent shows 66%, in amber.
 - Names in the message list are inferred: Orca's mail records terminals and sessions, not names.
 - `orca bot list` also asks your paired Orca servers, and one that hangs can keep it from answering: the last full list then stays on screen, marked as old, and is asked again every minute.
 - A bot that lives on a paired server shows the emoji or the mascot it has in Orca, as Orca's sidebar on this computer last saw it. A picture uploaded for it is a file on the server, which neither Orca's CLI nor its plugin API hands over: it is shown only when a bot on this computer has the very same upload (a bot you moved to the server keeps it); otherwise that bot shows its initials. If Orca's data folder is somewhere unusual, or a later Orca keeps that list differently, those bots get a drawn icon too.
-- Developed on macOS. The Windows and Linux support comes from contributors and is covered by tests that simulate those systems.
-- Tested on a real Windows 11 desktop (Orca 1.4.283, local) with 0.9.0: the CLI answers, the status bar and the panel load the bots. With 0.8.5 on the same Orca every CLI call failed, even with the CLI's full path set: so the worker there most likely still starts without `APPDATA`, and the fix is needed after 1.4.280 too.
+- This version has been used on macOS only. The Windows and Linux support comes from contributors to the original Regia and is covered by tests that simulate those systems.
+- The original Regia 0.9.0, not this version, was tested on a real Windows 11 desktop (Orca 1.4.283, local): the CLI answers, the status bar and the panel load the bots. With 0.8.5 on the same Orca every CLI call failed, even with the CLI's full path set: so the worker there most likely still starts without `APPDATA`, and the fix is needed after 1.4.280 too.
 
 ## CLI marks
 
@@ -304,7 +318,7 @@ orca plugin validate . --json
 orca plugin test . --json
 ```
 
-`src/generic.test.ts` runs the plugin on invented data (`demo/demo.mjs`) with nothing configured, and checks what the worker reads, launches and calls. The bots, projects and people in that file are made up. `src/colors.test.ts` checks the colour templates: every token set, the contrast of their text, and their section of **preferences**.
+`src/generic.test.ts` runs the plugin on invented data (`demo/demo.mjs`) with nothing configured, and checks what the worker reads, launches and calls. The bots, projects and people in that file are made up. `src/colors.test.ts` checks the colour templates: every token set, the contrast of their text, and their section of **preferences**. `src/lingua.test.ts` checks the languages, and `src/models.test.ts` the platform and model labels.
 
 ## How it is made
 
@@ -327,16 +341,33 @@ orca plugin test . --json
 | `panel/trascina.js` | dragging the lines of the to-do list |
 | `panel/cassetto.js` | a value in the plugin's storage, read before it is ever written |
 | `panel/gerarchia.js`, `gerarchia.css` | the former Hierarchy view, no longer shown |
-| `panel/testi.js` | every text of the panel, in one table |
+| `panel/testi.js`, `testi.zh-TW.js` | every text of the panel: English, the base, and Traditional Chinese |
+| `panel/lingua.js` | the choice of the language |
 | `panel/marchi/` | the CLI marks the panel ships, and the list of which provider has one |
 | `panel/regia.js`, `index.html`, `regia.css` | the page: asks for the picture, redraws what changed, runs the clicks |
 
-No build step: Orca loads the TypeScript as it is written. Code comments and identifiers are in Italian; everything a user sees is in English.
+No build step: Orca loads the TypeScript as it is written. Code comments and identifiers are in Italian; what a user sees in the panel is in English or Traditional Chinese.
 
 ## License
 
 MIT. See [LICENSE](LICENSE). Third-party marks: see [NOTICE](NOTICE.md).
 
+## 繁體中文摘要
+
+Regia Office 是 [Orca](https://github.com/stablyai/orca) 機器人的控制室，放在右側欄：哪些事等你處理、佇列裡有什麼、誰在做什麼，一個畫面看完。
+
+- **非官方分支**：改自 [cryptosecco 的 Regia](https://github.com/cryptosecco/orca-regia-plugin)，與原作者及 Orca 官方無關。這一版的問題請回報到[本 repo](https://github.com/qwe123qa/orca-regia-plugin)。
+- **權限**：它會以你的帳號權限執行自己的程式、呼叫 Orca CLI，並讀取 `~/.orca/bots`。安裝時 Orca 會顯示這個警告，你核准後才會安裝。
+- **平台**：只在 macOS 實際用過；Windows 與 Linux 只有自動測試。
+- **安裝**：執行 `orca plugin install qwe123qa/orca-regia-plugin --json`，看過權限清單後，再執行 Orca 印出的核准指令。需要 Orca 1.4.259 以上。
+- **分頁**：總覽（工作流向與最近的訊息，含未讀）、佇列、辦公室、待辦、自動化。設定狀態檔後，還會有重疊分頁；檔案含上下文資料時，也會有上下文分頁。
+- **辦公室效果**：項目完成時放煙火，同時有三個以上錯誤時起火。可在偏好設定關閉，也可按「試燒 5 秒」預覽。
+- **語言**：英文與繁體中文，預設跟隨 Orca，可在偏好設定更改。
+- **隱私**：沒有遙測，外掛本身不連網。自動化的指令、事件內容、執行輸出與錯誤原文不會進入面板、log 或通知；自動化頁的「結果」是機器人在該次聊天的最後回覆開頭，只顯示在面板。
+- **只在你要求時送出**：預設不送任何訊息。只有在佇列選了收件的機器人，再點選項時，才會把你的選擇送給它。
+
 ---
+
+Regia Office is a fork of Regia. The line below is the original authors' own:
 
 Co-authored by Danilo (human) and HAL (agent) — https://agentisallyouneed.dev

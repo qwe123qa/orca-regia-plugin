@@ -17,39 +17,39 @@
   "screenshots": [
     {
       "path": "assets/overview-dark.webp",
-      "alt": "The Overview: who hands work to whom, with amber lines where something waits on you",
+      "alt": "The Overview: you at the top, Atlas holding the queue, five other bots, three workers and the pull requests, with amber lines where something waits on you",
       "caption": "Overview: who hands work to whom",
       "theme": "dark"
     },
     {
       "path": "assets/queue-dark.webp",
-      "alt": "The Queue: three decisions to take now with their options, and every open item in lanes by project",
+      "alt": "The Queue: decisions to take now with their options, and every open item in lanes by project",
       "caption": "Queue: what to decide now, then everything by priority",
       "theme": "dark"
     },
     {
       "path": "assets/office-dark.webp",
-      "alt": "The Office: a map with one room per project and one avatar per bot and agent, at a desk when working, with a question mark when waiting on you",
+      "alt": "The Office: a map with one room per project and one avatar per bot and agent, and below it the first bot's card",
       "caption": "Office: every agent, and who is waiting on you",
       "theme": "dark"
     },
     {
-      "path": "assets/overview-light.webp",
-      "alt": "The Overview in the light theme",
-      "caption": "Overview: who hands work to whom",
-      "theme": "light"
+      "path": "assets/office-fire-dark.webp",
+      "alt": "The Office with four errors: three rooms on fire, with flames and smoke, and the agents in error marked in red",
+      "caption": "Office: with three errors or more, the rooms catch fire",
+      "theme": "dark"
     },
     {
-      "path": "assets/queue-light.webp",
-      "alt": "The Queue in the light theme",
-      "caption": "Queue: what to decide now, then everything by priority",
-      "theme": "light"
+      "path": "assets/todo-dark.webp",
+      "alt": "The To do list: five entries, four of them linked to a bot's chat, and two completed ones",
+      "caption": "To do: your own list, linked to chats",
+      "theme": "dark"
     },
     {
-      "path": "assets/office-light.webp",
-      "alt": "The Office in the light theme",
-      "caption": "Office: every agent, and who is waiting on you",
-      "theme": "light"
+      "path": "assets/automations-dark.webp",
+      "alt": "The Automations: the latest run, what is left today, the next run and the failures of the last 7 days, then two cards with schedule and last result",
+      "caption": "Automations: what runs by itself, and how it went",
+      "theme": "dark"
     }
   ],
   "engines": {
