@@ -3249,19 +3249,20 @@ test('unread messages: what a bot said last and was not opened; the first run st
   assert.equal(V.lettiAlGiro(prima, partito), partito)
   // Then: a new answer, a chat still being answered, one with no answer, an old one, mail of a worker, mail of Orca.
   const dopo = q([c('a', 2000), c('b', 2100, { inCorso: true }), c('d', 2200, { risposta: '' }), c('e', 900), c('f', 2300, { origine: 'automazione' })], [m('2', 2400), m('3', 2500, 'sistema')])
-  assert.equal(V.nonLetti(dopo, partito), 3)
+  // Mail between agents opens nothing, so it is never unread.
+  assert.equal(V.nonLetti(dopo, partito), 2)
   const html = V.recenti(dopo, 3000, { letti: partito })
-  assert.deepEqual([html.split('class="punto"').length - 1, html.split(' nuova"').length - 1], [3, 3])
-  assert.ok(html.includes('3 unread') && html.includes('data-letti-tutti'))
+  assert.deepEqual([html.split('class="punto"').length - 1, html.split(' nuova"').length - 1], [2, 2])
+  assert.ok(html.includes('2 unread') && html.includes('data-letti-tutti'))
   assert.match(html, /data-apri="[^"]*" data-ripiego="[^"]*" data-letta="c:a" data-letta-ora="2000"|data-vai="[^"]*" data-letta="c:a" data-letta-ora="2000"/)
-  assert.ok(html.includes('data-letta="p:2"') && !html.includes('data-letta="p:3"'))
+  assert.ok(!html.includes('data-letta="p:') && html.includes('SECRET</span></li>'))
   // One click: one less, and it is still read when the panel is opened again. The next answer is new.
   const dati: Record<string, any> = { letti: partito }
   const storage = { get: async (k: string) => structuredClone(dati[k]), set: async (k: string, x: unknown) => void (dati[k] = structuredClone(x)) }
   const apri = () => cassetto({ storage, chiave: V.CHIAVE_LETTI, pulisci: V.lettiDa })
   assert.equal(await (await apri()).cambia((x: any) => V.segnaLetti(x, [['c:a', 2000]])), true)
   const riaperto = (await apri()).valore
-  assert.equal(V.nonLetti(dopo, riaperto), 2)
+  assert.equal(V.nonLetti(dopo, riaperto), 1)
   assert.ok(!V.recenti(dopo, 3000, { letti: riaperto }).includes('data-letta="c:a"'))
   assert.equal(V.nonLetti(q([c('a', 2001)]), riaperto), 1)
   // The person wrote again: read up to there, whatever was there before; the answer that follows is not.
@@ -3272,6 +3273,18 @@ test('unread messages: what a bot said last and was not opened; the first run st
   assert.equal(V.nonLetti(dopo, tutti), 0)
   assert.ok(!/data-letti-tutti|class="punto"|class="nuovi"|data-letta/.test(pulito))
   assert.equal(V.segnaTutti(dopo, tutti), tutti)
+  // The «unread» filter: second in the row, there also at zero; it lists the unread ones only, all of them.
+  const filtro = (x: any, letti: any) => V.recenti(x, 9000, { letti, fonte: 'nuovi' }) as string
+  const righe = (h: string) => [...h.matchAll(/data-k="chat:([^"]+)"/g)].map((x) => x[1])
+  assert.match(html, /data-filtro-fonte=""[^>]*>.*?<\/button><button type="button" data-filtro-fonte="nuovi" data-k="fonte:nuovi" aria-pressed="false"><i class="tondo"><\/i>unread <b>2<\/b>/)
+  assert.deepEqual([righe(filtro(dopo, partito)), righe(filtro(dopo, riaperto))], [['f', 'a'], ['f']])
+  assert.ok(!/data-filtro-tipo|class="niente"/.test(filtro(dopo, partito)))
+  assert.ok(filtro(dopo, tutti).includes('unread <b>0</b>') && filtro(dopo, tutti).includes('No unread messages') && !filtro(dopo, tutti).includes('<li'))
+  const venti = q(Array.from({ length: 20 }, (_, i) => c('v' + i, 5000 + i)))
+  assert.deepEqual([righe(filtro(venti, partito)).length, filtro(venti, partito).includes('data-tutti')], [20, false])
+  // What an earlier version kept about mail is dropped, and breaks nothing.
+  assert.deepEqual(V.lettiDa({ da: 1005, voci: { 'p:2': 2400, 'c:a': 2000 } }), { da: 1005, voci: { 'c:a': 2000 } })
+  assert.equal(V.nonLetti(dopo, { da: 1005, voci: { 'p:2': 2400, 'c:a': 2000 } }), 1)
   // It never grows past 500, and what falls out stays read. No text is ever kept.
   const tante = q(Array.from({ length: 700 }, (_, i) => c('n' + i, 5000 + i))), pieno = V.segnaTutti(tante, tutti)
   assert.equal(Object.keys(pieno.voci).length, 500)
@@ -3312,6 +3325,7 @@ test('the unread count is one: status bar, line at the bottom and Overview; it g
       const piede = V.piede(a.q, NOW, letti), pan = V.panoramica(a.q, NOW, { letti })
       assert.equal(/data-vai="recenti"[^>]*>(\d+) unread</.exec(piede)?.[1] ?? '0', String(quanti))
       assert.equal(/class="nuovi">(\d+) unread</.exec(pan)?.[1] ?? '0', String(quanti))
+      assert.equal(/data-filtro-fonte="nuovi".*?<b>(\d+)<\/b>/.exec(pan)?.[1], String(quanti))
       assert.equal(a.barra().text, quanti ? `${voce.text} · ${dice(quanti)}` : voce.text)
     }
     uguali(inizio, n)

@@ -424,9 +424,10 @@ function vai(dove) {
     return true
   }
   if (dove === 'recenti') {
-    // Tutti, senza filtri: quello da leggere non deve restare nascosto.
+    // Dal numero dei non letti: si vedono solo loro.
     vista = 'panoramica'
-    scelte.fonte = scelte.tipo = ''
+    scelte.fonte = 'nuovi'
+    scelte.tipo = ''
     disegna()
     const titolo = $('recenti')
     if (!titolo) return false

@@ -898,6 +898,7 @@ details.nota p { margin-top: 6px; font-size: 11.5px; color: var(--testo2); }
 .posta li.nuova { position: relative; }
 .posta .punto { position: absolute; left: -8px; top: 11px; width: 6px; height: 6px; border-radius: 50%; background: var(--menta); }
 .posta li.nuova .testo, .posta li.nuova .stanza-chat { font-weight: 700; color: var(--testo); }
+.filtri button i.tondo { border-radius: 50%; background: var(--menta); }
 h2 small.nuovi { color: var(--menta); font-weight: 700; }
 .tutte-schede + .num { margin-left: 0; }
 

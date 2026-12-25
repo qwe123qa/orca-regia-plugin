@@ -487,14 +487,14 @@ const TESTI = {
     recent: 'Recent messages',
     unread: 'unread',
     nUnread: (n) => `${n} unread`,
-    markRead: 'Mark as read',
+    noUnread: 'No unread messages',
     markAll: 'mark all as read',
     all: 'all',
     showLast8: 'Show only the last 8',
     showAll: (n) => `Show all ${n}`,
     noMessages: 'No conversations with the bots, and no messages between agents.',
     cliSilent: 'Messages come from the Orca CLI, which is not answering right now.',
-    note: 'Conversations show, for each open chat of a bot, the last request and the last answer; a click opens that chat. “You” is written only when Orca says a person asked; for a chat Orca no longer runs, it does not say who did. Mail between agents shows subject and first line, and its names are inferred: Orca\'s mail only records terminals and sessions. A dot marks what you have not read: it goes when you click the message or write in that chat again. Regia cannot tell what you read directly in Orca.'
+    note: 'Conversations show, for each open chat of a bot, the last request and the last answer; a click opens that chat. “You” is written only when Orca says a person asked; for a chat Orca no longer runs, it does not say who did. Mail between agents shows subject and first line, and its names are inferred: Orca\'s mail only records terminals and sessions. A dot marks a conversation whose last answer you have not read: it goes when you click it or write in that chat again. Mail between agents is never unread. Regia cannot tell what you read directly in Orca.'
   },
 
   automazioni: {
