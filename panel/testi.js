@@ -516,7 +516,10 @@ const TESTI = {
     atTime: 'at a set time',
     onEvent: (fonte, evento) => `${fonte}: ${evento}`,
     events: { call: 'when it is called', message: 'on a new message', mentioned: 'when mentioned', reaction: 'on a reaction' },
-    rows: { trigger: 'starts', next: 'next run', last: 'last run', where: 'runs in' },
+    rows: { trigger: 'starts', next: 'next run', last: 'last run', result: 'result', where: 'runs in' },
+    openRunChat: 'open the chat of that run',
+    showMore: 'Show more',
+    showLess: 'Show less',
     where: { nuova: 'a new chat each time', chat: 'an existing chat', home: 'the bot\'s Home chat', stanza: 'a group room', spazio: 'an existing workspace', spazioNuovo: 'a new workspace each time' },
     why: { mancata: 'its time passed while Orca was not running', controllo: 'the check before the run said no', nonDisponibile: 'its chat, bot or workspace was not available', accesso: 'the agent needs you to sign in', tempo: 'it timed out', spedizione: 'Orca could not start it' },
     sum: {

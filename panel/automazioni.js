@@ -166,13 +166,31 @@ function doveGira(a, b) {
   return chat ? `<button type="button" class="collega"${azApri(chat)} title="${T.tabellone.openChat}">${e(nome)} ›</button>` : e(nome)
 }
 
+/** Quanto è lungo un testo su una riga sola, in pixel, nel carattere delle carte: un segno cinese è largo quasi il doppio. */
+const pixel = (t) => [...t].reduce((n, x) => n + (/[\u1100-\u11ff\u2e80-\ud7ff\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]|[\u{1f000}-\u{3ffff}]/u.test(x) ? 11.6 : 7), 0)
+/**
+ * Cos'ha risposto il bot nell'ultimo giro, e la chat di quel giro. Senza la risposta resta solo la chat; vuoto: la riga non
+ * c'è. Tre righe, e il resto si apre: il CSS tiene o toglie «Show more» secondo la lunghezza e la larghezza della carta.
+ */
+function risultato(a, b) {
+  const { testo = null, chat = null } = a.risultato || {}, A = T.automazioni
+  if (!chat) return ''
+  const apre = b ? azApri(chatDi(b, chat)) : ''
+  const collega = apre ? `<button type="button" class="collega"${apre} data-k="auto-ris:${e(a.id)}">${A.openRunChat} ›</button>` : ''
+  if (!testo) return collega
+  const n = pixel(testo), lungo = n <= 500 ? '' : n <= 900 ? ' medio' : n <= 1400 ? ' lungo' : ' tanto'
+  const piu = lungo ? `<details class="ris-piu"><summary data-k="auto-piu:${e(a.id)}"><span class="ris-apri">${A.showMore}</span><span class="ris-chiudi">${A.showLess}</span></summary></details>` : ''
+  return `<div class="ris${lungo}"><p class="ris-t">${e(testo)}</p>${piu || collega ? `<div class="ris-sotto">${piu}${collega}</div>` : ''}</div>`
+}
+
 function carta(a, b, ora) {
   const A = T.automazioni, k = !a.attiva ? 'fermo' : a.esito?.stato === 'fallita' ? 'errore' : a.esito?.stato === 'inCorso' ? 'lavoro' : 'finito'
   const riga = (nome, valore) => `<tr><th scope="row">${nome}</th><td>${valore}</td></tr>`
   const entro = a.unaVolta?.entro && a.eventi?.length ? ` <span class="muto">· ${A.orBy(ilGiorno(a.unaVolta.entro, ora))}</span>` : ''
   const prossima = !a.attiva ? '' : a.prossima ? `<b class="num">${ilGiorno(a.prossima, ora)}</b> <span class="muto">· ${tra(a.prossima, ora)}</span>${a.controlloPrima ? ` <span class="muto">· ${T.bot.runsOnlyIfNeeded}</span>` : ''}` : a.eventi?.length ? '' : `<span class="muto">${A.noNext}</span>`
+  const ris = risultato(a, b)
   return `<article class="auto box c-${k}${a.attiva ? '' : ' spenta tratt'}"><div class="auto-testa"><h3 class="auto-nome">${e(a.nome)}</h3>${a.unaVolta ? `<span class="etichetta c-aspetta vivo">${A.once}</span>` : ''}<span class="etichetta${a.attiva ? ' c-finito vivo' : ''}">${a.attiva ? A.on : A.off}</span></div>
-    <table class="tab"><tbody>${riga(A.rows.trigger, e(comeParte(a)) + entro)}${prossima ? riga(A.rows.next, prossima) : ''}${riga(A.rows.last, esito(a, ora))}${riga(A.rows.where, doveGira(a, b))}</tbody></table></article>`
+    <table class="tab"><tbody>${riga(A.rows.trigger, e(comeParte(a)) + entro)}${prossima ? riga(A.rows.next, prossima) : ''}${riga(A.rows.last, esito(a, ora))}${ris ? riga(A.rows.result, ris) : ''}${riga(A.rows.where, doveGira(a, b))}</tbody></table></article>`
 }
 
 /** In cima: quante sono accese, quante volte girano ancora oggi, qual è la prossima, se di recente qualcosa è fallito. */

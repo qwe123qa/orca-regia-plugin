@@ -6,7 +6,7 @@
 import { EDIZIONE } from './edizione'
 import { NOME, opzioniPredefinite, type Opzioni } from './opzioni'
 import { parole } from './testi'
-import type { Agente, AltraChat, Attesa, Bot, Coda, Domanda, Figlio, Fonti, Gerarchia, Livello, Conversazione, Messaggio, LinguaPannello, OffertaBot, Progetto, Prova, Quadro, RegolaPerBot, RegoleGerarchia, Scheda, SubAgente, Team, Violazione, VoceCoda, EsitoAutomazione } from './protocol'
+import type { Agente, AltraChat, Attesa, Bot, Coda, Domanda, Figlio, Fonti, Gerarchia, Livello, Conversazione, Messaggio, LinguaPannello, OffertaBot, Progetto, Prova, Quadro, RegolaPerBot, RegoleGerarchia, Scheda, SubAgente, Team, Violazione, VoceCoda, EsitoAutomazione, RisultatoAutomazione } from './protocol'
 
 type Grezzo = any
 
@@ -765,12 +765,43 @@ function doveGira(a: Grezzo): Quadro['automazioni'][number]['dove'] {
   return { modo: modo !== 'chat' ? 'stanza' : chat ? 'chat' : 'home', ...(ID_CHAT.test(chat) ? { chat } : {}), ...(titolo ? { titolo } : {}) }
 }
 
-/** `corse`: gli ultimi giri (`automations runs`), in qualunque ordine. */
-export function normaAutomazioni(lista: Grezzo[], corse: Grezzo[] = []): Quadro['automazioni'] {
-  const per = new Map<string, EsitoAutomazione[]>()
+const MASSIMO_RISULTATO = 600
+/** Orca dà delle risposte solo i primi 200 caratteri, senza dire che ha tagliato. */
+const TAGLIO_ORCA = 200
+/** Le chat come le danno `bot chats` (`chat`) e `worktree ps` (`sessioni`), per id: da lì viene il risultato di un giro. */
+type ChatLette = { chat: Map<string, Grezzo>; sessioni: Map<string, Grezzo>; casa: string }
+/**
+ * Cos'ha risposto il bot nell'ultimo giro (`r`) di `a`. Orca non lega la risposta al giro: si prende l'ultima della sua chat, e
+ * solo se è di sicuro sua. Il giro è riuscito, la chat è ferma, la risposta non è di prima che cominciasse, e l'ultima
+ * richiesta è di questa automazione: lo dice Orca col suo nome, o la richiesta è tutto il suo prompt, spazi a parte. Un pezzo in
+ * comune non basta: «ogni giorno» lo scrive anche una persona. Nel dubbio resta solo la chat.
+ */
+function risultatoDi(a: Grezzo, r: Grezzo | undefined, corse: Grezzo[], lette?: ChatLette): RisultatoAutomazione | null {
+  if (!r) return null
+  const chat = ID_CHAT.test(String(r.chatSessionId ?? '')) ? String(r.chatSessionId) : null
+  const senza = { testo: null, chat, quando: null }, inizio = ms(r.startedAt)
+  if (!chat || !lette || r.status !== 'completed' || inizio === null) return senza
+  // Nella stessa chat è partita dopo un'altra automazione: l'ultima risposta può essere la sua.
+  if (corse.some((x) => String(x?.chatSessionId) === chat && x.automationId !== r.automationId && (ms(x.startedAt) ?? ms(x.createdAt) ?? 0) >= inizio)) return senza
+  const g = lette.sessioni.get(chat), c = lette.chat.get(chat), ultima = g?.botLatestRequest
+  if ((g && g.state !== 'done') || g?.interrupted === true || ultima?.from === 'person') return senza
+  const prompt = String(a.promptCompatto ?? compatto(a.prompt)), nome = rigaPulita(a.name, 120)
+  const sua = ultima?.from === 'automation' && ultima.name ? rigaPulita(ultima.name, 120) === nome
+    : Boolean(prompt) && compatto(ultima?.text || g?.prompt || c?.lastAsked) === prompt
+  const quando = ms(g ? g.stateStartedAt : c?.lastActivityAt)
+  const detto = String((g ? g.lastAssistantMessage : c?.lastSaid) ?? '')
+  const testo = rigaPulita((lette.casa ? detto.split(lette.casa).join('~') : detto) + (detto.length === TAGLIO_ORCA ? '…' : ''), MASSIMO_RISULTATO)
+  // «NO_REPLY»: il bot non aveva niente da dire.
+  return sua && quando !== null && quando >= inizio && testo && testo !== 'NO_REPLY' ? { testo, chat, quando } : senza
+}
+
+/** `corse`: gli ultimi giri (`automations runs`), in qualunque ordine. `lette`: le chat, per il risultato dell'ultimo giro. */
+export function normaAutomazioni(lista: Grezzo[], corse: Grezzo[] = [], lette?: ChatLette): Quadro['automazioni'] {
+  const per = new Map<string, EsitoAutomazione[]>(), ultimi = new Map<string, { r: Grezzo; quando: number }>()
   for (const r of corse) {
     const x = esitoDi(r), id = String(r?.automationId ?? '')
     if (x) per.set(id, [...(per.get(id) ?? []), x])
+    if (x && (x.quando ?? 0) > (ultimi.get(id)?.quando ?? -1)) ultimi.set(id, { r, quando: x.quando ?? 0 })
   }
   for (const l of per.values()) l.sort((x, y) => (y.quando ?? 0) - (x.quando ?? 0))
   return (lista ?? []).map((a) => {
@@ -792,6 +823,7 @@ export function normaAutomazioni(lista: Grezzo[], corse: Grezzo[] = []): Quadro[
       eventi: (Array.isArray(a.on) ? a.on : []).slice(0, 8).map((x: Grezzo) => ({ fonte: rigaPulita(x?.source, 30), evento: rigaPulita(x?.event, 40) })),
       dove: doveGira(a),
       ...(sue[0] ? { esito: sue[0] } : {}),
+      risultato: risultatoDi(a, ultimi.get(String(a.id ?? ''))?.r, corse, lette),
       ...(guasti[0] ? { guasto: guasti[0] } : {}),
       fallite: guasti.flatMap((x) => (x.quando === null ? [] : [x.quando]))
     }
@@ -1008,7 +1040,12 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
     const nome = s.progetto === 'Bots' ? rinominati.get(`${s.server}\n${s.nome}`) : undefined
     return bot || nome ? { ...s, ...(bot ? { bot } : {}), ...(nome ? { nome } : {}) } : s
   })
-  const automazioni = normaAutomazioni(grezza.automazioni, grezza.corse)
+  // Le schede come sono arrivate, prima di togliere i prompt: servono a dire di chi è l'ultima richiesta, e da lì non esce altro.
+  const automazioni = normaAutomazioni(grezza.automazioni, grezza.corse, {
+    chat: new Map(Object.values(letta.perBot ?? {}).flatMap((x) => (Array.isArray(x?.chat?.chats) ? x.chat.chats : [])).map((c: Grezzo) => [String(c?.id), c])),
+    sessioni: new Map((letta.schede ?? []).flatMap((w) => (Array.isArray(w?.agents) ? w.agents : [])).map((g: Grezzo) => [sessioneDiAgente(g), g])),
+    casa
+  })
   const chatDi = new Map<string, string>()
   const consegnaDi = new Map<string, { bot: string | null; titolo: string }>()
   // Le schede per id (`worktreeId`, lo stesso che dà `bot work list`): due progetti possono avere una scheda con lo stesso nome («main»).

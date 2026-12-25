@@ -3999,6 +3999,85 @@ test('fireworks go off in the room of the project, or on the bot when no room ma
   }
 })
 
+test('the result of the last run of an automation: the reply only when it is surely of that run, else the chat alone', () => {
+  const id = '66666666-0000-4000-8000-000000000001', altra = '66666666-0000-4000-8000-000000000002'
+  const PROMPT = 'PRIVATE_PROMPT summarise the new mail of today'
+  const auto = (x: string, name: string) => soloAutomazione({ id: x, name, enabled: true, prompt: x === id ? PROMPT : 'Something else entirely, every hour', bot: { botId: B1, runsIn: 'home' } })
+  const giro = (o: object = {}) => soloCorsa({ id: 'r1', automationId: id, status: 'completed', startedAt: NOW - 10 * MIN, chatSessionId: S2, event: 'PRIVATE_EVENT', ...o })
+  const SUA = { from: 'automation', name: 'Mail digest' }
+  const agente = (o: object = {}) => agenteGrezzo(S2, 'done', { stateStartedAt: NOW - 8 * MIN, prompt: PROMPT, lastAssistantMessage: 'Three new mails, one urgent.', botLatestRequest: SUA, ...o })
+  const di = (o: { g?: object | null; giri?: object[]; chat?: object }) => {
+    const q = quadroDi(cliDiUnBot({ casa: o.g === null ? [] : [agente(o.g)], chat: [{ id: S2, title: 'Side', lastActivityAt: NOW - 8 * MIN, lastAsked: PROMPT, lastSaid: 'Three new mails, one urgent.', ...o.chat }], altro: { automazioni: [auto(id, 'Mail digest'), auto(altra, 'Other')], corse: o.giri ?? [giro()] } }))
+    assert.ok(!/PRIVATE/.test(JSON.stringify(q)))
+    return q.automazioni[0].risultato
+  }
+  const buono = { testo: 'Three new mails, one urgent.', chat: S2, quando: NOW - 8 * MIN }, senza = { testo: null, chat: S2, quando: null }
+  // It succeeded and the last reply is its own; also when the chat is no longer open, by its prompt.
+  assert.deepEqual(di({}), buono)
+  assert.deepEqual(di({ g: null }), buono)
+  assert.deepEqual(di({ giri: [giro({ id: 'r0', status: 'dispatch_failed', startedAt: NOW - 90 * MIN }), giro()] }), buono)
+  const lungo = di({ g: { lastAssistantMessage: 'x'.repeat(900) } })!.testo!
+  assert.deepEqual([lungo.length, lungo.at(-1)], [600, '…'])
+  // Orca cuts a reply at 200 characters without saying so.
+  assert.equal(di({ g: { lastAssistantMessage: 'x'.repeat(200) } })!.testo, 'x'.repeat(200) + '…')
+  // Older than the run; a person, another automation or nobody known asked last; the chat is at work; nothing to say.
+  for (const [nome, x] of Object.entries({
+    older: { g: { stateStartedAt: NOW - 11 * MIN } }, olderClosed: { g: null, chat: { lastActivityAt: NOW - 11 * MIN } },
+    person: { g: { botLatestRequest: { from: 'person', text: 'and what about lunch?' } } }, personSamePrompt: { g: { botLatestRequest: { from: 'person', text: PROMPT } } },
+    otherName: { g: { botLatestRequest: { from: 'automation', name: 'Other' } } }, unknown: { g: null, chat: { lastAsked: 'and what about lunch?' } },
+    otherRun: { giri: [giro(), giro({ id: 'r2', automationId: altra, startedAt: NOW - 9 * MIN })] },
+    working: { g: { state: 'working' } }, noReply: { g: { lastAssistantMessage: 'NO_REPLY' } },
+    running: { giri: [giro({ status: 'dispatched' })] }, failed: { giri: [giro({ status: 'dispatch_failed', error: 'PRIVATE_ERROR' })] }
+  })) assert.deepEqual(di(x), senza, nome)
+  // Something in common with the prompt proves nothing: a person writes «today's mail» too. Only the whole prompt does, spaces apart.
+  for (const lastAsked of ['the new mail', 'PRIVATE_PROMPT summarise', PROMPT.slice(0, -1) + '…', PROMPT + ' and tomorrow']) assert.deepEqual(di({ g: null, chat: { lastAsked } }), senza, lastAsked)
+  assert.deepEqual(di({ g: null, chat: { lastAsked: '  ' + PROMPT.replaceAll(' ', '\n ') } }), buono)
+  // Orca says an automation asked, not which one: the text has to be the whole prompt.
+  assert.deepEqual([di({ g: { prompt: 'the new mail', botLatestRequest: { from: 'automation' } } }), di({ g: { botLatestRequest: { from: 'automation' } } })], [senza, buono])
+  // The newest run counts, not the last good one; never run: null.
+  assert.deepEqual(di({ giri: [giro(), giro({ id: 'r3', status: 'dispatched', startedAt: NOW - MIN })] }), senza)
+  assert.equal(di({ giri: [] }), null)
+})
+
+/** The Automations view. The address is worked out, so that TypeScript does not look for the types of a plain module. */
+const vistaAutomazioni = (): Promise<any> => import(new URL('../panel/automazioni.js', import.meta.url).href)
+
+test('in a shared chat with no agent alive, what a person asked after the run is not its result, though the words are in the prompt', async () => {
+  const { automazioni } = await vistaAutomazioni()
+  const PROMPT = '每天早上幫我整理今日行程和未讀郵件'
+  for (const [lastAsked, sua] of [['今日行程', false], ['每天', false], [PROMPT, true], ['每天早上幫我整理 今日行程\n和未讀郵件', true]] as const) {
+    const q = quadroDi(cliDiUnBot({ casa: [], chat: [{ id: S2, title: 'Side', lastActivityAt: NOW - MIN, lastAsked, lastSaid: 'THE-REPLY' }], altro: {
+      automazioni: [soloAutomazione({ id: U(1), name: 'Morning', prompt: PROMPT, enabled: true, bot: { botId: B1, runsIn: 'chat', chat: { sessionId: S2, title: 'Side' } } })],
+      corse: [soloCorsa({ id: 'r1', automationId: U(1), status: 'completed', startedAt: NOW - 60 * MIN, chatSessionId: S2 })] } }))
+    assert.deepEqual(q.automazioni[0].risultato, sua ? { testo: 'THE-REPLY', chat: S2, quando: NOW - MIN } : { testo: null, chat: S2, quando: null }, lastAsked)
+    const html = automazioni(q, NOW, {})
+    assert.deepEqual([html.includes('THE-REPLY'), html.includes('open the chat of that run')], [sua, true])
+  }
+})
+
+test('the result on the card of an automation: the reply as plain text and its chat, the chat alone, or no row', async () => {
+  const { automazioni } = await vistaAutomazioni()
+  const base = quadroDi(cliDiUnBot({ altro: { automazioni: [cinque()[0]], corse: [corsa(1, 'completed', 5)] } }))
+  const con = (risultato: any, altro = {}) => automazioni({ ...base, automazioni: [{ ...base.automazioni[0], dove: { modo: 'nuova' }, risultato, ...altro }] }, NOW, {})
+  const apre = (h: string) => [...h.matchAll(/data-apri="([^"]+)"[^>]*>open the chat of that run ›/g)].map((m) => JSON.parse(m[1].replaceAll('&quot;', '"'))).map((x: any) => [x.bot, x.chat])
+  const breve = con({ testo: '<img src=x> all good', chat: S2, quando: NOW })
+  assert.ok(breve.includes('>result</th>') && breve.includes('&lt;img src=x&gt; all good') && !breve.includes('<img src=x') && !breve.includes('Show more'))
+  assert.deepEqual(apre(breve), [[B1, S2]])
+  assert.ok(breve.indexOf('>last run</th>') < breve.indexOf('>result</th>') && breve.indexOf('>result</th>') < breve.indexOf('>runs in</th>'))
+  // Long: the whole text is there, three lines show, and the rest opens. A Chinese text is long much sooner.
+  for (const [t, k] of [['x'.repeat(201), 'tanto'], ['word '.repeat(20), 'medio'], ['字'.repeat(60), 'medio'], ['字'.repeat(201), 'tanto']]) {
+    const h = con({ testo: t, chat: S2, quando: NOW })
+    assert.ok(h.includes(`class="ris ${k}"`) && h.includes(t) && h.includes('Show more') && h.includes('Show less'), k)
+  }
+  const sola = con({ testo: null, chat: S2, quando: null })
+  assert.ok(sola.includes('>result</th>') && !sola.includes('class="ris'))
+  assert.deepEqual(apre(sola), [[B1, S2]])
+  for (const r of [null, { testo: null, chat: null, quando: null }]) assert.ok(!con(r).includes('>result</th>'))
+  // Its bot is gone: the text stays, with nothing to open; without a text there is no row.
+  assert.deepEqual([con({ testo: 'ok then', chat: S2, quando: NOW }, { botId: 'gone' })].map((h) => [h.includes('ok then'), apre(h).length]), [[true, 0]])
+  assert.ok(!con({ testo: null, chat: S2, quando: null }, { botId: 'gone' }).includes('>result</th>'))
+})
+
 // ---------- to do ----------
 
 /** The storage of the plugin as the panel sees it; `dati` outlives the panel, as in a restart. */

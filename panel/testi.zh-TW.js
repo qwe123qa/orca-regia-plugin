@@ -478,7 +478,10 @@ export const ZH_TW = {
     atTime: '在指定時間',
     onEvent: (fonte, evento) => `${fonte}：${evento}`,
     events: { call: '被呼叫時', message: '收到新訊息時', mentioned: '被提及時', reaction: '有人回應表情時' },
-    rows: { trigger: '觸發', next: '下次執行', last: '上次執行', where: '執行位置' },
+    rows: { trigger: '觸發', next: '下次執行', last: '上次執行', result: '上次結果', where: '執行位置' },
+    openRunChat: '開啟那次的聊天',
+    showMore: '展開',
+    showLess: '收合',
     where: { nuova: '每次開新聊天', chat: '既有聊天', home: '機器人的 Home 聊天', stanza: '群組聊天室', spazio: '既有工作區', spazioNuovo: '每次開新工作區' },
     why: { mancata: '到時間時 Orca 沒有在執行', controllo: '執行前的檢查未通過', nonDisponibile: '聊天、機器人或工作區無法使用', accesso: '代理程式需要你登入', tempo: '執行逾時', spedizione: 'Orca 無法啟動這次執行' },
     sum: {

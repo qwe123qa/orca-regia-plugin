@@ -536,6 +536,12 @@ export type EsitoRegola = { bot: string; nome: string; stato: 'inviata' | 'gia' 
 /** Quello che il pannello sa delle regole da mandare: una per bot, e l'impronta dell'insieme (la conferma deve portarla uguale). */
 export type AnteprimaRegole = { impronta: string; regole: RegolaPerBot[] }
 
+/**
+ * Il risultato dell'ultimo giro di un'automazione. `testo`: l'ultima risposta del bot, solo se è di quel giro (se no null: il
+ * giro è in corso o non è riuscito, o dopo nella chat ha scritto qualcun altro). `quando`: l'ora di quella risposta.
+ */
+export type RisultatoAutomazione = { testo: string | null; chat: string | null; quando: number | null }
+
 /** Un giro di un'automazione. `perche`: il motivo di un giro saltato o fallito, tra questi: il testo dell'errore di Orca non c'è mai, può ripetere l'evento. */
 export type EsitoAutomazione = { stato: 'riuscita' | 'fallita' | 'saltata' | 'inCorso'; quando: number | null; perche?: 'mancata' | 'controllo' | 'nonDisponibile' | 'accesso' | 'tempo' | 'spedizione' }
 
@@ -619,6 +625,8 @@ export type Quadro = {
     dove: { modo: 'nuova' | 'chat' | 'home' | 'stanza' | 'spazio' | 'spazioNuovo'; chat?: string; titolo?: string }
     /** Com'è andato l'ultimo giro. Assente: non ha mai girato, o Orca non lo dice. */
     esito?: EsitoAutomazione
+    /** Cos'ha risposto il bot nell'ultimo giro, e in che chat. Null: non ha mai girato, o Orca non lo dice. */
+    risultato: RisultatoAutomazione | null
     /** L'ultimo giro non riuscito tra quelli letti, e quando sono stati gli altri (ms, dal più nuovo). */
     guasto?: EsitoAutomazione
     fallite: number[]

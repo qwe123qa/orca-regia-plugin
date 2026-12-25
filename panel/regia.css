@@ -1175,6 +1175,18 @@ button.fin:hover { background: var(--pan2); }
 .auto .etichetta.vivo { color: var(--c); border-color: var(--c); }
 .auto td { overflow-wrap: anywhere; }
 .auto-perche { display: block; color: var(--tenue); font-size: 11.5px; }
+/* Il risultato dell'ultimo giro: tre righe, poi si apre. Dove la carta è larga abbastanza da tenerlo tutto, niente da aprire. */
+.ris { container: ris / inline-size; }
+.ris-t { margin: 0; overflow-wrap: anywhere; }
+.ris.medio .ris-t, .ris.lungo .ris-t, .ris.tanto .ris-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ris:has(.ris-piu[open]) .ris-t { display: block; }
+.ris-sotto { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 3px; }
+.ris-piu summary { list-style: none; cursor: pointer; color: var(--menta); }
+.ris-piu summary::-webkit-details-marker { display: none; }
+.ris-piu summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ris-piu[open] .ris-apri, .ris-piu:not([open]) .ris-chiudi { display: none; }
+@container ris (min-width: 410px) { .ris.medio .ris-t { display: block; } .ris.medio .ris-piu { display: none; } }
+@container ris (min-width: 640px) { .ris.lungo .ris-t { display: block; } .ris.lungo .ris-piu { display: none; } }
 .auto.spenta .auto-nome, .auto.spenta td { color: var(--tenue); }
 .auto-esito { white-space: nowrap; }
 .auto-perche code { font: inherit; overflow-wrap: anywhere; user-select: all; }
