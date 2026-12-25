@@ -58,45 +58,54 @@ export function fiamme(st) {
 }
 
 const liscio = (t) => String(t ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
-/** I tre colpi: dove stanno di fianco (parte della stanza, o passi dal bot) e quanto più in basso del primo scoppiano. */
-const COLPI = [{ q: 0.18, dx: -34, giu: 16 }, { q: 0.86, dx: 34, giu: 0 }, { q: 0.5, dx: 0, giu: 52 }]
-/** Quanto sale almeno un razzo, quanto in alto può scoppiare sulla mappa, e quanto resta lontano dai suoi lati. */
-const SALITA = 46, CIMA = 40, LATO = 48
+/** Quanto sale almeno un razzo, e quanto va lontano la scintilla più veloce: tanto resta libero verso i bordi della mappa. */
+const SALITA = 46, RAGGIO = 40, BORDO = RAGGIO + 4
+/** I punti dove uno scoppio si vede di più, attorno al suo centro: il bordo, il cuore, e un poco più giù perché cade. */
+const OMBRA = Array.from({ length: 24 }, (_, k) => { const a = (k * Math.PI) / 8, v = RAGGIO * (k < 16 ? 0.9 : 0.5); return [Math.cos(a) * v, Math.sin(a) * v + 5] })
 /**
- * Dove scoppiano i fuochi di un item, `[x, y, quanto è salito il razzo]`: dal pavimento della stanza del progetto, se no da
- * sopra il suo bot. Vuoto: né l'una né l'altro sono sulla mappa.
+ * Dove scoppiano i fuochi di un item, `[x, y, quanto è salito il razzo]`: sopra la stanza del progetto, se no sopra quella
+ * del suo bot e vicino a lui. I razzi partono dal pavimento; ogni colpo cerca il posto dove copre meno facce e meno nomi,
+ * lontano dai colpi di prima. Vuoto: né l'una né l'altro sono sulla mappa.
  */
 export function centriFesta(f, stanze) {
   const nomi = f.stanze.map(liscio).filter(Boolean)
-  const st = nomi.map((n) => stanze.find((s) => !s.recinto && liscio(s.nome) === n)).find(Boolean)
-  const largo = Math.max(0, ...stanze.map((s) => s.x + s.w))
-  const colpo = (x, terra, y) => {
-    const cima = Math.max(Math.min(CIMA, terra - SALITA), Math.min(y, terra - SALITA))
-    return [r(Math.max(LATO, Math.min(x, largo - LATO))), r(cima), r(terra - cima)]
+  const suo = (x) => x.a.bot && !x.a.esce && x.a.nome.toLowerCase() === f.bot.toLowerCase() && (x.a.server ?? '') === f.server
+  const sua = nomi.map((n) => stanze.find((s) => !s.recinto && liscio(s.nome) === n)).find(Boolean)
+  const st = sua ?? stanze.find((s) => s.posti.some(suo))
+  if (!st) return []
+  const p = sua ? null : st.posti.find(suo), vicino = p ? p.x + p.lato / 2 : null
+  // Facce, nomi sotto le facce, e il titolo di ogni stanza.
+  const pieni = stanze.flatMap((s) => [[s.x, s.y, s.x + 70, s.y + 16], ...s.posti.map((o) => [o.x - 6, o.y - 2, o.x + o.lato + 6, o.y + o.lato + (o.seduto ? 13 : 2)])])
+  const largo = Math.max(...stanze.map((s) => s.x + s.w)), terra = st.y + st.h - 3
+  const passi = (da, a) => { const n = Math.max(0, Math.floor((a - da) / 8)); return a <= da ? [(da + a) / 2] : Array.from({ length: n + 1 }, (_, k) => da + ((a - da) * k) / Math.max(1, n)) }
+  const xs = passi(Math.max(st.x + 6, BORDO), Math.min(st.x + st.w - 6, largo - BORDO))
+  const alto = Math.min(BORDO, terra - SALITA)
+  const ys = passi(Math.max(alto, st.y + 12), Math.max(alto, terra - SALITA - 16))
+  const posti = xs.flatMap((x) => ys.map((y) => [x, y, OMBRA.filter(([a, b]) => pieni.some(([x1, y1, x2, y2]) => x + a > x1 && x + a < x2 && y + b > y1 && y + b < y2)).length + (vicino === null ? 0 : Math.abs(x - vicino) / 12)]))
+  const scelti = []
+  for (let i = 0; i < 3; i++) {
+    const costo = ([x, y, c]) => c + scelti.reduce((t, [a, b]) => t + Math.max(0, 58 - Math.hypot(x - a, y - b)) * 0.4 + (Math.abs(x - a) < 14 ? 1.5 : 0), 0)
+    scelti.push(posti.reduce((m, x) => (costo(x) < costo(m) ? x : m)))
   }
-  if (st) return COLPI.map((c) => colpo(st.x + st.w * c.q, st.y + st.h - 3, st.y + Math.min(34, st.h * 0.3) + c.giu))
-  const p = stanze.flatMap((s) => s.posti.map((x) => ({ ...x, muro: s.x }))).find((x) => x.a.bot && !x.a.esce && x.a.nome.toLowerCase() === f.bot.toLowerCase() && (x.a.server ?? '') === f.server)
-  if (!p) return []
-  // Accanto al muro i colpi si spostano un poco in dentro.
-  const cx = Math.max(p.x + p.lato / 2, p.muro + 33), terra = p.y + p.lato / 2
-  return COLPI.map((c) => colpo(cx + c.dx, terra, terra - SALITA - 20 + c.giu))
+  return scelti.map(([x, y]) => [r(x), r(y), r(terra - y)])
 }
-/** Quante scintille ha uno scoppio, quanto va lontano la più veloce, e quante volte si disegna: la testa e tre di coda, che la seguono. */
-const SCINTILLE = 30, RAGGIO = 69, CODA = 4
+/** Quante scintille ha uno scoppio, e quante volte si disegna: la testa e tre di coda, che la seguono. */
+const SCINTILLE = 36, CODA = 4
 /** Un numero tra 0 e 1 che sembra a caso ma è sempre lo stesso: un ridisegno a metà non deve cambiare lo scoppio. */
 const caso = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v) }
 /**
  * I fuochi di un item: tre colpi sfalsati. Ognuno è un razzo che sale (`su`), un lampo in cima e le scintille, in tutte le
- * direzioni e a velocità diverse. Si muove il gruppo intero, non ogni quadretto: lo slancio è il gruppo che si allarga (chi
- * sta più fuori va più veloce) frenando, il peso è il gruppo che cade accelerando. La coda è lo stesso gruppo, un attimo dopo;
- * `caldo` è la testa ancora bianca, che dura solo l'inizio.
+ * direzioni e a velocità diverse: fuori un giro di fini, dentro uno di più grosse e chiare. Si muove il gruppo intero, non
+ * ogni quadretto: lo slancio è il gruppo che si allarga (chi sta più fuori va più veloce) frenando, il peso è il gruppo che
+ * cade accelerando. La coda è lo stesso gruppo, un attimo dopo; `caldo` è la testa ancora bianca, che dura solo l'inizio;
+ * `brilla` sono le poche che si riaccendono un attimo prima di sparire, in due turni.
  */
 export const fuochi = (f, stanze) => centriFesta(f, stanze).map(([x, y, su], i) => {
-  const scintille = Array.from({ length: SCINTILLE }, (_, k) => {
-    const n = i * 100 + k, a = ((k + (caso(n) - 0.5) * 0.9) * 2 * Math.PI) / SCINTILLE
-    // Una su tre resta dentro, le altre fanno il bordo: la palla è piena, non un anello.
-    const v = (k % 3 === 2 ? 0.3 + caso(n + 50) * 0.3 : 0.72 + caso(n + 50) * 0.28) * RAGGIO
-    return `<b${k % 4 === 1 ? ' class="chiara"' : ''} data-g="dx:${r(Math.cos(a) * v)} dy:${r(Math.sin(a) * v)}"></b>`
-  }).join('')
-  return `<i class="scoppio s${i}" data-g="x:${x} y:${y} su:${su}"><i class="razzo"></i><i class="vampa"></i>${Array.from({ length: CODA }, (_, c) => `<i class="q${CODA - 1 - c}">${scintille}</i>`).join('')}<i class="caldo">${scintille}</i></i>`
+  const lista = Array.from({ length: SCINTILLE }, (_, k) => {
+    const n = i * 100 + k, dentro = k % 3 === 2, a = ((k + (caso(n) - 0.5) * 0.8) * 2 * Math.PI) / SCINTILLE
+    const v = (dentro ? 0.36 + caso(n + 50) * 0.2 : 0.78 + caso(n + 50) * 0.22) * RAGGIO
+    return `<b${dentro ? ' class="chiara"' : k % 3 ? ' class="fine"' : ''} data-g="dx:${r(Math.cos(a) * v)} dy:${r(Math.sin(a) * v)}"></b>`
+  })
+  const scintille = lista.join(''), turno = (t) => lista.filter((_, k) => k % 6 === t).join('')
+  return `<i class="scoppio s${i}" data-g="x:${x} y:${y} su:${su}"><i class="razzo"></i><i class="vampa"></i>${Array.from({ length: CODA }, (_, c) => `<i class="q${CODA - 1 - c}">${scintille}</i>`).join('')}<i class="caldo">${scintille}</i><i class="brilla">${turno(1)}</i><i class="brilla poi">${turno(4)}</i></i>`
 }).join('')

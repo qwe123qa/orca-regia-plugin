@@ -4104,7 +4104,7 @@ test('the switch of the office faces: on by default, kept in the panel storage, 
   assert.equal((await sezioneEspressioni({ storage, cambiate: () => {} } as any)).vedi, false)
   assert.equal((await sezioneEspressioni({ storage: { get: async () => { throw new Error('no') } }, cambiate: () => {} } as any)).vedi, true)
   const css = readFileSync(new URL('../panel/regia.css', import.meta.url), 'utf8')
-  for (const nome of ['ronfa', 'fuma', 'arde', 'sale', 'vampa', 'slancio', 'peso', 'spegne', 'raffredda']) {
+  for (const nome of ['ronfa', 'fuma', 'arde', 'sale', 'vampa', 'slancio', 'peso', 'spegne', 'raffredda', 'brilla', 'brilla-poi']) {
     const corpo = new RegExp(`@keyframes ${nome} \\{(.*)\\}\\n`).exec(css)![1]
     assert.deepEqual([...corpo.matchAll(/([a-z-]+):/g)].map((m) => m[1]).filter((p) => !['transform', 'translate', 'opacity'].includes(p)), [])
   }
@@ -4163,7 +4163,7 @@ test('fireworks go off in the room of the project, or on the bot when no room ma
   for (const uno of festa.split('class="scoppio').slice(1, 4)) {
     const punti = [...uno.slice(uno.indexOf('class="q0"'), uno.indexOf('class="caldo"')).matchAll(/<b[^>]* data-g="dx:(-?[\d.]+) dy:(-?[\d.]+)"/g)].map((m: any) => [Number(m[1]), Number(m[2])])
     const lontani = punti.map(([x, y]) => Math.hypot(x, y))
-    assert.ok(uno.includes('class="razzo"') && punti.length >= 20 && ['q1', 'q2', 'q3', 'vampa'].every((c) => uno.includes(`class="${c}"`)))
+    assert.ok(uno.includes('class="razzo"') && punti.length >= 36 && ['q1', 'q2', 'q3', 'vampa', 'brilla', 'brilla poi', 'fine', 'chiara'].every((c) => uno.includes(`class="${c}"`)))
     assert.equal(new Set(punti.map(([x, y]) => Math.floor((Math.atan2(y, x) + Math.PI) / (Math.PI / 4)) % 8)).size, 8)
     assert.ok(Math.max(...lontani) > 2 * Math.min(...lontani))
   }
@@ -4175,7 +4175,10 @@ test('fireworks go off in the room of the project, or on the bot when no room ma
     const dentro = (st: any, x: number, y: number) => x > st.x && x < st.x + st.w && y > st.y && y < st.y + st.h
     const shop = stanze.find((x: any) => x.nome === 'shop'), bots = stanze.find((x: any) => x.nome === 'Bots')
     for (const st of stanze) for (const p of st.posti.filter((x: any) => x.seduto)) assert.ok(p.y + p.lato + 12.5 <= st.y + st.h - 10.3)
-    for (const [x, y, su] of centriFesta(f, stanze)) assert.ok(x > shop.x && x < shop.x + shop.w && y >= 40 && su >= 40 && Math.abs(y + su - (shop.y + shop.h - 3)) < 0.2)
+    // The whole burst (40 wide) stays on the map, and the three are apart from each other.
+    const W = Math.max(...stanze.map((x: any) => x.x + x.w)), tre = centriFesta(f, stanze)
+    assert.ok(tre.every(([x, y]: number[], i: number) => x >= 40 && x <= W - 40 && tre.slice(0, i).every(([a, b]: number[]) => Math.hypot(x - a, y - b) > 24)))
+    for (const [x, y, su] of tre) assert.ok(x > shop.x && x < shop.x + shop.w && y >= 40 && su >= 40 && Math.abs(y + su - (shop.y + shop.h - 3)) < 0.2)
     assert.ok(centriFesta({ ...f, stanze: ['elsewhere'] }, stanze).every(([x, y, su]: number[]) => dentro(bots, x, y + su)))
     assert.deepEqual(centriFesta({ ...f, stanze: [], bot: 'Nobody' }, stanze), [])
   }
