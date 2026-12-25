@@ -1,5 +1,10 @@
 # Changelog
 
+## Regia Office 1.0.1
+
+- **A click on a worker that is a chat opens that chat.** Before, Orca refused to focus it as a terminal, the plugin opened the workspace instead and said nothing, so the click looked dead. When the chat cannot be opened, the workspace opens and a line at the top of the panel says why.
+- **Pictures and README**: the screenshots are taken with the default settings, and the README is a short page; the details moved to `docs/reference.md`.
+
 ## Regia Office 1.0.0 — first public version
 
 An unofficial fork of [Regia by cryptosecco](https://github.com/cryptosecco/orca-regia-plugin), from its 0.9.7. Everything below this section is the original's own history, unchanged. It asks for the same capabilities as Regia 0.9.7. It runs more read commands of the Orca CLI, among them `automations runs`; the README lists them all.
