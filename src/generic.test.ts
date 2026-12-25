@@ -3205,7 +3205,7 @@ test('the chat a click on a bot opens: the one waiting longest, else the one at 
   const item = (n: number, status: string, chat: string | null, min: number, links: object[] = []) => ({ uid: 'i' + n, number: n, title: 'Item ' + n, status, lastActivityAt: NOW - min * MIN, createdAt: NOW - 99 * MIN, ...(chat ? { chat: { id: chat, kind: 'chat', title: 'x' } } : {}), links })
   const q = (o: any) => quadroDi(cliDiUnBot(o))
   // The chats the diagram's node (both cuts) and the card's «open chat» open.
-  const nodo = (x: any) => new Set([...V.diagramma(x, NOW).matchAll(/<g class="nodo [^"]*"[^>]*?data-apri="([^"]+)"/g)].map((m) => JSON.parse(m[1].replaceAll('&quot;', '"'))).filter((a: any) => a.bot === B1).map((a: any) => a.chat))
+  const nodo = (x: any) => new Set([...V.diagramma(x, NOW).matchAll(/<g class="nodo [^"]*"[^>]*?data-apri="([^"]+)"/g)].map((m) => JSON.parse(m[1].replaceAll('&quot;', '"'))).filter((a: any) => a.bot === B1 && !a.terminale).map((a: any) => a.chat))
   const scheda = (x: any) => { const h = V.tabelle(x, NOW, { schedeBot: { [B1]: true } }); return h.slice(h.indexOf('data-bot="Uno"'), h.indexOf('</article>', h.indexOf('data-bot="Uno"'))) }
   const apre = (x: any) => { const c = JSON.parse(/class="collega chat"[^>]*data-apri="([^"]+)"/.exec(scheda(x))![1].replaceAll('&quot;', '"')).chat; assert.deepEqual([...nodo(x)], [c]); return c }
   const lavora = agenteGrezzo(S1, 'working')
@@ -3229,6 +3229,73 @@ test('the chat a click on a bot opens: the one waiting longest, else the one at 
   const chatIn = (html: string, re: RegExp) => [...html.matchAll(re)].map((m) => JSON.parse(m[1].replaceAll('&quot;', '"'))).map((a: any) => [a.bot, a.chat])
   assert.deepEqual(chatIn(scheda(due), /<button type="button" class="collega item" data-apri="([^"]+)"/g), [[B1, S4], [B1, S5]])
   assert.deepEqual(chatIn(V.coda(due, NOW, {}), /<button type="button" class="voce-testa" data-apri="([^"]+)"/g).sort(), [[B1, S4], [B1, S5]])
+})
+
+test('a click on a worker that is a chat opens that chat through its bot; when it cannot, its workspace opens and the panel says so', async () => {
+  const V = await leViste()
+  const TERM = 'term_demo_shop'
+  const q = quadroDi(cliDiUnBot({ schede: [progetto([
+    agenteGrezzo(W1, 'working', { parentPaneKey: riquadro(S2), taskTitle: 'A chat' }),
+    agenteGrezzo(W2, 'working', { parentPaneKey: riquadro(S1), taskTitle: 'A terminal', address: TERM })
+  ])] }))
+  // The node: the chat goes with its bot and says «chat»; a terminal is as before.
+  const nodo = (nome: string) => {
+    const m = [...V.diagramma(q, NOW).matchAll(/<g class="nodo [^>]*>/g)].map((x) => x[0]).find((x) => x.includes(`data-k="nodo:${nome}"`))!
+    return { apri: JSON.parse(/data-apri="([^"]+)"/.exec(m)![1].replaceAll('&quot;', '"')), testo: m }
+  }
+  const chat = nodo('A chat'), terminale = nodo('A terminal'), sessione = 'orca_session_id:' + W1
+  assert.deepEqual(chat.apri, { percorso: '/code/shop', terminale: sessione, bot: B1, chat: sessione })
+  assert.deepEqual(terminale.apri, { percorso: '/code/shop', terminale: TERM })
+  assert.ok(chat.testo.includes('click: open its chat') && !chat.testo.includes('terminal in Orca'))
+  assert.ok(terminale.testo.includes('click: its terminal in Orca'))
+
+  const f = finte()
+  const base = f.dip.lancia, aperte: string[][] = []
+  let risposta: () => string = () => JSON.stringify({ ok: true, result: { chatId: sessione, focused: true } })
+  f.dip.lancia = async (eseguibile, argomenti, scadenzaMs) => {
+    if (argomenti.slice(0, 3).join(' ') !== 'bot chats open') return base(eseguibile, argomenti, scadenzaMs)
+    aperte.push(argomenti)
+    return risposta()
+  }
+  let focused = true
+  const host = mockHost({
+    results: { 'workspace.list': { workspaces: [{ id: 'shop', kind: 'worktree', name: 'main', path: '/code/shop', branch: 'main', hostId: 'local' }], truncated: false }, 'terminal.focus': () => ({ focused }), 'workspace.open': { opened: true }, 'commands.run': { ran: true }, 'notifications.show': { delivered: true }, 'statusBar.update': { ok: true } },
+    settings: {}, storage: {}
+  })
+  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
+  attivo = worker
+  await worker.request('regia.aggiorna')
+  const clic = { ...chat.apri, bot: ATLAS }
+  assert.deepEqual(await worker.request('regia.apri', clic), { aperto: true, come: 'chat' })
+  assert.deepEqual(aperte, [['bot', 'chats', 'open', sessione, '--bot', ATLAS, '--focus', '--json']])
+  assert.equal(host.callsOf('workspace.open').length, 0)
+  // Refused, not brought to the front, an unknown bot, no bot, an id that is not one: the workspace, and our own sentence.
+  const soloScheda = { aperto: true, come: 'scheda', motivo: 'Opened its workspace: this worker is a chat, and its tab could not be brought to the front.' }
+  risposta = () => JSON.stringify({ ok: false, error: { message: 'SECRET words of Orca' } })
+  assert.deepEqual(await worker.request('regia.apri', clic), soloScheda)
+  risposta = () => JSON.stringify({ ok: true, result: { chatId: sessione, focused: false } })
+  assert.deepEqual(await worker.request('regia.apri', clic), soloScheda)
+  assert.equal(aperte.length, 3)
+  for (const altro of [{ ...clic, bot: B1 }, { percorso: '/code/shop', terminale: sessione }, { ...clic, chat: '--focus' }]) assert.deepEqual(await worker.request('regia.apri', altro), soloScheda)
+  assert.equal(aperte.length, 3)
+  assert.equal(host.callsOf('workspace.open').length, 5)
+  // A chat is never asked for as a terminal.
+  assert.equal(host.callsOf('terminal.focus').length, 0)
+  assert.ok(!JSON.stringify(worker.logs ?? []).includes('SECRET'))
+  // A terminal: focused as before; when it is not, its workspace and a sentence.
+  assert.deepEqual(await worker.request('regia.apri', terminale.apri), { aperto: true, come: 'terminale' })
+  assert.deepEqual(host.callsOf('terminal.focus'), [{ terminalId: TERM }])
+  focused = false
+  const senzaFuoco = await worker.request('regia.apri', terminale.apri) as any
+  assert.deepEqual(senzaFuoco, { aperto: true, come: 'scheda', motivo: 'Opened its workspace: its terminal could not be brought to the front.' })
+  assert.equal(aperte.length, 3)
+  // Chinese has its own words for both sentences.
+  const testi: string = '../panel/testi.zh-TW.js'
+  const { ZH_TW } = await import(testi)
+  const inCinese = (m: string) => ZH_TW.daWorker.motivi.find(([forma]: [RegExp]) => forma.test(m))?.[1]()
+  assert.equal(inCinese(soloScheda.motivo), '已開啟它的工作區，這個工作者是聊天，沒辦法直接切到它的分頁。')
+  assert.equal(inCinese(senzaFuoco.motivo), '已開啟它的工作區，沒辦法直接切到它的終端機。')
+  assert.equal(ZH_TW.hover.itsChat, '點擊：開啟它的聊天')
 })
 
 const ilCassetto = () => import('../panel/cassetto.js')

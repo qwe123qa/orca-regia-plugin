@@ -184,6 +184,7 @@ export const ZH_TW = {
 
   hover: {
     itsTerminal: CLICK + '它在 Orca 中的終端機',
+    itsChat: CLICK + '開啟它的聊天',
     itsCard: CLICK + '它的卡片',
     workerTerminal: CLICK + '該工作者在 Orca 中的終端機',
     queueView: CLICK + '佇列檢視',
@@ -872,6 +873,8 @@ export const ZH_TW = {
       [/^No hierarchy is defined yet: nothing was sent\.$/, () => '還沒有定義階層：沒有傳送任何內容。'],
       [/^The hierarchy or the bots changed since the preview: nothing was sent\. Look at the new preview\.$/, () => '階層或機器人在預覽之後有變更：沒有傳送任何內容。請查看新的預覽。'],
       [/^Cannot read which rules were already sent: nothing was sent\.$/, () => '無法讀取哪些規則已經傳送過：沒有傳送任何內容。'],
+      [/^Opened its workspace: this worker is a chat, and its tab could not be brought to the front\.$/, () => '已開啟它的工作區，這個工作者是聊天，沒辦法直接切到它的分頁。'],
+      [/^Opened its workspace: its terminal could not be brought to the front\.$/, () => '已開啟它的工作區，沒辦法直接切到它的終端機。'],
       [/^Cannot find this tab in Orca\.$/, () => '在 Orca 中找不到這個分頁。'],
       [/^The chat has its tab again in ([\s\S]*)'s workspace: open that workspace in Orca to see it\.$/, (x) => `聊天的分頁已在 ${x} 的工作區中重新開啟：請在 Orca 中開啟該工作區查看。`],
       [/^Opened ([\s\S]*)'s workspace, not the chat: ([\s\S]*)\.$/, (x, y) => `已開啟 ${x} 的工作區，而不是聊天：${y}。`],

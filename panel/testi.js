@@ -184,6 +184,7 @@ const TESTI = {
   // Hover box lines (the ones that start with CLICK say what a click does).
   hover: {
     itsTerminal: CLICK + 'its terminal in Orca',
+    itsChat: CLICK + 'open its chat',
     itsCard: CLICK + 'its card',
     workerTerminal: CLICK + 'the worker\'s terminal in Orca',
     queueView: CLICK + 'the Queue view',

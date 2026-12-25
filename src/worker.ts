@@ -93,6 +93,10 @@ const CHIAVE_REGOLE = 'gerarchia.inviate'
 const CHIAVE_VIOLAZIONI = 'gerarchia.avvisate'
 /** Tutti i server abbinati, come li sceglie il menu. */
 const TUTTI_I_SERVER: ServerScelto = { via: '*', nome: '' }
+/** Un agente che vive in una chat di Orca: al posto di un terminale ha l'id della sessione. */
+const inChat = (terminale: unknown): boolean => typeof terminale === 'string' && terminale.startsWith('orca_session_id:')
+const SOLO_SCHEDA_CHAT = 'Opened its workspace: this worker is a chat, and its tab could not be brought to the front.'
+const SOLO_SCHEDA_TERMINALE = 'Opened its workspace: its terminal could not be brought to the front.'
 /** Come finisce, col registro condiviso, il motivo di un invio che forse è arrivato. */
 const FORSE_E_BASTA = 'Check the chat: the choice may have reached it. Regia Office will not send it again for this question: if it is not there, answer there.'
 
@@ -1233,6 +1237,8 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     if (!suo) return apriScheda(b)
     const esito = await apriChat(dip, eseguibileBuono(dip, (await leggiImpostazioni()).orca, memoria), { bot: String(suo.id), chat, ...(server ? { server } : {}) })
     if (esito.aperta && esito.attiva && !server) return { aperto: true, come: 'chat' }
+    // Un worker che è una chat: si apre la sua scheda, che lo dice con parole nostre (mai quelle di Orca).
+    if (inChat(b.terminale)) return apriScheda(b)
     const casa = await apriScheda(b)
     const nome = corto(String(suo.name ?? 'the bot'), 40)
     if (esito.aperta) return casa.aperto ? { aperto: true, come: 'chat' } : { aperto: true, come: 'chat', motivo: `The chat has its tab again in ${nome}'s workspace: open that workspace in Orca to see it.` }
@@ -1251,7 +1257,8 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     // Un bot di un server di cui qui non si sa la casa: la si cerca, per nome, tra le cartelle del suo server.
     const idBot = server && typeof b?.bot === 'string' && ID_BOT.test(b.bot) ? b.bot : ''
     const nomeBot = idBot ? String((memoria.grezza?.bots ?? []).find((x: any) => String(x?.id) === idBot && serverDi(x)?.via === server)?.name ?? '') : ''
-    if (terminale) {
+    // `terminal.focus` rifiuta sempre una chat: non si chiede nemmeno.
+    if (terminale && !inChat(terminale)) {
       try {
         if ((await orca.host.call('terminal.focus', { terminalId: terminale })).focused) return { aperto: true, come: 'terminale' }
       } catch {
@@ -1305,7 +1312,8 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
       if (scheda) {
         try {
           await orca.host.call('workspace.open', { workspaceId: scheda.id })
-          return { aperto: true, come: 'scheda' }
+          // Si voleva un agente preciso e si è aperta solo la sua scheda: se era già davanti non si vedrebbe niente, quindi lo si dice.
+          return { aperto: true, come: 'scheda', ...(terminale ? { motivo: inChat(terminale) ? SOLO_SCHEDA_CHAT : SOLO_SCHEDA_TERMINALE } : {}) }
         } catch (e) {
           // Orca rifiuta un worktree git di un server abbinato con `selector_not_found`: si apre la casa del suo bot, o la
           // cartella genitore se è una di quel server. Ogni altro errore si dice com'è.

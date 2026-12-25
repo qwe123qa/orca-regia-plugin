@@ -147,6 +147,10 @@ export const comeSiLegge = (testo) => `<details class="nota"><summary>${T.howToR
 
 /** Il bersaglio di un clic: la cartella, il terminale e, se la cosa sta su un server abbinato, quel server. */
 const doveVa = (b) => ({ percorso: b.percorso || null, terminale: b.terminale || null, ...(b.server ? { server: b.server } : {}), ...((b.server || b.chat) && b.bot ? { bot: b.bot } : {}), ...(b.chat && b.bot ? { chat: b.chat } : {}) })
+/** Un agente che vive in una chat di Orca, non in un terminale: al posto del terminale ha l'id della sessione. */
+const inChat = (b) => String(b?.terminale ?? '').startsWith('orca_session_id:')
+/** Dove porta un clic su un worker del bot `b`: se è una chat, a quella chat, che si apre dal suo bot. */
+const versoWorker = (dove, b) => (inChat(dove) && b.id ? { ...dove, bot: b.id, chat: dove.terminale } : dove)
 /** C'è dove andare: una cartella, un terminale, un bot di un server abbinato (la sua casa la trova il worker), o una chat di un bot. */
 const siApre = (b) => Boolean(b && (b.percorso || b.terminale || (b.bot && (b.server || b.chat))))
 /** Attributi di un elemento che, cliccato, porta Orca su una scheda o un terminale. */
@@ -788,13 +792,13 @@ export function flusso(q, ora) {
       stato: statoBot(b),
       msg: conLead.length,
       vivo: recente(conLead),
-      figli: b.figli || [],
+      figli: (b.figli || []).map((x) => ({ ...x, apri: versoWorker(x.apri, b) })),
       consegne: consegne.length,
       inCorso: consegne.filter((x) => x.stato === 'working').length,
       msgWorker: conWorker.length,
       // Una carta per agente, non per cartella: due worker nella stessa cartella sono due. Un worker con un compito porta il suo
       // titolo, gli altri il nome dello spazio di lavoro; la PR è della cartella, e va sulla prima carta. Prima chi si muove.
-      worker: vivi.flatMap((w) => w.agenti.map((a, i) => ({ nome: (a.worker && a.titolo) || (i && a.titolo) || w.nome, dove: [w.progetto, w.nome].filter(Boolean).join(' · '), stato: falliti.has(a.terminale) ? 'errore' : a.stato, da: a.da, su: suCosaInfo({ agente: NOME_PROGRAMMA[a.tipo] || a.tipo || '', modello: a.modello || '', sforzo: a.sforzo || '' }, q), pr: w.pr && !i ? { numero: w.pr.numero, controlli: controlli(w.pr) } : null, apri: { percorso: w.percorso, terminale: a.terminale, ...(w.server ? { server: w.server } : {}) } }))).sort((x, y) => (PESO[x.stato] ?? 9) - (PESO[y.stato] ?? 9)),
+      worker: vivi.flatMap((w) => w.agenti.map((a, i) => ({ nome: (a.worker && a.titolo) || (i && a.titolo) || w.nome, dove: [w.progetto, w.nome].filter(Boolean).join(' · '), stato: falliti.has(a.terminale) ? 'errore' : a.stato, da: a.da, su: suCosaInfo({ agente: NOME_PROGRAMMA[a.tipo] || a.tipo || '', modello: a.modello || '', sforzo: a.sforzo || '' }, q), pr: w.pr && !i ? { numero: w.pr.numero, controlli: controlli(w.pr) } : null, apri: versoWorker({ percorso: w.percorso, terminale: a.terminale, ...(w.server ? { server: w.server } : {}) }, b) }))).sort((x, y) => (PESO[x.stato] ?? 9) - (PESO[y.stato] ?? 9)),
       fermi: b.worker.length - vivi.length,
       schedeFerme: b.worker.filter((w) => !vivi.includes(w))
     }
@@ -987,7 +991,7 @@ function figliSvg({ lista = [], usciti = [], nati = [], spenti = [], max = 5 }, 
     const px = sinistra + 9 + i * 15, py = sotto + 7
     const da = f.da ? T.tempo.forDur(durata((padre.ora - f.da) / 1000)) : ''
     const azione = f.classe === ' esce' ? '' : azApri(f.apri)
-    return `<g class="figlio c-${f.vecchio ? 'fermo vecchio' : f.stato}${f.classe}${azione ? ' clic' : ''}"${azione}${info(T.figlio.kindOf(f.nome, TIPO_FIGLIO[f.tipo] || TIPO_FIGLIO.agente, padre.nome), f.classe === ' esce' ? T.figlio.gone : f.vecchio ? T.fermo.wasWorking : `${STATO_FIGLIO[f.stato] || f.stato}${da}`, f.agente, azione ? T.hover.itsTerminal : '')} aria-hidden="true"><path class="stelo" d="M${px + 5} ${sotto} V${py}"/><circle class="pip" cx="${px + 5}" cy="${py + 5}" r="5"/><rect class="presa" x="${px - 2.5}" y="${sotto}" width="15" height="19"/></g>`
+    return `<g class="figlio c-${f.vecchio ? 'fermo vecchio' : f.stato}${f.classe}${azione ? ' clic' : ''}"${azione}${info(T.figlio.kindOf(f.nome, TIPO_FIGLIO[f.tipo] || TIPO_FIGLIO.agente, padre.nome), f.classe === ' esce' ? T.figlio.gone : f.vecchio ? T.fermo.wasWorking : `${STATO_FIGLIO[f.stato] || f.stato}${da}`, f.agente, azione ? (inChat(f.apri) ? T.hover.itsChat : T.hover.itsTerminal) : '')} aria-hidden="true"><path class="stelo" d="M${px + 5} ${sotto} V${py}"/><circle class="pip" cx="${px + 5}" cy="${py + 5}" r="5"/><rect class="presa" x="${px - 2.5}" y="${sotto}" width="15" height="19"/></g>`
   }
   const piu = resto ? `<text class="figli-piu" x="${sinistra + 9 + mostrati.length * 15}" y="${sotto + 16}"${info(T.figlio.moreStartedBy(plurale(resto, ...T.n.moreAgent), padre.nome), T.figlio.listedBelow)}>+${resto}</text>` : ''
   const lb = String(c.attivi).length * 5.6 + 8
@@ -1213,11 +1217,11 @@ function disegno(f, largo, vista = {}) {
     const da = w.da ? ' ' + durata((f.ora - w.da) / 1000) : '', per = w.da ? T.tempo.forDur(durata((f.ora - w.da) / 1000)) : ''
     const p = w.padrone, capo = p.b
     const terminale = azApri(w.apri)
-    const dice = [T.hover.workerOf(w.nome, capo.nome), w.dove, w.su, `${dici(w.stato)}${per}`, w.pr ? T.hover.prChecks(w.pr.numero, CONTROLLI[w.pr.controlli] || T.pr.none) : T.hover.noPr, terminale ? T.hover.itsTerminal : '']
+    const dice = [T.hover.workerOf(w.nome, capo.nome), w.dove, w.su, `${dici(w.stato)}${per}`, w.pr ? T.hover.prChecks(w.pr.numero, CONTROLLI[w.pr.controlli] || T.pr.none) : T.hover.noPr, terminale ? (inChat(w.apri) ? T.hover.itsChat : T.hover.itsTerminal) : '']
     // I worker del bot al centro stanno a sinistra: il loro filo gira attorno ai bot lungo il margine, invece di passarci dietro.
     // Quelli di un bot che ha altre righe di bot sotto scendono per il canale accanto alla sua colonna.
     const via = o && capo === o ? `M${xh - wh / 2} ${Y.lead} H3 V${yWk - 10} H${xw[i]} V${yWk - 2}` : p.r < ultima ? `M${p.x} ${p.y} V${p.y + 8} H${canale(p.c) + 3} V${yWk - 16} H${xw[i]} V${yWk - 2}` : `M${p.x} ${p.y} L${xw[i]} ${yWk - 2}`
-    archi.push(arco(via, k === 'lavoro' ? 'vivo' : k === 'aspetta' ? 'aspetta' : k === 'finito' ? 'finito' : k === 'errore' ? 'errore' : 'fermo', capo.msgWorker, terminale + info(`${capo.nome} → ${w.nome}`, `${dici(w.stato)}${per}`, ...lavoroDi(capo), terminale ? T.hover.workerTerminal : '')))
+    archi.push(arco(via, k === 'lavoro' ? 'vivo' : k === 'aspetta' ? 'aspetta' : k === 'finito' ? 'finito' : k === 'errore' ? 'errore' : 'fermo', capo.msgWorker, terminale + info(`${capo.nome} → ${w.nome}`, `${dici(w.stato)}${per}`, ...lavoroDi(capo), terminale ? (inChat(w.apri) ? T.hover.itsChat : T.hover.workerTerminal) : '')))
     if (w.pr) {
       const versoPr = info(T.hover.workerPrLine(w.nome, w.pr.numero), T.pr.checks(CONTROLLI[w.pr.controlli] || T.pr.none))
       archi.push(arco(`M${xw[i]} ${yWkGiu} L${m.tu[0] + (xw[i] - m.tu[0]) * 0.2} ${yPr - 2}`, w.pr.controlli === 'lavoro' ? 'vivo' : w.pr.controlli || 'fermo', 0, versoPr))
