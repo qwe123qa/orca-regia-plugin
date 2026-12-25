@@ -14,7 +14,7 @@
 // che riguarda un bot di un server (la domanda riletta, la scelta mandata, la scheda aperta) va a quel server, o niente.
 import type { OrcaWorkerApi } from 'orca/worker'
 import { apriChat, CASE_BOT, comandiARotazione, dipendenzeVere, dividiPercorso, eseguibileBuono, espandi, FILE_DI_CASA, ID_BOT, ID_CHAT, leggiCliAGiri, leggiFoto, leggiFotoDeiServer, leggiItem, leggiMotore, leggiRegistro, leggiSandbox, leggiSchedeDi, mandaRegola, mandaScelta, memoriaCli, memoriaDeposito, SANDBOX, FORSE, type Dipendenze, type Presa } from './fonti'
-import { botScelteDa, chatDiGruppo, chiaveScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, legamiDa, legamiTra, linguaDiAdesso, linguaPannello, linguaSceltaDa, messaggioScelta, regolePerBot, squadreDi, teamDa, testoAvvisoViolazioni, unisciLegami, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, voceBarra, type FotoBot, type Legame, type ParteCli, type Squadre } from './norma'
+import { botScelteDa, chatDiGruppo, chiaveScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, linguaDiAdesso, linguaPannello, linguaSceltaDa, messaggioScelta, regolePerBot, squadreDi, teamDa, testoAvvisoViolazioni, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, voceBarra, type FotoBot, type ParteCli, type Squadre } from './norma'
 import { falliteNuove, finita, MINUTI_PREDEFINITI, minutiSollecitoDa, sollecita, sollecitiDa, sollecitoDi, statoFalliteDa, testoFallite, testoSollecito, type Solleciti, type StatoFallite } from './promemoria'
 import { CHIAVE_LETTI, lettiAlGiro, lettiDa, nonLetti, type Letti } from '../panel/letti.js'
 import { EDIZIONE } from './edizione'
@@ -87,11 +87,10 @@ const CHIAVE_LINGUA_ORCA = 'lingua.orca'
 const CHIAVE_MODELLI = 'modelli.preferenze'
 /**
  * I team e la gerarchia della vista Hierarchy, nello storage del plugin (non nelle impostazioni, che tengono solo
- * tipi semplici): i team corretti a mano; i legami tra bot già visti, da cui si propongono gli altri; la gerarchia
+ * tipi semplici): i team corretti a mano; la gerarchia
  * del costruttore; a quali bot è già stata mandata quale regola (per non rimandarla); le violazioni già avvisate.
  */
 const CHIAVE_TEAM = 'team.manuali'
-const CHIAVE_LEGAMI = 'team.legami'
 const CHIAVE_GERARCHIA = 'gerarchia'
 const CHIAVE_REGOLE = 'gerarchia.inviate'
 const CHIAVE_VIOLAZIONI = 'gerarchia.avvisate'
@@ -344,7 +343,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
 
     const automazioni = cli.parte ? null : ((await EDIZIONE.automazioni?.(orca)) ?? null)
 
-    const nuovo = componi({ ...inPiu, adesso, cli, motore, motoreSpento: !percorsoStato, api: { workspaces, automazioni }, botInArrivo: imp.botAttesi, foto: [...foto, ...fotoServer], casa: dip.casa, opzioni: imp, fermo: !imp.animazioni, sandbox, squadre: await caricaSquadre(conCli && !cli.errore && !cli.parte?.parziale) })
+    const nuovo = componi({ ...inPiu, adesso, cli, motore, motoreSpento: !percorsoStato, api: { workspaces, automazioni }, botInArrivo: imp.botAttesi, foto: [...foto, ...fotoServer], casa: dip.casa, opzioni: imp, fermo: !imp.animazioni, sandbox, squadre: await caricaSquadre() })
     await segnaRegole(nuovo, adesso)
     if (!EDIZIONE.scelteAllaCoda) nuovo.invioScelte = destinoScelte(nuovo.bot, await caricaBotScelte())
     if (server) nuovo.serverScelto = server
@@ -936,27 +935,17 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   // ---------- i team e la gerarchia (la vista Hierarchy) ----------
 
   /**
-   * I team corretti a mano e i legami già visti, letti dallo storage una volta. Una gerarchia salvata quando c'era la vista
-   * Hierarchy resta nello storage ma non vale: niente livelli nell'albero, né avvisi per regole che non si possono più cambiare. `letta`: la CLI ha
-   * appena risposto per intero, e i legami che si vedono adesso si aggiungono a quelli ricordati (e si salvano se
-   * cambiano). Uno storage che non si legge vale vuoto per questo giro, e si rilegge al prossimo.
+   * I team corretti a mano, letti dallo storage una volta. Una gerarchia salvata quando c'era la vista
+   * Hierarchy resta nello storage ma non vale: niente livelli nell'albero, né avvisi per regole che non si possono più cambiare. I legami
+   * salvati dalle versioni di prima (`team.legami`: chi si era scritto) non si leggono più. Uno storage che non si legge vale vuoto per questo giro, e si rilegge al prossimo.
    */
-  async function caricaSquadre(letta = false): Promise<Squadre> {
+  async function caricaSquadre(): Promise<Squadre> {
     if (!squadre) {
       try {
-        const [t, l] = await Promise.all([orca.storage.get(CHIAVE_TEAM), orca.storage.get(CHIAVE_LEGAMI)])
-        squadre = { manuali: teamDa(t) ?? [], legami: legamiDa(l), gerarchia: null }
+        squadre = { manuali: teamDa(await orca.storage.get(CHIAVE_TEAM)) ?? [], gerarchia: null }
       } catch (e) {
         orca.log('gerarchia: ' + messaggio(e))
         return {}
-      }
-    }
-    const bot = cli.parte?.bot
-    if (letta && bot?.length) {
-      const nuovi = unisciLegami(squadre.legami, legamiTra(bot, cli.parte?.messaggi ?? []), new Set(bot.map((b) => b.id)))
-      if (JSON.stringify(nuovi) !== JSON.stringify(squadre.legami)) {
-        squadre.legami = nuovi
-        await orca.storage.set(CHIAVE_LEGAMI, nuovi).catch((e) => orca.log('gerarchia: ' + messaggio(e)))
       }
     }
     return squadre
@@ -1046,7 +1035,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
 
   /**
    * I team corretti a mano (rinominati, o con un bot spostato): si controllano, si salvano e vincono sulla proposta.
-   * Un elenco vuoto torna alla proposta di adesso, e dimentica anche i legami ricordati. Non manda niente.
+   * Un elenco vuoto torna alla proposta di adesso. Non manda niente.
    */
   async function salvaTeam(chiesta: unknown): Promise<{ team: Team[]; violazioni: Quadro['violazioni'] } | { errore: string }> {
     const nuovi = chiesta && typeof chiesta === 'object' ? teamDa((chiesta as { team?: unknown }).team) : null
@@ -1059,12 +1048,10 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     if (nuovi.some((t) => t.bot.some((id) => !veri.has(id)))) return { errore: 'One of those is not one of Orca\'s bots: nothing changed.' }
     try {
       await orca.storage.set(CHIAVE_TEAM, nuovi)
-      if (!nuovi.length) await orca.storage.set(CHIAVE_LEGAMI, [])
     } catch (e) {
       return { errore: 'Cannot save the teams: ' + messaggio(e) }
     }
     squadre.manuali = nuovi
-    if (!nuovi.length) squadre.legami = []
     orca.log(nuovi.length ? `teams corrected by hand: ${nuovi.length}` : 'teams back to the proposal')
     await rifaiSquadre(q)
     const { team, violazioni } = statoSquadre(q)

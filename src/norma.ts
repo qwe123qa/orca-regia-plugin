@@ -2128,7 +2128,7 @@ export type Ingressi = {
   fermo?: boolean
   /** Le prove della sandbox, vive e appena finite. Null o assente: su questa macchina la sandbox non c'è. */
   sandbox?: { prove: Prova[] } | null
-  /** I team corretti a mano, i legami tra bot già visti e la gerarchia del costruttore, dallo storage del plugin. */
+  /** I team corretti a mano e la gerarchia del costruttore, dallo storage del plugin. */
   squadre?: Squadre
 }
 
@@ -2391,170 +2391,59 @@ export const chiaveServer = (chiave: string): { via: string; resto: string } => 
 export type ServerAscoltati = { ok: ReadonlySet<string>; interi: ReadonlySet<string> }
 
 // ---------- i team e la gerarchia ----------
-// I team si propongono da quello che la Regia già legge, e si correggono a mano; la gerarchia è quella definita nel
+// I team si propongono dalle chat di gruppo di Orca, e si correggono a mano; la gerarchia è quella definita nel
 // costruttore del pannello. Tutto qui è puro: lo storage lo legge e lo scrive il worker.
 
 export const MASSIMO_TEAM = 24
 export const MASSIMO_LIVELLI = 8
-const MASSIMO_LEGAMI = 600
 const ID_TEAM = /^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/
 /** L'id di un bot dentro un team o un livello: quello di Orca (un UUID) o quello di un bot visto solo dal file di stato. Non entra in nessun comando. */
 const idMembro = (x: unknown): string | null => (typeof x === 'string' && x.length > 0 && x.length <= 120 && !/[\u0000-\u001f\u007f]/.test(x) ? x : null)
 
-/**
- * Un legame tra due bot, da quello che si legge. `forza`: 0 stanno nella stessa chat di gruppo, 1 si sono scritti,
- * 2 lavorano sullo stesso progetto. `nome`: il gruppo o il progetto. `a` è sempre l'id che viene prima.
- */
-export type Legame = { a: string; b: string; forza: 0 | 1 | 2; nome?: string }
-
 /** Quello che il worker tiene nello storage del plugin per i team e la gerarchia. */
-export type Squadre = { manuali?: Team[]; legami?: Legame[]; gerarchia?: Gerarchia | null }
-
-const legame = (x: string, y: string, forza: Legame['forza'], nome = ''): Legame => ({ a: x < y ? x : y, b: x < y ? y : x, forza, ...(nome ? { nome } : {}) })
-
-/**
- * I legami che si vedono adesso, dal più forte: i bot nella stessa chat di gruppo (`Bot.gruppi`, dalle chat
- * «bot-group-member-…» di `bot chats`), i bot che si sono scritti (`messaggi`, coi ruoli di `chi()`: contano solo
- * quelli tra due bot), i bot con una scheda nello stesso progetto (`worktree ps`). `bot list` non dice a che team
- * o gruppo appartiene un bot (campi: id, name, agent, paused, linked, specialty, chats): se un giorno lo dirà, va qui per primo.
- */
-export function legamiTra(bot: Bot[], messaggi: Messaggio[]): Legame[] {
-  const fuori: Legame[] = []
-  const aCoppie = (ids: string[], forza: Legame['forza'], nome: string): void => {
-    // Una catena basta a tenerli insieme: non serve una coppia per ogni due.
-    for (let i = 1; i < ids.length; i++) fuori.push(legame(ids[0], ids[i], forza, nome))
-  }
-  const per = (chiavi: (b: Bot) => string[]): Map<string, string[]> => {
-    const m = new Map<string, string[]>()
-    for (const b of bot) for (const k of new Set(chiavi(b))) m.set(k, [...(m.get(k) ?? []), b.id])
-    return m
-  }
-  for (const [nome, ids] of per((b) => b.gruppi ?? [])) aCoppie(ids, 0, nome)
-  const perNome = new Map(bot.map((b) => [b.nome, b.id]))
-  for (const m of messaggi) {
-    if (m.da.ruolo !== 'bot' || m.a.ruolo !== 'bot') continue
-    const x = perNome.get(m.da.nome), y = perNome.get(m.a.nome)
-    if (x && y && x !== y) fuori.push(legame(x, y, 1))
-  }
-  for (const [nome, ids] of per((b) => b.worker.map((w) => w.progetto).filter((p) => p && p !== 'Bots'))) aCoppie(ids, 2, nome)
-  return senzaDoppi(fuori)
-}
-
-const senzaDoppi = (legami: Legame[]): Legame[] => {
-  const per = new Map<string, Legame>()
-  for (const l of legami) {
-    const k = `${l.a}\n${l.b}`, gia = per.get(k)
-    if (!gia || l.forza < gia.forza) per.set(k, l)
-  }
-  return [...per.values()].sort((x, y) => x.forza - y.forza || (x.a < y.a ? -1 : x.a > y.a ? 1 : x.b < y.b ? -1 : x.b > y.b ? 1 : 0))
-}
-
-/** I legami salvati, controllati: quello che non è un legame si scarta. */
-export function legamiDa(x: unknown): Legame[] {
-  if (!Array.isArray(x)) return []
-  const fuori: Legame[] = []
-  for (const l of x.slice(0, MASSIMO_LEGAMI)) {
-    const a = idMembro(l?.a), b = idMembro(l?.b)
-    if (!a || !b || a === b || ![0, 1, 2].includes(l?.forza)) continue
-    fuori.push(legame(a, b, l.forza, typeof l.nome === 'string' ? rigaPulita(l.nome, 40) : ''))
-  }
-  return senzaDoppi(fuori)
-}
-
-/**
- * I legami da ricordare: quelli già visti più quelli di adesso, solo tra bot che ci sono ancora (`vivi`). La posta
- * che si legge è l'ultima: senza memoria due bot che ieri si scrivevano oggi tornerebbero ognuno per conto suo, e i
- * team cambierebbero da soli. Una chat di gruppo invece si rilegge a ogni giro: quando non c'è più, quel legame cade.
- */
-export function unisciLegami(prima: Legame[], adesso: Legame[], vivi: ReadonlySet<string>): Legame[] {
-  return senzaDoppi([...prima, ...adesso].filter((l) => l.forza !== 0 && vivi.has(l.a) && vivi.has(l.b))).slice(0, MASSIMO_LEGAMI)
-}
+export type Squadre = { manuali?: Team[]; gerarchia?: Gerarchia | null }
 
 const soloLettere = (t: string): string => t.replace(/[^A-Za-z0-9]/g, '')
 
 /**
- * I team proposti. Si uniscono i legami dal più forte al più debole: stessa chat di gruppo, poi chi si è scritto
- * (le componenti connesse del grafo dei messaggi), poi lo stesso progetto. A ogni passo i bot ancora liberi che si
- * legano tra loro fanno un team nuovo, e un bot rimasto solo entra nel team già fatto con cui ha più legami; un
- * legame più debole non fonde mai due team, né ne allarga uno con un gruppo intero. Chi resta solo alla fine sta
- * coi soli del suo stesso computer (`Bot.server`). Ogni bot è in un team solo. Si divide solo con un segnale forte
- * (un gruppo di Orca, o due giri di posta separati): altrimenti il team è uno, come prima che i team ci fossero.
+ * I team proposti: i bot che stanno nella stessa chat di gruppo di Orca (`Bot.gruppi`, dalle chat «bot-group-member-…»
+ * di `bot chats`), col nome del gruppo. Nient'altro li lega: né la posta, né un progetto in comune, né il computer. Un bot
+ * in due gruppi li unisce in un team solo, col nome del primo legame. Chi non sta in nessun gruppo con un altro bot va in
+ * «Other bots»; senza nessun gruppo il team è uno, con tutti dentro. `bot list` non dice a che team o gruppo
+ * appartiene un bot (campi: id, name, agent, paused, linked, specialty, chats): se un giorno lo dirà, va qui per primo.
  */
-export function proponiTeam(bot: Bot[], messaggi: Messaggio[], ricordati: Legame[] = []): Team[] {
-  const posto = new Map(bot.map((b, i) => [b.id, i]))
-  const legami = senzaDoppi([...ricordati, ...legamiTra(bot, messaggi)]).filter((l) => posto.has(l.a) && posto.has(l.b))
+export function proponiTeam(bot: Bot[]): Team[] {
+  if (!bot.length) return []
+  const idTeam = (suoi: Bot[]): string => `t-${soloLettere(suoi.map((b) => b.id).sort()[0]).slice(0, 12) || 'x'}`
+  const perGruppo = new Map<string, string[]>()
+  for (const b of bot) for (const g of new Set(b.gruppi ?? [])) perGruppo.set(g, [...(perGruppo.get(g) ?? []), b.id])
+  // Una catena basta a tenerli insieme: non serve una coppia per ogni due. In ordine di id: il nome non cambia da un giro all'altro.
+  const legami = [...perGruppo].flatMap(([nome, ids]) => ids.slice(1).map((id) => ({ a: ids[0] < id ? ids[0] : id, b: ids[0] < id ? id : ids[0], nome })))
+  legami.sort((x, y) => (x.a < y.a ? -1 : x.a > y.a ? 1 : x.b < y.b ? -1 : x.b > y.b ? 1 : 0))
+  if (!legami.length) return [{ id: idTeam(bot), nome: 'All bots', bot: bot.map((b) => b.id), origine: 'auto' }]
   const capo = new Map(bot.map((b) => [b.id, b.id]))
   const trova = (x: string): string => {
     let r = x
     while (capo.get(r) !== r) r = capo.get(r) as string
     return r
   }
-  const fissati = new Set<string>()
   const nomi = new Map<string, string>()
-  // Da quale legame è nato ogni team: 0 una chat di gruppo, 1 la posta, 2 un progetto.
-  const natoDa = new Map<string, number>()
-  const taglie = (): Map<string, number> => {
-    const quanti = new Map<string, number>()
-    for (const b of bot) quanti.set(trova(b.id), (quanti.get(trova(b.id)) ?? 0) + 1)
-    return quanti
+  for (const l of legami) {
+    const ra = trova(l.a), rb = trova(l.b)
+    if (ra === rb) continue
+    capo.set(rb, ra)
+    nomi.set(ra, nomi.get(ra) ?? nomi.get(rb) ?? l.nome)
   }
-  for (const forza of [0, 1, 2] as const) {
-    const suoi = legami.filter((x) => x.forza === forza)
-    // Prima i bot ancora liberi tra loro: chi si lega così fa un team nuovo.
-    for (const l of suoi) {
-      const ra = trova(l.a), rb = trova(l.b)
-      if (ra === rb || fissati.has(ra) || fissati.has(rb)) continue
-      capo.set(rb, ra)
-      const nome = nomi.get(ra) ?? nomi.get(rb) ?? (forza !== 1 ? l.nome : undefined)
-      if (nome) nomi.set(ra, nome)
-    }
-    // Poi chi è rimasto solo e ha un legame con un team già fatto: entra in quello con cui ne ha di più.
-    const quanti = taglie()
-    for (const b of bot) {
-      const r = trova(b.id)
-      if (fissati.has(r) || quanti.get(r) !== 1) continue
-      const verso = new Map<string, number>()
-      for (const l of suoi) {
-        const altro = l.a === b.id ? l.b : l.b === b.id ? l.a : ''
-        if (altro && fissati.has(trova(altro))) verso.set(trova(altro), (verso.get(trova(altro)) ?? 0) + 1)
-      }
-      const meglio = [...verso].sort((x, y) => y[1] - x[1])[0]
-      if (meglio) capo.set(r, meglio[0])
-    }
-    for (const [r, n] of taglie()) {
-      if (n > 1 && !fissati.has(r)) natoDa.set(r, forza)
-      if (n > 1) fissati.add(r)
-    }
-  }
-  // Si divide solo con un segnale forte: almeno un gruppo di Orca, o almeno due team che si scrivono ognuno per
-  // conto suo. Un solo giro di posta (chi orchestra e quelli a cui ha scritto di recente), un progetto in comune o
-  // un altro computer non bastano a separare nessuno: allora il team è uno, con tutti dentro.
-  const forti = [...natoDa.values()]
-  if (!forti.includes(0) && forti.filter((f) => f === 1).length < 2) {
-    return bot.length ? [{ id: `t-${soloLettere([...bot.map((b) => b.id)].sort()[0]).slice(0, 12) || 'x'}`, nome: 'All bots', bot: bot.map((b) => b.id), origine: 'auto' }] : []
-  }
-  // Chi è rimasto solo: insieme agli altri soli dello stesso computer.
-  const gruppi = new Map<string, Bot[]>()
-  const soli = new Map<string, Bot[]>()
+  // I team nell'ordine del loro primo bot; chi non è legato a nessuno sta con gli altri soli.
+  const team = new Map<string, { nome: string; bot: Bot[] }>()
   for (const b of bot) {
-    const r = trova(b.id)
-    if (fissati.has(r)) gruppi.set(r, [...(gruppi.get(r) ?? []), b])
-    else soli.set(b.server?.via ?? b.server?.nome ?? '', [...(soli.get(b.server?.via ?? b.server?.nome ?? '') ?? []), b])
+    const r = trova(b.id), nome = nomi.get(r), k = nome === undefined ? '' : r
+    const t = team.get(k) ?? { nome: nome ?? 'Other bots', bot: [] }
+    t.bot.push(b)
+    team.set(k, t)
   }
-  const quantiLegami = (id: string): number => legami.filter((l) => l.a === id || l.b === id).length
-  const team: { nome: string; bot: Bot[] }[] = [...gruppi.entries()].map(([r, suoi]) => {
-    // Senza un gruppo o un progetto che gli dia il nome, il team prende quello del bot con più legami.
-    const centro = [...suoi].sort((x, y) => quantiLegami(y.id) - quantiLegami(x.id) || (posto.get(x.id) as number) - (posto.get(y.id) as number))[0]
-    return { nome: nomi.get(r) ?? `Team ${corto(centro.nome, 32)}`, bot: suoi }
-  })
-  for (const [via, suoi] of soli) team.push({ nome: via ? corto(suoi[0].server?.nome ?? via, 40) : 'Other bots', bot: suoi })
-  team.sort((x, y) => (posto.get(x.bot[0].id) as number) - (posto.get(y.bot[0].id) as number))
   const usati = new Set<string>(), detti = new Set<string>()
-  return team.slice(0, MASSIMO_TEAM).map((t) => {
-    const ancora = [...t.bot.map((b) => b.id)].sort()[0]
-    const id = unico(`t-${soloLettere(ancora).slice(0, 12) || 'x'}`, usati, '-')
-    return { id, nome: unico(t.nome, detti, ' '), bot: t.bot.map((b) => b.id), origine: 'auto' as const }
-  })
+  return [...team.values()].slice(0, MASSIMO_TEAM).map((t) => ({ id: unico(idTeam(t.bot), usati, '-'), nome: unico(t.nome, detti, ' '), bot: t.bot.map((b) => b.id), origine: 'auto' as const }))
 }
 
 /** `base`, o `base` con un numero dietro se è già preso. */
@@ -2718,7 +2607,7 @@ export function violazioni(g: Gerarchia, team: Team[], bot: Bot[], messaggi: Mes
 /** Team, gerarchia e violazioni del quadro, da quello che c'è nello storage del plugin. Senza bot: niente. */
 export function squadreDi(bot: Bot[], messaggi: Messaggio[], x: Squadre = {}): Pick<Quadro, 'team' | 'gerarchia' | 'violazioni'> {
   if (!bot.length) return {}
-  const team = componiTeam(proponiTeam(bot, messaggi, x.legami ?? []), x.manuali ?? [], bot)
+  const team = componiTeam(proponiTeam(bot), x.manuali ?? [], bot)
   return { team, ...(x.gerarchia ? { gerarchia: x.gerarchia, violazioni: violazioni(x.gerarchia, team, bot, messaggi) } : {}) }
 }
 

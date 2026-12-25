@@ -95,7 +95,7 @@ It asks Orca for six capabilities:
 | `agent:read` | hearing when an agent's status changes. The CLI is read on the plugin's own timer, so an event does not start a read of its own |
 | `workspace:write` | the click: show a workspace, focus a terminal, show the right sidebar. Nothing else is written |
 | `notifications:show` | the desktop notifications; a setting turns them off |
-| `storage:own` | remembering which waits and which failed runs you were already told about, after how long to remind you, which lanes you collapsed, which bot receives your choices, which paired servers you read, your to-do list (its text, and the chat each entry is linked to), which recent messages you have read (the starting point, then ids and times, at most 500, never the text), the colour template and how platform and model show, the panel's language and the last known language of Orca, whether the Office expressions and effects are on, which bot cards are open, which choices were already sent, the teams corrected by hand in earlier versions and which bots were seen writing to each other |
+| `storage:own` | remembering which waits and which failed runs you were already told about, after how long to remind you, which lanes you collapsed, which bot receives your choices, which paired servers you read, your to-do list (its text, and the chat each entry is linked to), which recent messages you have read (the starting point, then ids and times, at most 500, never the text), the colour template and how platform and model show, the panel's language and the last known language of Orca, whether the Office expressions and effects are on, which bot cards are open, which choices were already sent, the teams corrected by hand in earlier versions |
 | `settings:own` | reading the settings below |
 
 ### What it reads
@@ -162,14 +162,9 @@ The bot that receives your choices is picked in the Queue, in the **Send choices
 
 ### Teams
 
-**Teams.** With more than one team the Office splits the bots' room into one per team and groups the bot cards by team, and, when a queue bot is set, the diagram becomes a tree with one frame per team instead of a single centre. Orca's CLI does not say which team a bot belongs to, so the panel proposes the teams from what it already reads, strongest signal first:
+**Teams.** With more than one team the Office splits the bots' room into one per team and groups the bot cards by team, and, when a queue bot is set, the diagram becomes a tree with one frame per team instead of a single centre. A team is a group chat in Orca: the bots that are members of the same one (`bot chats` lists it for each member), under the name of the chat. Nothing else counts: not who wrote to whom, not a shared project, not the computer a bot lives on.
 
-1. bots that are members of the same group chat in Orca (`bot chats` lists it for each member);
-2. bots that wrote to each other (the connected groups of `orchestration inbox`; only mail between two bots counts);
-3. bots with a workspace in the same project (`worktree ps`);
-4. bots left alone stay with the other lone bots of the same computer.
-
-A weaker signal brings a lone bot into a team but never merges two teams. The bots are split only on strong evidence: at least one group chat, or at least two sets of bots that write among themselves and not to each other. One orchestrator writing to some of the bots, a shared project or a second computer separates nobody: then there is one team, "All bots", and the panel looks as it did before teams existed. Who wrote to whom is remembered in the plugin's storage, because the CLI only returns the last 40 messages and teams would otherwise dissolve by themselves.
+A bot that shares no group chat with another bot goes under "Other bots". A bot that is in two group chats joins them into one team. With no group chat at all there is one team, "All bots", and the panel shows no team names.
 
 ### Titles
 
@@ -285,7 +280,7 @@ That agent shows 66%, in amber.
 - Orca's CLI returns up to 50 open items per bot and the last 40 messages; the panel shows those, and the 40 most recent open chats of each bot.
 - A worker is put under a bot by the chat that started it, or by its dispatch on an open item of the bot. One that Orca ties to neither stays under its project only.
 - A bot's mascot is read from the Orca app: on macOS at its default location; on Windows the app that runs the plugin, wherever it is installed, then `%LOCALAPPDATA%\Programs\orca`. Elsewhere the bot gets a drawn icon derived from its name; uploaded pictures and emoji avatars work everywhere.
-- Teams are a proposal from group chats, mail and projects, not something Orca reports: two teams whose bots write to each other look like one.
+- Teams come from group chats only: Orca does not report teams, so bots that work together without a group chat are not shown as one.
 - Names in the message list are inferred: Orca's mail records terminals and sessions, not names.
 - `orca bot list` also asks your paired Orca servers, and one that hangs can keep it from answering: the last full list then stays on screen, marked as old, and is asked again every minute.
 - A bot that lives on a paired server shows the emoji or the mascot it has in Orca, as Orca's sidebar on this computer last saw it. A picture uploaded for it is a file on the server, which neither Orca's CLI nor its plugin API hands over: it is shown only when a bot on this computer has the very same upload (a bot you moved to the server keeps it); otherwise that bot shows its initials. If Orca's data folder is somewhere unusual, or a later Orca keeps that list differently, those bots get a drawn icon too.

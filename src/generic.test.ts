@@ -5203,3 +5203,27 @@ test('a change of width redraws the overview and the Office map only, and on the
   assert.ok(regia.includes("const segueLarghezza = () => vista === 'panoramica' || (vista === 'ufficio' && !scelte.lista)"))
   assert.ok(regia.includes('if (ridisponi || !segueLarghezza()) return') && regia.includes('larghezza: (largaVista = larghezzaDiagramma())'))
 })
+
+test('teams: only an Orca group chat makes one; mail, shared projects, servers and the links saved by earlier versions do not', async () => {
+  const { proponiTeam, squadreDi } = await import('./norma')
+  const base = quadro().bot[0]
+  const bot = (n: number, gruppi?: string[], altro: object = {}): any => ({ ...base, id: `b${n}`, nome: `Bot ${n}`, worker: [], gruppi, ...altro })
+  const letti = (team: any[]) => team.map((t) => [t.nome, t.bot])
+  const lavoro = { worker: [{ ...(base.worker[0] ?? {}), progetto: 'shop' }] }
+  const posta: any[] = [[1, 3], [3, 1], [4, 5], [5, 4]].map(([a, b], i) => ({ id: `m${i}`, da: { ruolo: 'bot', nome: `Bot ${a}` }, a: { ruolo: 'bot', nome: `Bot ${b}` }, quando: NOW }))
+  // Bot 3 wrote to Bot 1, shares a project with it and is not in the chat; Bot 5 lives on a paired server.
+  const cinque = [bot(1, ['Party'], lavoro), bot(2, ['Party']), bot(3, undefined, lavoro), bot(4, ['Party']), bot(5, undefined, { server: { nome: 'mini', via: 'mini' } })]
+  const atteso = [['Party', ['b1', 'b2', 'b4']], ['Other bots', ['b3', 'b5']]]
+  assert.deepEqual(letti(proponiTeam(cinque)), atteso)
+  const vecchi = { manuali: [], legami: [{ a: 'b1', b: 'b3', forza: 1 }], gerarchia: null } as any
+  assert.deepEqual(letti(squadreDi(cinque, posta, vecchi).team!), atteso)
+  // No group chat: one team, whatever the mail says, so no team name is shown anywhere.
+  const senza = [1, 2, 3, 4, 5].map((n) => bot(n, undefined, lavoro))
+  assert.deepEqual(letti(squadreDi(senza, posta, vecchi).team!), [['All bots', ['b1', 'b2', 'b3', 'b4', 'b5']]])
+  // A bot in two chats joins them; two chats with nobody in common are two teams; alone in a chat is like in none.
+  assert.deepEqual(letti(proponiTeam([bot(1, ['A']), bot(2, ['A', 'B']), bot(3, ['B'])])), [['A', ['b1', 'b2', 'b3']]])
+  assert.deepEqual(letti(proponiTeam([bot(1, ['A']), bot(2, ['B']), bot(3, ['A']), bot(4, ['B']), bot(5, ['C'])])), [['A', ['b1', 'b3']], ['B', ['b2', 'b4']], ['Other bots', ['b5']]])
+  assert.deepEqual(proponiTeam([]), [])
+  // The worker neither reads nor writes the saved links.
+  assert.ok(!/get\([^)]*legami|CHIAVE_LEGAMI|unisciLegami/i.test(readFileSync(new URL('./worker.ts', import.meta.url), 'utf8')))
+})
