@@ -1,5 +1,9 @@
 # Changelog
 
+## Regia Office 1.0.3
+
+- **Overview diagram**: the bots and the workers are no longer three in a row. How many fit in a row follows the width of the panel and how many there are: one row when they fit, with narrower cards, else rows of about the same length. It is laid out again when the panel is resized, and the names get a little smaller on narrow cards, never under 13px.
+
 ## Regia Office 1.0.2
 
 - **Planned items**: the Queue counts them in a fourth number, next to today, to decide and in progress. Each planned item is also added to the To do list by itself, with a link to its chat, and is checked when the item is started, done or canceled. An entry you delete is not added again. This happens while the panel is open.
