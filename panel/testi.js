@@ -300,7 +300,6 @@ const TESTI = {
     priority: ['today or overdue', 'within 3 days', 'this week', 'whenever'],
     noProject: 'No project',
     priorityLine: (p, testo) => `P${p}: ${testo}`,
-    noPriority: 'no priority in the title: counts as whenever',
     noQuestion: 'No written question: the details are in the chat.',
     recommended: 'recommended',
     answerIn: (nome) => `answer in ${nome}'s chat`,
@@ -321,6 +320,8 @@ const TESTI = {
     botNothingPending: (bot) => `${bot} has nothing pending for you.`,
     bot: 'bot',
     project: 'project',
+    labelBot: 'Bot',
+    labelProject: 'Project',
     theBot: 'the bot',
     // The buttons of a question's options. `bot` is the bot that receives choices (the «Send choices to» menu);
     // `chi` is the bot whose chat a click opens when nothing is sent.
@@ -358,7 +359,9 @@ const TESTI = {
     botPutsIt: (bot) => `${bot} puts it here`,
     all: 'all',
     nOf: (a, b) => `${a} of ${b}`,
+    allOf: (cosa) => `all ${cosa}s`,
     showWhole: 'show the whole queue',
+    inLane: (nome) => ` in ${nome}`,
     decideNow: 'Decide now',
     wholeBy: (cosa) => `The whole queue, by ${cosa}`,
     by: (cosa) => `By ${cosa}`,

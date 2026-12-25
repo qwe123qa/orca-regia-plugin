@@ -4998,28 +4998,73 @@ test('to do: when a change is not saved the list goes back to what the storage h
   assert.deepEqual([dati.todo.map((v: any) => v.testo), testi()], [['new'], ['new']])
 })
 
-test('the queue under its title has only «all»: the four numbers filter, and a lane or bot picked in an older version hides nothing', async () => {
+test('the queue under its title has only the menu of the bots; it and the four numbers filter, alone or together', async () => {
   const [viste, testi]: string[] = ['../panel/viste.js', '../panel/testi.js']
   const V = await import(viste), { impostaLingua } = await import(testi)
-  const fila = (h: string) => /<div class="filtri-coda">(.*?)<\/div>/.exec(h)![1]
+  const fila = (h: string) => /<div class="filtri-coda">(.*?)<\/div>/s.exec(h)![1]
   const righe = (h: string) => h.match(/<li class="voce /g)?.length ?? 0
+  const titolo = (h: string) => /<h2>by [^<]*<small class="num">([^<]*)</i.exec(h)![1]
   // The queue of every bot, and the one of a single bot, whose lanes are projects.
   for (const q of [quadro(), quadro({ codaBot: 'Atlas' })]) {
     const n = q.coda.voci.length, tutto = V.coda(q, NOW) as string
-    assert.equal(fila(tutto), `<button type="button" data-filtro-coda="" data-k="filtro:tutto" aria-pressed="true">all <b class="num">${n}</b></button>`)
-    assert.ok(!tutto.includes('data-filtro-progetto'))
-    assert.equal(V.coda(q, NOW, { progetto: q.coda.progetti[0] }), tutto)
-    assert.equal(righe(tutto), n)
-    for (const [filtro, passa] of [['oggi', (v: any) => v.oggi], ['decidere', (v: any) => v.stato === 'needs_you'], ['corso', (v: any) => v.stato === 'in_progress'], ['previste', (v: any) => v.stato === 'planned']] as const) {
-      const h = V.coda(q, NOW, { filtro }) as string
-      assert.equal(righe(h), q.coda.voci.filter(passa).length, filtro)
-      // Pressed: a second click clears it, and so does «all», which is not pressed meanwhile.
-      assert.ok(h.includes(`data-filtro-coda="" data-k="conto:${filtro}" aria-pressed="true"`) && fila(h).includes('data-filtro-coda="" data-k="filtro:tutto" aria-pressed="false"'))
+    // One menu, no buttons: neither «all» nor «to decide».
+    assert.ok(!fila(tutto).includes('<button') && fila(tutto).split('<select data-filtro-progetto').length === 2)
+    assert.deepEqual([...fila(tutto).matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]), ['·tutti', ...q.coda.progetti])
+    assert.ok(fila(tutto).includes('<option value="·tutti" selected>'))
+    assert.deepEqual([righe(tutto), titolo(tutto)], [n, `${n} open`])
+    for (const progetto of [undefined, ...q.coda.progetti]) {
+      const sue = q.coda.voci.filter((v) => progetto === undefined || v.progetto === progetto)
+      const solo = V.coda(q, NOW, { progetto }) as string
+      assert.equal(righe(solo), sue.length)
+      if (progetto !== undefined) assert.ok(fila(solo).includes('class="scelto"') && fila(solo).includes(`<option value="${progetto}" selected>`) && titolo(solo) === `${sue.length} of ${n}`)
+      for (const [filtro, passa] of [['oggi', (v: any) => v.oggi], ['decidere', (v: any) => v.stato === 'needs_you'], ['corso', (v: any) => v.stato === 'in_progress'], ['previste', (v: any) => v.stato === 'planned']] as const) {
+        const h = V.coda(q, NOW, { filtro, progetto }) as string, quante = sue.filter(passa).length
+        assert.deepEqual([righe(h), titolo(h)], [quante, `${quante} of ${n}`], `${filtro} ${progetto}`)
+        assert.ok(h.includes(`data-filtro-coda="" data-k="conto:${filtro}" aria-pressed="true"`))
+        // Nothing left: the way out clears both.
+        assert.equal(h.includes('data-tutta-coda'), !quante)
+      }
     }
+    // A bot that is no longer there filters nothing.
+    assert.equal(V.coda(q, NOW, { progetto: 'gone' }), tutto)
   }
+  // A number pressed again clears only itself: the bot picked in the menu stays.
+  const regia = readFileSync(new URL('../panel/regia.js', import.meta.url), 'utf8')
+  assert.ok(/scelte\.filtro = d\.filtroCoda\n\s*if \('tuttaCoda' in d\) scelte\.progetto = undefined\n/.test(regia))
+  assert.ok(regia.includes("scelte.progetto = el.value === '·tutti' ? undefined : el.value"))
   try {
     impostaLingua('zh-TW')
-    assert.ok(fila(V.coda(quadro(), NOW)).includes('>全部 <b'))
+    assert.ok(fila(V.coda(quadro(), NOW)).includes('>全部機器人</option>'))
+  } finally {
+    impostaLingua('en')
+  }
+})
+
+test('the queue draws a dot only for a title that says a priority or an item due today, the dot says what it means, and there is no legend', async () => {
+  const [viste, testi]: string[] = ['../panel/viste.js', '../panel/testi.js']
+  const V = await import(viste), { impostaLingua } = await import(testi)
+  const base = quadro(), v0 = base.coda.voci[0]
+  const voce = (testo: string, priorita: number, conPallino: boolean, progetto: string) => ({ ...v0, uid: testo, testo, priorita, conPallino, progetto, bot: progetto, stato: 'planned', domanda: null })
+  const q = { ...base, coda: { ...base.coda, decidi: [], progetti: ['Uno', 'Due'], voci: [voce('due', 0, false, 'Uno'), voce('red', 0, true, 'Uno'), voce('orange', 1, true, 'Uno'), voce('yellow', 2, true, 'Uno'), voce('white', 3, true, 'Uno'), voce('plain', 3, false, 'Uno'), voce('bare', 3, false, 'Due')] } }
+  const elenchi = (h: string) => [...h.matchAll(/<ol class="voci([^"]*)"[^>]*>(.*?)<\/ol>/gs)].map((m) => [m[1], m[2]])
+  const pal = (h: string) => [...h.matchAll(/<span class="pal (p\d[^"]*)" role="img" aria-label="([^"]+)" title="([^"]+)"><\/span><span class="cosa">([^<]+)</g)].map((m) => m.slice(1))
+  const html = V.coda(q, NOW) as string, [uno, due] = elenchi(html)
+  const dice = ['P0: today or overdue', 'P0: today or overdue', 'P1: within 3 days', 'P2: this week', 'P3: whenever']
+  assert.deepEqual(pal(uno[1]), ['due', 'red', 'orange', 'yellow', 'white'].map((t, i) => [dice[i].slice(0, 2).toLowerCase(), dice[i], dice[i], t]))
+  // Mixed, the plain one keeps in line with the others; with no dot at all there is no column for it.
+  assert.deepEqual([uno[0], due[0], due[1].includes('class="pal')], [' con-pal', '', false])
+  assert.ok(uno[1].includes('>plain<') && due[1].includes('>bare<'))
+  assert.ok(!html.includes('legenda-p'))
+  // The numbers in the title of a lane stay.
+  assert.deepEqual([...html.matchAll(/<span class="u" title="([^"]+)"/g)].map((m) => m[1]), ['2 today or overdue', '1 within 3 days'])
+  // The queue in short follows the same rule.
+  const breve = (voci: any[]) => V.codaInBreve({ ...q, coda: { ...q.coda, voci, decidi: voci.map((x) => x.uid) } }, NOW) as string
+  assert.ok(breve(q.coda.voci.slice(0, 6)).includes('<ol class="breve con-pal">'))
+  const nuda = breve([q.coda.voci[6]])
+  assert.ok(nuda.includes('<ol class="breve">') && !nuda.includes('class="pal'))
+  try {
+    impostaLingua('zh-TW')
+    assert.deepEqual(pal(V.coda(q, NOW)).map((x) => x[2]), ['P0：今天或已逾期', 'P0：今天或已逾期', 'P1：3 天內', 'P2：本週', 'P3：不急'])
   } finally {
     impostaLingua('en')
   }

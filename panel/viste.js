@@ -164,7 +164,7 @@ const apri = (bersaglio) =>
 // data-apri (porta Orca su una scheda, un terminale o la chat di un bot; con data-ripiego, dove andare
 // se Orca non lo trova), data-vai («coda»: la vista Coda; «bot:Nome»: scorre fin lì e la evidenzia), data-vista
 // (cambia vista), data-voce (apre e chiude la domanda di una voce della coda), data-corsia (richiude una
-// corsia), data-filtro-coda (il filtro della coda), data-scelta (un'opzione di una
+// corsia), data-filtro-coda e data-filtro-progetto (i filtri della coda), data-scelta (un'opzione di una
 // domanda della coda: la manda al bot del menu «Send choices to», o copia e apre la chat), data-bot-scelte
 // (quel menu: sceglie il bot, non manda niente), data-server-scelto (il menu «Paired servers»: quali server
 // abbinati leggere). data-info è il riquadro che compare
@@ -1465,11 +1465,16 @@ const PRIORITA = T.coda.priority
 const STATO_BREVE = vive(() => ({ needs_you: ['aspetta', T.stato.waitingOnYou], in_progress: ['lavoro', T.stato.inProgress], planned: ['previsto', T.stato.planned] }))
 const nomeCorsia = (p) => p || T.coda.noProject
 
-/** Il pallino della priorità: il colore, e una forma diversa per i due estremi (P0 con l'anello, P3 vuoto). */
+/** Una voce ha il pallino se il titolo dice la priorità, o se scade oggi (o è scaduta). Le altre non hanno niente davanti. */
+const haPallino = (v) => v.conPallino || v.priorita < 3
+/** Il pallino della priorità: il colore, e una forma diversa per i due estremi (P0 con l'anello, P3 vuoto). Cosa vuol dire lo dice lui. */
 const pallino = (v) => {
-  const dice = v.conPallino ? T.coda.priorityLine(v.priorita, PRIORITA[v.priorita]) : T.coda.noPriority
-  return `<span class="pal p${v.priorita}${v.conPallino || v.priorita < 3 ? '' : ' senza'}" role="img" aria-label="${dice}" title="${dice}"></span>`
+  if (!haPallino(v)) return ''
+  const dice = T.coda.priorityLine(v.priorita, PRIORITA[v.priorita])
+  return `<span class="pal p${v.priorita}" role="img" aria-label="${dice}" title="${dice}"></span>`
 }
+/** La classe di un elenco dove almeno una voce ha il pallino: le altre tengono il testo in riga con lei. */
+const conPal = (voci) => (voci.some(haPallino) ? ' con-pal' : '')
 
 const giorniTra = (a, b) => Math.round((new Date(a.getFullYear(), a.getMonth(), a.getDate()) - new Date(b.getFullYear(), b.getMonth(), b.getDate())) / 86_400_000)
 /**
@@ -1646,7 +1651,7 @@ function voceCorsia(v, ora, aperta, verso, esiti, bot, lavora = '', atti = '') {
   const [k, testo] = STATO_BREVE[v.stato] || [chiave((STATO_ITEM[v.stato] || ['fermo'])[0]), (STATO_ITEM[v.stato] || [0, v.stato])[1]]
   const da = eta(v, ora), id = `task-${v.numero}`
   const sotto = Boolean(v.domanda || v.chi || v.creaBot)
-  return `<li class="voce p${v.priorita}${v.conPallino || v.priorita < 3 ? '' : ' grigia'}${aperta ? ' aperta' : ''}"><button type="button" class="voce-testa"${verso.azione} data-k="voce:${e(v.uid)}" title="${e(verso.dice)}">${pallino(v)}<span class="cosa">${e(v.testo)}</span><span class="sotto"><span class="st c-${k}">${e(testo)}</span>${da ? `<span class="num">${T.coda.open(da)}</span>` : ''}${scadenza(v, ora)}${vecchioSu(v)}${lavora}</span></button>${atti}${sotto ? `<button type="button" class="voce-apre" data-voce="${e(v.uid)}" data-k="voce-apre:${e(v.uid)}" aria-expanded="${aperta ? 'true' : 'false'}" aria-controls="${id}" aria-label="${e(T.coda.details(v.testo))}" title="${e(T.coda.details(v.testo))}"><span aria-hidden="true">${aperta ? '▾' : '▸'}</span></button>
+  return `<li class="voce p${v.priorita}${haPallino(v) ? '' : ' grigia'}${aperta ? ' aperta' : ''}"><button type="button" class="voce-testa"${verso.azione} data-k="voce:${e(v.uid)}" title="${e(verso.dice)}">${pallino(v)}<span class="cosa">${e(v.testo)}</span><span class="sotto"><span class="st c-${k}">${e(testo)}</span>${da ? `<span class="num">${T.coda.open(da)}</span>` : ''}${scadenza(v, ora)}${vecchioSu(v)}${lavora}</span></button>${atti}${sotto ? `<button type="button" class="voce-apre" data-voce="${e(v.uid)}" data-k="voce-apre:${e(v.uid)}" aria-expanded="${aperta ? 'true' : 'false'}" aria-controls="${id}" aria-label="${e(T.coda.details(v.testo))}" title="${e(T.coda.details(v.testo))}"><span aria-hidden="true">${aperta ? '▾' : '▸'}</span></button>
     <div class="dettaglio" id="${id}"${aperta ? '' : ' hidden'}>${domanda(v, 'voce', esiti, bot, verso)}${v.chi ? `<div class="muto">${e(v.chi)}</div>` : ''}<button type="button" class="collega"${verso.azione}>${e(verso.dice)} ›</button></div>` : ''}</li>`
 }
 
@@ -1655,11 +1660,12 @@ const NIENTE = T.coda.nothing
 
 /**
  * Le corsie: le voci raggruppate per progetto, nell'ordine deciso dal worker, già in ordine di priorità.
- * `filtro` è «oggi», «decidere», «corso», «previste» o niente.
+ * `filtro` è «oggi», «decidere», «corso», «previste» o niente; `progetto` tiene una corsia sola (undefined: tutte).
  */
-export function corsie(c, filtro = '') {
+export function corsie(c, filtro = '', progetto = undefined) {
   const passa = FILTRI[filtro] || (() => true)
   return (c.progetti || [])
+    .filter((p) => progetto === undefined || p === progetto)
     .map((p) => {
       const tutte = c.voci.filter((v) => v.progetto === p)
       return { progetto: p, nome: nomeCorsia(p), aperti: tutte.length, voci: tutte.filter(passa) }
@@ -1674,8 +1680,8 @@ function contatori(c, filtro) {
 }
 
 /**
- * La vista «Coda». Dall'alto: «Decidi adesso» (al massimo cinque), i quattro contatori, «all», le corsie.
- * `vista`: filtro («oggi», «decidere», «corso», «previste»), chiuse (le corsie richiuse,
+ * La vista «Coda». Dall'alto: «Decidi adesso» (al massimo cinque), i quattro contatori, il menu dei bot, le corsie.
+ * `vista`: filtro («oggi», «decidere», «corso», «previste»), progetto (una corsia sola), chiuse (le corsie richiuse,
  * ricordate nello storage del plugin), aperte (le voci con la domanda aperta).
  */
 export function coda(q, ora, vista = {}) {
@@ -1691,6 +1697,7 @@ export function coda(q, ora, vista = {}) {
   const perUid = new Map(c.voci.map((v) => [v.uid, v]))
   const prime = c.decidi.map((uid) => perUid.get(uid)).filter(Boolean)
   const filtro = vista.filtro in FILTRI ? vista.filtro : ''
+  const progetto = typeof vista.progetto === 'string' && c.progetti.includes(vista.progetto) ? vista.progetto : undefined
   const chiuse = new Set(vista.chiuse || []), aperte = new Set(vista.aperte || [])
   const esiti = esitiDi(q, vista.esiti || {})
   const bot = botScelte(q)
@@ -1702,7 +1709,7 @@ export function coda(q, ora, vista = {}) {
     const k = c.diTutti ? v.uid : b ? chiaveItem(b, v) : ''
     return `<span class="atti">${tastoDaFare('voce', k, v.testo, dove)}</span>`
   }
-  const fila = corsie(c, filtro)
+  const fila = corsie(c, filtro, progetto)
   const quante = fila.reduce((n, x) => n + x.voci.length, 0)
 
   const decidi = prime.length
@@ -1710,16 +1717,17 @@ export function coda(q, ora, vista = {}) {
       <p class="sola-lettura muto">${q.invioScelte && q.invioScelte.suo && !EDIZIONE.scelteAllaCoda ? T.coda.choicesGoOwner : bot ? T.coda.choicesGo(e(bot)) : q.invioScelte && q.invioScelte.manca ? T.coda.choicesBotMissing(e(q.invioScelte.manca)) : T.coda.readOnly(c.diTutti ? T.coda.theBot : e(c.bot))}${c.aspettano > prime.length ? T.coda.otherWait(c.aspettano - prime.length) : ''}</p>`
     : `<div class="quieto"><b>${T.coda.nothingToDecideToday}</b><span>${T.coda.whenChoice(c.diTutti ? T.coda.itShowsUp : T.coda.botPutsIt(e(c.bot)))}</span></div>`
 
-  const filtri = `<div class="filtri-coda"><button type="button" data-filtro-coda="" data-k="filtro:tutto" aria-pressed="${!filtro}">${T.coda.all} <b class="num">${c.voci.length}</b></button></div>`
+  const scelta = `<label class="scegli"><span class="suono">${c.diTutti ? T.coda.labelBot : T.coda.labelProject}</span><select data-filtro-progetto data-k="filtro:progetto"${progetto === undefined ? '' : ' class="scelto"'}><option value="·tutti"${progetto === undefined ? ' selected' : ''}>${T.coda.allOf(cosa)}</option>${c.progetti.map((p) => `<option value="${e(p)}"${p === progetto ? ' selected' : ''}>${e(nomeCorsia(p))} (${c.voci.filter((v) => v.progetto === p).length})</option>`).join('')}</select></label>`
+  const filtri = `<div class="filtri-coda">${scelta}</div>`
 
   const corsia = (x) => {
-    const chiusa = chiuse.has(x.progetto)
+    const chiusa = chiuse.has(x.progetto) && progetto === undefined
     const urgenti = [0, 1].map((p) => [p, x.voci.filter((v) => v.priorita === p).length]).filter(([, n]) => n)
     const id = 'corsia-' + (c.progetti.indexOf(x.progetto) + 1)
     return `<section class="corsia${chiusa ? ' chiusa' : ''}"><h3><button type="button" class="corsia-testa" data-corsia="${e(x.progetto)}" data-k="corsia:${e(x.progetto)}" aria-expanded="${chiusa ? 'false' : 'true'}" aria-controls="${id}"><span class="apre" aria-hidden="true">${chiusa ? '▸' : '▾'}</span><span class="nome taglia">${e(x.nome)}</span>${urgenti.length ? `<span class="urgenti">${urgenti.map(([p, n]) => `<span class="u" title="${n} ${PRIORITA[p]}"><span class="pal p${p}" aria-hidden="true"></span><span class="num">${n}</span><span class="suono"> ${PRIORITA[p]}</span></span>`).join('')}</span>` : ''}<span class="quanti num" title="${plurale(x.aperti, ...T.n.openItem)}">${x.voci.length === x.aperti ? x.aperti : T.coda.nOf(x.voci.length, x.aperti)}</span></button></h3>
-      <ol class="voci" id="${id}"${chiusa ? ' hidden' : ''}>${x.voci.map((v) => voceCorsia(v, ora, aperte.has(v.uid), verso(v), esiti, botDi(v), lavora(v), atti(v, 'voce'))).join('')}</ol></section>`
+      <ol class="voci${conPal(x.voci)}" id="${id}"${chiusa ? ' hidden' : ''}>${x.voci.map((v) => voceCorsia(v, ora, aperte.has(v.uid), verso(v), esiti, botDi(v), lavora(v), atti(v, 'voce'))).join('')}</ol></section>`
   }
-  const vuoto = `<div class="quieto"><b>${NIENTE[filtro]}</b><span><button type="button" class="collega" data-filtro-coda="">${T.coda.showWhole}</button></span></div>`
+  const vuoto = `<div class="quieto"><b>${NIENTE[filtro]}${progetto === undefined ? '' : T.coda.inLane(e(nomeCorsia(progetto)))}</b><span><button type="button" class="collega" data-filtro-coda="" data-tutta-coda>${T.coda.showWhole}</button></span></div>`
 
   return `${adesso}<div class="vcoda">
     <section class="vc-decidi" id="decidi" tabindex="-1" aria-label="${T.coda.decideNow}">
@@ -1729,10 +1737,9 @@ export function coda(q, ora, vista = {}) {
     </section>
     <section class="vc-tutto" aria-label="${T.coda.wholeBy(cosa)}">
       ${contatori(c, filtro)}
-      <h2>${T.coda.by(cosa)} <small class="num">${filtro ? T.coda.nOf(quante, c.voci.length) : `${c.voci.length} ${T.stato.open}`}</small></h2>
+      <h2>${T.coda.by(cosa)} <small class="num">${filtro || progetto !== undefined ? T.coda.nOf(quante, c.voci.length) : `${c.voci.length} ${T.stato.open}`}</small></h2>
       ${filtri}
       <div class="corsie">${fila.map(corsia).join('') || vuoto}</div>
-      <p class="legenda-p muto" aria-hidden="true">${PRIORITA.map((t, p) => `<span><span class="pal p${p}"></span>${t}</span>`).join('')}</p>
       ${fuoriCoda(q)}
     </section>
   </div>`
@@ -1783,7 +1790,7 @@ export function codaInBreve(q, ora) {
   const prime = c.decidi.map((uid) => perUid.get(uid)).filter(Boolean)
   const numero = (n, nome, k) => `<span class="c-${k}${n ? ' vivo' : ''}"><b class="num">${n}</b> ${nome}</span>`
   return `${apre}<p class="breve-numeri">${numero(c.oggi, T.coda.today, 'p0')}<span class="muto" aria-hidden="true">·</span>${numero(c.aspettano, T.coda.toDecide, 'aspetta')}<span class="muto" aria-hidden="true">·</span>${numero(c.inCorso, T.stato.inProgress, 'lavoro')}</p>
-    ${prime.length ? `<ol class="breve">${prime.map((v) => `<li>${pallino(v)}<span class="cosa taglia">${v.progetto ? `<span class="prog">${e(v.progetto)}</span> ` : ''}${e(v.testo)}</span>${scadenza(v, ora)}</li>`).join('')}</ol>` : `<p class="muto breve-niente">${T.coda.briefNothing}</p>`}
+    ${prime.length ? `<ol class="breve${conPal(prime)}">${prime.map((v) => `<li>${pallino(v)}<span class="cosa taglia">${v.progetto ? `<span class="prog">${e(v.progetto)}</span> ` : ''}${e(v.testo)}</span>${scadenza(v, ora)}</li>`).join('')}</ol>` : `<p class="muto breve-niente">${T.coda.briefNothing}</p>`}
     <button type="button" class="tasto apri-coda"${azVista('coda')}>${T.coda.openQueue}</button></section>`
 }
 
