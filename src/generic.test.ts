@@ -3,7 +3,7 @@
 // optional state file, the settings, and what the worker reads and launches.
 import { lettiAlGiro } from '../panel/letti.js'
 import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { BOTS, HOME, demoCli, demoHomes, demoSandbox, demoState } from '../demo/demo.mjs'
 import { argomentiDi, argomentiSforzo, cliDiLinux, cliDiWindows, COMANDI, envPerLaCli, eseguibileBuono, eseguibiliCli, leggiCliAGiri, leggiMascotta, leggiPfp, leggiRegistro, leggiSandbox, mascotteOrca, memoriaCli, ORCA_APP, RIPROVA_BOT_MS, RIPROVA_SERVER_MS, MASSIMO_SFORZI, RIPROVA_SFORZO_MS, SCADENZA_SFORZO_MS, SFORZI_INSIEME, type Dipendenze, type Posto } from './fonti'
 import { componi, componiCoda, leggiTitolo, normaCli, normaMotore, normaSandbox, normaSchede, offertaCreaBot, orchestratoreTra, ordinaProgetti, proveFinite, serverDi, voceBarra, soloAutomazione, soloCorsa } from './norma'
@@ -4196,10 +4196,20 @@ test('the switch of the office faces: on by default, kept in the panel storage, 
   assert.ok(conTasto.disegna().startsWith(s.sezione.disegna()) && /data-pref-tasto="fuoco"[^>]*>Test the fire for 5 seconds</.test(conTasto.disegna()) && !/<button[^>]* disabled/.test(conTasto.disegna()))
   for (const o of [{ accese: false, brucia: false }, { accese: true, brucia: true }]) assert.ok(/<button[^>]* disabled/.test(conProvaFuoco(s.sezione, { stato: () => o, prova: () => {} }).disegna()))
   const css = readFileSync(new URL('../panel/regia.css', import.meta.url), 'utf8')
-  for (const nome of ['ronfa', 'fuma', 'scorre', 'bagliore', 'fumata', 'sale', 'vampa', 'slancio', 'peso', 'spegne', 'raffredda', 'brilla', 'brilla-poi']) {
+  for (const nome of ['ronfa', 'fuma', 'scorre', 'scorre-fuoco', 'bagliore', 'fumata', 'sale', 'vampa', 'slancio', 'peso', 'spegne', 'spegne-scintille', 'raffredda', 'brilla', 'brilla-poi']) {
     const corpo = new RegExp(`@keyframes ${nome} \\{(.*)\\}\\n`).exec(css)![1]
     assert.deepEqual([...corpo.matchAll(/([a-z-]+):/g)].map((m) => m[1]).filter((p) => !['transform', 'translate', 'opacity'].includes(p)), [])
   }
+})
+
+test('no two @keyframes of the panel share a name: the page loads every stylesheet, and the last one would silently replace the others', () => {
+  const cartella = new URL('../panel/', import.meta.url), dove = new Map<string, string[]>()
+  for (const file of readdirSync(cartella).filter((f: string) => f.endsWith('.css')).sort()) {
+    const css = readFileSync(new URL(file, cartella), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const [, nome] of css.matchAll(/@keyframes\s+([\w-]+)/g)) dove.set(nome, [...(dove.get(nome) ?? []), file])
+  }
+  assert.ok(dove.has('scorre') && dove.has('scorre-fuoco'))
+  assert.deepEqual([...dove].filter(([, file]) => file.length > 1), [])
 })
 
 // ---------- the effects of the office map: fireworks for an item that is done, fire past three errors ----------
