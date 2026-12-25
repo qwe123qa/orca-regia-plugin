@@ -331,7 +331,7 @@ const TESTI = {
     pickMany: 'You can pick more than one.',
     pickManyEach: (bot) => `You can pick more than one: each one goes to ${bot} on its own.`,
     sending: (scelta, bot) => `Sending ${scelta} to ${bot}…`,
-    sent: (bot, ora, scelta) => `✓ Sent to ${bot}${ora ? ` at ${ora}` : ''}: ${scelta}. The card stays until the item is updated.`,
+    sent: (bot, ora, scelta) => `✓ Sent to ${bot}${ora ? ` at ${ora}` : ''}: ${scelta}. The card goes once the bot updates the item.`,
     changed: 'This question has changed: nothing was sent.',
     notSent: (motivo, chi) => `Not sent: ${motivo} You can try again, or answer in ${chi}'s chat.`,
     notConfirmed: (motivo) => `Not confirmed: ${motivo}`,
@@ -340,14 +340,14 @@ const TESTI = {
     copied: ' Copied, ready to paste.',
     // The line under «Decide now»: what a click on an option does.
     readOnly: (chi) => `Nothing is sent from here: a choice copies your answer and opens ${chi}'s chat, where you answer.`,
-    choicesGo: (bot) => `A choice goes to ${bot} as your answer, to record on the item. Nothing is sent without your click.`,
+    choicesGo: (bot) => `A choice goes to ${bot} to act on and update the item. If nothing happens, reply in its chat. Nothing is sent without your click.`,
     choicesBotMissing: (nome) => `“${nome}”, chosen in Send choices to, is no longer one of Orca's bots, so nothing is sent: a choice copies your answer and opens the chat.`,
     // The menu under «Decide now» that picks the bot a click sends choices to. Picking one sends nothing.
     sendChoicesTo: 'Send choices to',
     nobody: 'nobody: copy and open the chat',
     // The menu entry that sends each choice to the bot whose item it is, whoever that is.
     theBotThatAsked: 'the bot that asked',
-    choicesGoOwner: 'A choice goes to the bot that asked, as your answer, to record on the item. Nothing is sent without your click.',
+    choicesGoOwner: 'A choice goes to the bot that asked, to act on and update the item. If nothing happens, reply in its chat. Nothing is sent without your click.',
     menuHint: 'Which bot receives your choice when you click an option. Changing it sends nothing.',
     menuFailed: (motivo) => `The bot for your choices did not change: ${motivo}`,
     // What is copied when nothing is sent: the item's number, then the answer as Orca's quick reply writes it.

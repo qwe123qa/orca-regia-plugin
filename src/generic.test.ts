@@ -2180,7 +2180,7 @@ test('choices to the bot that owns the item: one status message in the item\'s c
   const V = await import('../panel/viste.js')
   const html = V.coda({ ...q, scelte: undefined }, NOW)
   for (const t of html.match(/<button type="button" class="scelta[^>]*>/g) ?? []) assert.ok(!t.includes('data-apri=') && t.includes('Sends your choice to Atlas.'), t)
-  assert.ok(html.includes('A choice goes to Atlas as your answer, to record on the item. Nothing is sent without your click.'))
+  assert.ok(html.includes('A choice goes to Atlas to act on and update the item. If nothing happens, reply in its chat. Nothing is sent without your click.'))
 })
 
 test('choices to a bot that does not own the item: its Home chat, with the owner named', async () => {
@@ -2220,7 +2220,7 @@ test('choices to the bot that asked: each choice goes to the bot whose item it i
   const q = { ...(await worker.request('regia.quadro')), scelte: undefined }
   const html = V.coda(q, NOW)
   assert.ok(html.includes('<option value="owner" selected>Send choices to: the bot that asked</option>'))
-  assert.ok(html.includes('A choice goes to the bot that asked, as your answer, to record on the item. Nothing is sent without your click.'))
+  assert.ok(html.includes('A choice goes to the bot that asked, to act on and update the item. If nothing happens, reply in its chat. Nothing is sent without your click.'))
   const tasti: string[] = html.match(/<button type="button" class="scelta[^>]*data-scelta="[^"]*"[^>]*>/g) ?? []
   assert.ok(tasti.length >= 4, String(tasti.length))
   for (const t of tasti) {
