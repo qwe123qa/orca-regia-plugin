@@ -782,8 +782,8 @@ h2 + .zona { border-top: 0; padding-top: 0; }
 .tocco.clic:active { stroke: color-mix(in srgb, var(--menta) 33%, transparent); }
 .arco-testo.clic:hover { text-decoration: underline; }
 .come { margin-top: 6px; font-size: 11px; }
-.vai-coda:hover { text-decoration: underline; }
-.vai-coda:active { color: var(--testo); }
+.vai-recenti:hover { text-decoration: underline; }
+.vai-recenti:active { color: var(--testo); }
 /* Il riquadro che compare sopra nodi e fili: chi, cosa, quanti messaggi. */
 .fumetto { position: fixed; z-index: 20; left: 0; top: 0; max-width: min(250px, calc(100vw - 8px)); display: grid; gap: 1px; padding: 6px 9px; background: var(--fumetto); border: 1px solid var(--menta2); box-shadow: 0 6px 22px var(--ombra, #000b); font-size: 11px; color: var(--testo); pointer-events: none; overflow-wrap: anywhere; }
 .fumetto b { color: var(--menta); letter-spacing: 0.03em; }
@@ -797,19 +797,10 @@ h2 + .zona { border-top: 0; padding-top: 0; }
 .piede .scr { flex: 1; min-width: 0; background: var(--riga-piede); padding: 2px 8px; color: var(--menta); display: flex; align-items: center; gap: 0.6ch; white-space: nowrap; }
 .piede .scr span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .piede .scr i { flex: none; width: 7px; height: 13px; background: var(--menta); animation: lamp 1s linear infinite; }
-.piede .scr:has(.tardi) { background: color-mix(in srgb, var(--ambra) 22%, var(--riga-piede)); color: var(--ambra); box-shadow: 0 0 0 1px var(--ambra) inset; }
+/* Il «#» davanti (index.html) era il segno delle cose da decidere, che qui non ci sono più. */
+.piede .scr > b { display: none; }
 .piede .scr .c-errore { color: var(--rosso); }
 .piede .orol { color: var(--tenue); font-variant-numeric: tabular-nums; }
-/* Con messaggi da leggere la riga è in pezzi: errori e non letti non si tagliano mai. Se non ci sta, sparisce prima il resto
-   (agenti, al lavoro), poi si accorciano le cose da decidere, e per ultima l'attesa. Stretto, l'orologio lascia il suo posto. */
-.piede .scr #scr:has(> .pezzi) { flex: 1; }
-.piede .scr .pezzi { display: flex; align-items: baseline; min-width: 0; }
-.piede .scr .pezzi > * { flex: none; white-space: pre; }
-.piede .scr .pezzi > .tardi, .piede .scr .pezzi > .corto { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.piede .scr .pezzi > .tardi ~ .corto { flex-shrink: 1000; min-width: 5ch; }
-.piede .scr .pezzi > .resto { flex: 0 100000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 380px) { .piede:has(.pezzi) .orol { display: none; } }
-@media (max-width: 440px) { .piede:has(.pezzi .tardi) .orol { display: none; } }
 @keyframes lamp { 0%, 49.99% { opacity: 1; } 50%, 100% { opacity: 0; } }
 
 /* ---------- La gerarchia visiva ----------

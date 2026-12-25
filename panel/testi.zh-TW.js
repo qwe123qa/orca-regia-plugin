@@ -132,14 +132,8 @@ export const ZH_TW = {
     noDetail: '沒有詳細資料'
   },
   piede: {
-    toDecide: (n) => `${n} 項待決定`,
-    today: (n) => `今天 ${n} 項`,
-    nothing: '沒有待決定的事',
-    goTo: (laCoda) => `前往${laCoda}`,
     goRecent: '前往最近的訊息',
-    working: (n) => `${n} 個工作中`,
-    // How long the oldest one has waited, past the time of the preferences.
-    waiting: (d) => `最久已等 ${d}`
+    working: (n) => `${n} 個工作中`
   },
   schede: { overview: '總覽', queue: '佇列', office: '辦公室', overlaps: '重疊', automations: '自動化', todo: '待辦', hierarchy: '階層' },
 
@@ -816,7 +810,7 @@ export const ZH_TW = {
     label: '等你處理多久後提醒',
     minutes: (n) => `${n} 分鐘`,
     off: '關閉',
-    hint: '超過這段時間會變色，並發一次桌面通知（在外掛設定關閉通知時只變色）。',
+    hint: '超過這段時間，Orca 狀態列的 Regia 會變色，並發一次桌面通知（在外掛設定關閉通知時只變色）。',
     failed: (reason) => `提醒時間沒有儲存：${reason}`
   },
   lingua: {

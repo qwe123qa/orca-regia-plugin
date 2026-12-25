@@ -433,25 +433,18 @@ export function contaErrori(q) {
   const sciolti = q.progetti.flatMap((p) => p.agenti).filter((a) => a.stato === 'errore' && !a.bot && !contati.has(a.terminale)).length
   return q.bot.reduce((n, b) => n + (b.errori || 0), 0) + sciolti
 }
-/** La riga in fondo, come la barra di stato della prova 2: il riassunto in una frase. Il primo pezzo porta alla coda; se
- *  qualcosa aspetta da più del tempo scelto nelle preferenze (`q.sollecito`), lo dice per prima cosa, in ambra, e gli errori vengono subito dopo: in un pannello stretto il resto si taglia.
+/** La riga in fondo, come la barra di stato della prova 2: errori, messaggi da leggere, agenti. Quello che aspetta una
+ *  decisione non c'è: lo dicono la scheda «Coda» e la voce nella barra di stato di Orca. In un pannello stretto si taglia la fine.
  *  `letti`: il registro dei messaggi letti; quelli da leggere portano all'elenco nella Overview. */
 export function piede(q, ora = q.quando, letti = undefined) {
-  const c = contiTabellone(q), n = q.coda.decidi.length, oggi = q.coda.oggi
-  const coda = n || oggi ? [n ? T.piede.toDecide(n) : '', oggi ? T.piede.today(oggi) : ''].filter(Boolean).join(' · ') : T.piede.nothing
-  const errori = contaErrori(q), tardi = q.sollecito
-  const rossi = errori ? `<span class="c-errore vivo">${segno('errore')} ${plurale(errori, ...T.n.error)}</span>` : ''
-  const nuovi = nonLetti(q, letti)
-  if (nuovi) {
-    // Con messaggi da leggere la riga è in pezzi (regia.css): errori e non letti restano interi, il resto si accorcia, la coda della riga per prima.
-    const p = '<span class="sep"> · </span>'
-    const attesa = tardi ? `<b class="tardi">${segno('aspetta')} ${T.piede.waiting(durata(Math.max(0, ora - tardi.dal) / 1000))}</b>` : ''
-    const vaiCoda = `<button type="button" class="vai-coda corto"${azVai('coda')} title="${T.piede.goTo(laCoda(q.coda))}">${coda}</button>`
-    const daVedere = `<button type="button" class="vai-coda"${azVai('recenti')} data-k="piede:recenti" title="${T.piede.goRecent}">${T.flussi.nUnread(nuovi)}</button>`
-    const resto = `<span class="resto"> · ${plurale(c.agenti, ...T.n.agent)} · ${T.piede.working(c.lavoro)}${q.fonti.motore.spento ? '' : ` · ${plurale(q.incroci.length, ...T.n.overlap)}`}</span>`
-    return `<span class="pezzi">${(tardi ? [attesa, rossi, vaiCoda, daVedere] : [vaiCoda, rossi, daVedere]).filter(Boolean).join(p)}${resto}</span>`
-  }
-  return `${tardi ? `<b class="tardi">${segno('aspetta')} ${T.piede.waiting(durata(Math.max(0, ora - tardi.dal) / 1000))}</b> · ${rossi ? `${rossi} · ` : ''}` : ''}<button type="button" class="vai-coda"${azVai('coda')} title="${T.piede.goTo(laCoda(q.coda))}">${coda}</button>${rossi && !tardi ? ` · ${rossi}` : ''} · ${plurale(c.agenti, ...T.n.agent)} · ${T.piede.working(c.lavoro)}${q.fonti.motore.spento ? '' : ` · ${plurale(q.incroci.length, ...T.n.overlap)}`}`
+  const c = contiTabellone(q), errori = contaErrori(q), nuovi = nonLetti(q, letti)
+  return [
+    errori ? `<span class="c-errore vivo">${segno('errore')} ${plurale(errori, ...T.n.error)}</span>` : '',
+    nuovi ? `<button type="button" class="vai-recenti"${azVai('recenti')} data-k="piede:recenti" title="${T.piede.goRecent}">${T.flussi.nUnread(nuovi)}</button>` : '',
+    plurale(c.agenti, ...T.n.agent),
+    T.piede.working(c.lavoro),
+    q.fonti.motore.spento ? '' : plurale(q.incroci.length, ...T.n.overlap)
+  ].filter(Boolean).join(' · ')
 }
 
 /** Il numero sulla scheda «Coda» conta le cose di «Decidi adesso», come la barra di stato: in ambra se ce ne sono. `daFare`: quante cose da fare restano. */

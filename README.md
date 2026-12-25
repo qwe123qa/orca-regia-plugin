@@ -25,7 +25,7 @@ The header stays silent while everything arrives: a line appears only when a sou
 
 It sends two notifications of its own, each once, also across a restart:
 
-- **Something has waited on you for too long** (30 minutes; 10, 60 or off in the **preferences** box): it names the bot, the matter and how long it has waited. The status bar item turns red and the line at the bottom of the panel amber, both with the longest wait, until nothing is past that time. A thing you answered that waits again is a new wait.
+- **Something has waited on you for too long** (30 minutes; 10, 60 or off in the **preferences** box): it names the bot, the matter and how long it has waited. The status bar item turns red, with the longest wait, until nothing is past that time. A thing you answered that waits again is a new wait.
 - **A run of an automation failed**: its name, its bot and the kind of failure, never the text of the error. Failures of the same automation within 10 minutes of the last notification are put together in the next one, with their number. What had failed before this version was installed is not reported.
 
 The setting **Notify about long waits and failed automations** turns them off; the colours and the mark on the tab stay. What happens while it is off is not sent when you turn it on again.

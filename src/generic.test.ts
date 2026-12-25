@@ -3351,16 +3351,17 @@ test('the unread count is one: status bar, line at the bottom and Overview; it g
     assert.deepEqual(a.avvisi(), avvisi)
     await a.worker.deactivate()
   }
-  // Errors and unread messages are pieces of their own, never cut; with nothing unread the line is as before.
-  const conto = quadro() as any, fermo = { ...conto, bot: conto.bot.map((b: any, i: number) => (i ? b : { ...b, errori: 1 })), sollecito: { dal: NOW - 60 * MIN, chi: 'x', titolo: 'y' } }
-  for (const x of [conto, fermo]) {
-    const con = V.piede(x, NOW, { da: 1, voci: {} }), senza = V.piede(x, NOW)
-    assert.ok(con.startsWith('<span class="pezzi">') && !senza.includes('pezzi') && !senza.includes('recenti'))
-    const testo = (h: string) => h.replace(/<[^>]*>/g, '')
-    assert.equal(testo(con).replace(/ · \d+ unread/, ''), testo(senza))
-    assert.ok(con.indexOf('data-vai="recenti"') < con.indexOf('class="resto"') && !/class="[^"]*corto[^"]*"[^>]*recenti/.test(con))
-  }
-  assert.match(V.piede(fermo, NOW, { da: 1, voci: {} }), /class="tardi".*c-errore.*data-vai="coda".*data-vai="recenti"/)
+  // The line at the bottom: errors, unread, agents, working. What waits for a decision is not there, nor how long it has waited.
+  const conto = quadro() as any, sano = { ...conto, progetti: [], bot: conto.bot.map((b: any) => ({ ...b, errori: 0, figli: [] })) }
+  const fermo = { ...sano, bot: sano.bot.map((b: any, i: number) => (i ? b : { ...b, errori: 1 })), sollecito: { dal: NOW - 60 * MIN, chi: 'x', titolo: 'y' } }
+  assert.ok(conto.coda.decidi.length > 0)
+  const testo = (x: any, letti?: any) => V.piede(x, NOW, letti).replace(/<[^>]*>/g, ''), nuovi = { da: 1, voci: {} }, quanti = V.nonLetti(conto, nuovi)
+  assert.equal(testo(sano), '0 agents · 0 working')
+  assert.equal(testo(sano, nuovi), `${quanti} unread · 0 agents · 0 working`)
+  assert.equal(testo(fermo), '✗ 1 error · 0 agents · 0 working')
+  assert.equal(testo(fermo, nuovi), `✗ 1 error · ${quanti} unread · 0 agents · 0 working`)
+  assert.equal(testo({ ...fermo, coda: { ...fermo.coda, decidi: [], oggi: 0 } }), testo(fermo))
+  for (const x of [conto, fermo]) assert.ok(!/data-vai="coda"|tardi|to decide|waiting/.test(V.piede(x, NOW, nuovi)))
   // Red and amber stay what they were.
   for (const tone of ['danger', 'warning', 'neutral']) assert.deepEqual(conNonLetti({ text: 'Regia', tone }, 2, 'en'), { text: 'Regia · 2 unread', tone })
   assert.ok(V.panoramica(quadro(), NOW, {}).includes('<h2 id="recenti"'))
@@ -3949,7 +3950,7 @@ test('worker: a long wait is notified once, turns the status bar red, and stays 
   assert.match(barra.text, /waiting \d+ (min|hours?|days)$/)
   assert.ok(barra.tooltip.length <= 256)
   const V = await import('../panel/viste.js')
-  assert.match(V.piede(q, ora), /class="tardi".*waiting /)
+  assert.ok(!/tardi|waiting/.test(V.piede(q, ora)))
   ora += 5000
   await a.worker.request('regia.aggiorna')
   assert.equal(avvisiCon(a.host, 'waited on you').length, 1)

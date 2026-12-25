@@ -128,14 +128,8 @@ const TESTI = {
     noDetail: 'no detail'
   },
   piede: {
-    toDecide: (n) => `${n} to decide`,
-    today: (n) => `${n} today`,
-    nothing: 'nothing to decide',
-    goTo: (laCoda) => `Go to ${laCoda}`,
     goRecent: 'Go to the recent messages',
-    working: (n) => `${n} working`,
-    // How long the oldest one has waited, past the time of the preferences.
-    waiting: (d) => `waiting ${d}`
+    working: (n) => `${n} working`
   },
   schede: { overview: 'Overview', queue: 'Queue', office: 'Office', overlaps: 'Overlaps', automations: 'Automations', todo: 'To do', hierarchy: 'Hierarchy' },
 
@@ -850,7 +844,7 @@ const TESTI = {
     label: 'Remind me of what has waited on me for',
     minutes: (n) => `${n} minutes`,
     off: 'Off',
-    hint: 'Past this time the status bars change colour and one desktop notification is sent (only the colour, when notifications are off in the plugin settings).',
+    hint: 'Past this time Regia changes colour in Orca\'s status bar and one desktop notification is sent (only the colour, when notifications are off in the plugin settings).',
     failed: (reason) => `The reminder was not saved: ${reason}`
   },
   // The language of the panel: a section of the «[ prefs ]» box (lingua.js).
