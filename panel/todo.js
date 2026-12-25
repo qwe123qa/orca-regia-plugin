@@ -5,7 +5,7 @@ import { chatRecenti, itemDi } from './cima.js'
 import { azApri, chatDi, e, fa, giornoOra, nomeBreve, titoloPulito } from './viste.js'
 
 export const CHIAVE_TODO = 'todo'
-const MASSIMO_TESTO = 300, MASSIME = 300, CHAT_DA_SCEGLIERE = 20
+const MASSIMO_TESTO = 300, MASSIME = 300, CHAT_PER_BOT = 20
 
 const testo = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '')
 const pulito = (x) => testo(x, MASSIMO_TESTO).replace(/\s+/g, ' ').trim()
@@ -29,6 +29,16 @@ export function sposta(lista, id, passo) {
   return lista.map((v) => (v.id === id ? altra : v.id === altra.id ? aperte[i] : v))
 }
 
+/** La voce `id` davanti a `davanti` (vuoto: in fondo), tra quelle ancora da fare. */
+export function posa(lista, id, davanti) {
+  const aperte = daFare(lista), mia = aperte.find((v) => v.id === id), altre = aperte.filter((v) => v.id !== id)
+  const dove = davanti ? altre.findIndex((v) => v.id === davanti) : altre.length
+  if (!mia || dove < 0) return lista
+  altre.splice(dove, 0, mia)
+  if (altre.every((v, i) => v === aperte[i])) return lista
+  return lista.map((v) => (v.fatta === null ? altre.shift() : v))
+}
+
 // ---------- le chat collegate ----------
 const legame = (q, c) => {
   const b = q.bot.find((x) => x.id === c.bot)
@@ -41,10 +51,16 @@ export const legameDi = (q, id) => {
 }
 /** La chat proposta per una cosa nuova: l'ultima in cui ha scritto una persona. Vuoto: nessuna. */
 export const chatProposta = (q) => chatRecenti({ conversazioni: (q.conversazioni ?? []).filter((c) => c.origine === 'persona') }, 1)[0]?.id ?? ''
-/** Le chat tra cui scegliere: le più recenti, e sempre quella proposta. */
-const daScegliere = (q) => {
-  const lista = chatRecenti(q, CHAT_DA_SCEGLIERE), sua = chatProposta(q)
-  return lista.some((c) => c.id === sua) || !sua ? lista : [...lista, q.conversazioni.find((c) => c.id === sua)]
+/**
+ * Le chat tra cui scegliere, un gruppo per bot: i bot nell'ordine di Orca (quello di `q.bot`, la sua barra laterale), le chat
+ * dalla più recente. Di ogni bot le ultime venti, e sempre quella proposta.
+ */
+function daScegliere(q) {
+  const sua = chatProposta(q)
+  return q.bot.map((b) => {
+    const tutte = chatRecenti({ conversazioni: (q.conversazioni ?? []).filter((c) => c.bot === b.id) }, Infinity)
+    return { nome: nomeBreve(b), chat: tutte.filter((c, i) => i < CHAT_PER_BOT || c.id === sua).map((c) => legame(q, c)) }
+  }).filter((g) => g.chat.length)
 }
 /** La chat scelta nel menu: quella toccata da chi usa il pannello (vuoto: nessuna), anche se intanto si è chiusa; mai toccato, la proposta. */
 export const chatScelta = (q, scelta) => (typeof scelta === 'string' ? scelta : chatProposta(q))
@@ -81,13 +97,20 @@ function collegata(chat, q) {
   const b = q.bot.find((x) => x.id === chat.bot), adesso = legameDi(q, chat.id)
   return `<button type="button" class="collega todo-chat taglia"${azApri(chatDi(b, chat.id), 'bot:' + (b?.nome ?? chat.nome))} title="${T.tabellone.openChat}">${e(nomeChat(adesso ?? chat))} ›</button>`
 }
-const atto = (azione, v, segno, dice, altro = '') => `<button type="button" class="atto" data-todo="${azione}" data-id="${e(v.id)}" data-k="todo-${azione}:${e(v.id)}" aria-label="${e(`${dice}: ${v.testo}`)}" title="${dice}"${altro}><span aria-hidden="true">${segno}</span></button>`
+const SEGNI = {
+  spunta: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.4 13.1 1.5 8.2l1.9-1.9 3 3 6.2-6.2 1.9 1.9z"/></svg>',
+  modifica: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.4 1.2l3.4 3.4-8.9 8.9L1.2 14.8l1.3-4.7zM10 4.6l1.4 1.4 1-1L11 3.6z"/></svg>',
+  elimina: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.9 8 6.4l4.5-4.5 1.6 1.6L9.6 8l4.5 4.5-1.6 1.6L8 9.6l-4.5 4.5-1.6-1.6L6.4 8 1.9 3.5z"/></svg>',
+  lascia: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.2 1.6v3.2h4.1a4.4 4.4 0 0 1 0 8.8H4.6v-2h5.7a2.4 2.4 0 0 0 0-4.8H6.2V10L1.4 5.8z"/></svg>',
+  maniglia: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2h2.4v2.4H4.5zM9.1 2h2.4v2.4H9.1zM4.5 6.8h2.4v2.4H4.5zM9.1 6.8h2.4v2.4H9.1zM4.5 11.6h2.4V14H4.5zM9.1 11.6h2.4V14H9.1z"/></svg>'
+}
+const atto = (azione, v, segno, dice) => `<button type="button" class="atto" data-todo="${azione}" data-id="${e(v.id)}" data-k="todo-${azione}:${e(v.id)}" aria-label="${e(`${dice}: ${v.testo}`)}" title="${dice}">${segno}</button>`
 
 function voce(v, q, ora, vista, i = 0, quante = 0) {
   const fatta = v.fatta !== null, modifica = vista.todoModifica === v.id
-  return `<li class="todo-v${fatta ? ' fatta' : ''}"><button type="button" class="spunta" role="checkbox" aria-checked="${fatta}" data-todo="spunta" data-id="${e(v.id)}" data-k="todo-spunta:${e(v.id)}" aria-label="${e(v.testo)}"><span aria-hidden="true">${fatta ? '✓' : ''}</span></button>
+  return `<li class="todo-v${fatta ? ' fatta' : ''}"${fatta ? '' : ` data-riga="${e(v.id)}"`}>${fatta ? '' : `<button type="button" class="maniglia" data-maniglia data-id="${e(v.id)}" data-k="todo-maniglia:${e(v.id)}" aria-label="${e(T.todo.moveOf(v.testo, i + 1, quante))}" title="${T.todo.move}">${SEGNI.maniglia}</button>`}<button type="button" class="todo-spunta" role="checkbox" aria-checked="${fatta}" data-todo="spunta" data-id="${e(v.id)}" data-k="todo-spunta:${e(v.id)}" aria-label="${e(v.testo)}">${fatta ? SEGNI.spunta : ''}</button>
       <div class="todo-c">${modifica ? `<input type="text" class="todo-in" data-todo-in="modifica" data-id="${e(v.id)}" data-k="todo-in:${e(v.id)}" maxlength="${MASSIMO_TESTO}" value="${e(vista.todoBozza ?? v.testo)}" aria-label="${T.todo.edit}" autocomplete="off">` : `<span class="todo-t">${e(v.testo)}</span>`}<span class="todo-s">${collegata(v.chat, q)}<span class="num" title="${giornoOra(v.nata, ora)}">${T.todo.added(fa(v.nata, ora))}</span></span></div>
-      <span class="atti">${modifica ? atto('salva', v, '✓', T.todo.save) + atto('lascia', v, '↩', T.todo.cancel) : `${fatta ? '' : atto('su', v, '↑', T.todo.up, i === 0 ? ' disabled' : '') + atto('giu', v, '↓', T.todo.down, i === quante - 1 ? ' disabled' : '')}${atto('modifica', v, '✎', T.todo.edit)}${atto('elimina', v, '✕', T.todo.remove)}`}</span></li>`
+      <span class="atti">${modifica ? atto('salva', v, SEGNI.spunta, T.todo.save) + atto('lascia', v, SEGNI.lascia, T.todo.cancel) : atto('modifica', v, SEGNI.modifica, T.todo.edit) + atto('elimina', v, SEGNI.elimina, T.todo.remove)}</span></li>`
 }
 
 /**
@@ -98,12 +121,12 @@ function voce(v, q, ora, vista, i = 0, quante = 0) {
 export function vistaTodo(q, ora, vista = {}) {
   const lista = vista.todo ?? [], aperte = daFare(lista), finite = fatte(lista), scelta = chatScelta(q, vista.todoChat)
   // La chat scelta sta sempre nel menu: anche quando non è più tra le recenti, e quando si è chiusa, col segno che lo dice.
-  const nuova = legameNuovo(q, vista.todoChat, vista.todoLegame), elenco = daScegliere(q).map((c) => legame(q, c))
+  const nuova = legameNuovo(q, vista.todoChat, vista.todoLegame), gruppi = daScegliere(q), elenco = gruppi.flatMap((g) => g.chat)
   const inPiu = scelta && (nuova.scaduta || !elenco.some((c) => c.id === scelta)) ? `${nuova.scaduta ? `${T.todo.linkGone}${nuova.chat ? ' · ' : ''}` : ''}${nuova.chat ? nomeChat(nuova.chat) : ''}` : ''
   const opzione = (id, t) => `<option value="${e(id)}"${id === scelta ? ' selected' : ''}>${e(t)}</option>`
   return `<section class="todo-nuova" aria-label="${T.todo.add}"><h2>${T.todo.title} <small class="num">${aperte.length}</small></h2>
       <div class="todo-riga"><input type="text" class="todo-in" id="todo-nuova" data-todo-in="nuova" data-k="todo-nuova" maxlength="${MASSIMO_TESTO}" value="${e(vista.todoNuova ?? '')}" placeholder="${T.todo.placeholder}" aria-label="${T.todo.placeholder}" autocomplete="off">
-      <label class="scegli"><span class="suono">${T.todo.linkTo}</span><select id="todo-chat" data-todo-chat data-k="todo-chat"${nuova.scaduta ? ' class="scaduta" aria-invalid="true"' : ''} data-scelta-di="${e(scelta)}">${opzione('', T.todo.noLink)}${inPiu ? opzione(scelta, inPiu) : ''}${elenco.filter((c) => !inPiu || c.id !== scelta).map((c) => opzione(c.id, nomeChat(c))).join('')}</select></label>
+      <label class="scegli"><span class="suono">${T.todo.linkTo}</span><select id="todo-chat" data-todo-chat data-k="todo-chat"${nuova.scaduta ? ' class="scaduta" aria-invalid="true"' : ''} data-scelta-di="${e(scelta)}">${opzione('', T.todo.noLink)}${inPiu ? opzione(scelta, inPiu) : ''}${gruppi.map((g) => `<optgroup label="${e(g.nome)}">${g.chat.filter((c) => !inPiu || c.id !== scelta).map((c) => opzione(c.id, nomeChat(c))).join('')}</optgroup>`).join('')}</select></label>
       <button type="button" class="tasto" data-todo="aggiungi" data-k="todo-aggiungi">${T.todo.add}</button></div><p class="todo-avviso" role="status">${nuova.scaduta ? T.todo.pickAgain : ''}</p></section>
     <section class="todo-aperte" aria-label="${T.todo.title}">${aperte.length ? `<ol class="todo-l">${aperte.map((v, i) => voce(v, q, ora, vista, i, aperte.length)).join('')}</ol>` : `<div class="quieto"><b>${T.todo.empty}</b><span>${T.todo.emptyHint}</span></div>`}</section>
     <section class="todo-fatte" aria-label="${T.todo.completed}">${finite.length ? `<div class="todo-ft"><button type="button" class="corsia-testa" data-todo="fatte" data-k="todo-fatte" aria-expanded="${!vista.todoChiuse}"><span class="apre" aria-hidden="true">${vista.todoChiuse ? '▸' : '▾'}</span><span class="nome">${T.todo.completed}</span><span class="quanti num">${finite.length}</span></button><button type="button" class="collega" data-todo="pulisci" data-k="todo-pulisci">${T.todo.clear}</button></div>${vista.todoChiuse ? '' : `<ul class="todo-l">${finite.map((v) => voce(v, q, ora, vista)).join('')}</ul>`}` : ''}</section>`

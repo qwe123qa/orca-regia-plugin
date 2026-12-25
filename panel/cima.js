@@ -1,4 +1,4 @@
-// In cima a ogni vista, tranne «Automations»: le chat più recenti di tutti i bot, da aprire con un clic, e gli item fissati.
+// In cima: le chat più recenti di tutti i bot, da aprire con un clic (Overview e Flows), e gli item fissati (ogni vista tranne «Automations»).
 // Un item fissato resta finché non lo si toglie: nello storage del plugin c'è di quale item si parla e l'ultima cosa che se
 // ne sapeva (titolo, stato), mai quello che il bot ha detto.
 import { T } from './testi.js'
@@ -6,7 +6,7 @@ import { azApri, chatDi, chiaveIcona, e, fa, info, nomeBreve, ritratto, segno, S
 
 export const CHIAVE_FISSATI = 'fissati'
 export const MASSIMO_FISSATI = 5
-const QUANTE_CHAT = 6
+const QUANTE_CHAT = 5
 
 /** Le chat aperte di tutti i bot, dalla più recente. */
 export const chatRecenti = (q, quante = QUANTE_CHAT) => [...(q.conversazioni ?? [])].sort((x, y) => (y.quando ?? 0) - (x.quando ?? 0)).slice(0, quante)
@@ -97,8 +97,8 @@ function fissato(p, q, ora) {
       <button type="button" class="atto fissa" data-fissa="${e(p.k)}" data-k="togli:${e(p.k)}" aria-pressed="true" aria-label="${e(`${T.cima.unpin}: ${titolo}`)}" title="${T.cima.unpin}">${PUNTINA}</button></li>`
 }
 
-/** Le due fasce in cima. Quella che non ha niente non c'è. */
+/** Le due fasce in cima. Quella che non ha niente non c'è. `vista.recenti` falso: senza le chat. */
 export function cima(q, ora, vista = {}) {
-  const chat = chatRecenti(q), lista = vista.fissati ?? []
-  return `${chat.length ? `<nav class="recenti-c" aria-label="${T.cima.recent}"><span class="cima-t">${T.cima.recent}</span><ul>${chat.map((c) => chip(c, q)).join('')}</ul></nav>` : ''}${lista.length ? `<section class="fissati" aria-label="${T.cima.pinned}"><ul>${lista.map((p) => fissato(p, q, ora)).join('')}</ul></section>` : ''}`
+  const chat = vista.recenti === false ? [] : chatRecenti(q), lista = vista.fissati ?? []
+  return `${chat.length ? `<nav class="recenti-c" aria-label="${T.cima.recent}"><ul>${chat.map((c) => chip(c, q)).join('')}</ul></nav>` : ''}${lista.length ? `<section class="fissati" aria-label="${T.cima.pinned}"><ul>${lista.map((p) => fissato(p, q, ora)).join('')}</ul></section>` : ''}`
 }

@@ -5,7 +5,7 @@ import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import { readFileSync } from 'node:fs'
 import { BOTS, HOME, demoCli, demoHomes, demoSandbox, demoState } from '../demo/demo.mjs'
 import { argomentiDi, argomentiSforzo, cliDiLinux, cliDiWindows, COMANDI, envPerLaCli, eseguibileBuono, eseguibiliCli, leggiCliAGiri, leggiMascotta, leggiPfp, leggiRegistro, leggiSandbox, mascotteOrca, memoriaCli, ORCA_APP, RIPROVA_BOT_MS, RIPROVA_SERVER_MS, MASSIMO_SFORZI, RIPROVA_SFORZO_MS, SCADENZA_SFORZO_MS, SFORZI_INSIEME, type Dipendenze, type Posto } from './fonti'
-import { componi, componiCoda, leggiTitolo, normaCli, normaMotore, normaSandbox, normaSchede, offertaCreaBot, orchestratoreTra, ordinaProgetti, proveFinite, serverDi, testoAvviso, voceBarra, soloAutomazione, soloCorsa } from './norma'
+import { componi, componiCoda, leggiTitolo, normaCli, normaMotore, normaSandbox, normaSchede, offertaCreaBot, orchestratoreTra, ordinaProgetti, proveFinite, serverDi, voceBarra, soloAutomazione, soloCorsa } from './norma'
 import { impostazioniDa, NEUTRE, NOME, type Opzioni } from './opzioni'
 import { falliteNuove, finita, sollecita, statoFalliteDa, testoFallite, testoSollecito } from './promemoria'
 import { parole } from './testi'
@@ -133,7 +133,6 @@ test('the status bar and the notifications carry the plugin\'s name and no one e
   const vuoto = voceBarra(componi({ adesso: NOW, cli: { parte: { ...parte(), bot: [] }, quando: NOW, errore: null }, motore: { parte: null, errore: null }, motoreSpento: true, api: { workspaces: null }, botInArrivo: [], opzioni: NEUTRE }))
   assert.deepEqual([vuoto.text, vuoto.tone], [NOME, 'neutral'])
   assert.ok(vuoto.tooltip.startsWith('Nothing to decide in the queue.'))
-  assert.equal(testoAvviso(quadro().attese.slice(0, 1)).title, `${NOME}: something new is waiting on you`)
 })
 
 test('the status bar speaks the language of Orca once a panel says it, and the chosen one after a choice', async () => {
@@ -278,7 +277,7 @@ async function monta(f: Finte, settings: Record<string, unknown> = {}, storage: 
     settings,
     storage
   })
-  const worker = await mountWorker({ default: (orca) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show', 'previous'] })
+  const worker = await mountWorker({ default: (orca) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
   attivo = worker
   return { host, worker: checked(worker) }
 }
@@ -947,7 +946,7 @@ test('worker: the pause runs from the end of a slow round, and an Orca event add
   let trattieni: Promise<void> | undefined
   const host = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false }, 'statusBar.update': { ok: true }, 'notifications.show': { delivered: true } } })
   const lento = (orca: any) => avvia({ ...orca, settings: { ...orca.settings, get: async (chiave: string) => (await trattieni, orca.settings.get(chiave)) } }, f.dip)
-  const worker = await mountWorker({ default: lento, deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show', 'previous'] })
+  const worker = await mountWorker({ default: lento, deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
   attivo = worker
   const evento = () => worker.emit('agent.status.changed', { workspaceId: null, paneKey: 'p1', state: 'working', receivedAt: ora })
   // A panel is open. The first round took many seconds, and the next one is still a whole pause away.
@@ -1437,90 +1436,34 @@ test('a server that stops answering keeps its bots and their queue on screen, ma
   assert.equal(alServer(f).length, persi)
 })
 
-test('the same question of a server does not notify again when the server is switched off and on from the menu', async () => {
-  const f = dueComputer()
-  let ora = NOW
-  f.dip.adesso = () => ora
-  const a = await monta(f, {}, { ...letti('hub'), 'sollecito.minuti': 0 })
-  const avvisi = (m: typeof a) => m.host.callsOf('notifications.show').length
-  // The first run takes note of what is there.
-  await a.worker.request('regia.aggiorna')
-  assert.equal(avvisi(a), 0)
-  for (const server of ['', 'hub', '', 'hub']) {
-    await a.worker.request('regia.server', { server })
-    ora += 5000
-    await a.worker.request('regia.aggiorna')
-  }
-  assert.equal(avvisi(a), 0, 'switched off and on')
-})
-
-test('a worker that restarts while a server is silent does not notify its questions again when it is back, only new ones', async () => {
-  const f = dueComputer()
-  let ora = NOW
-  f.dip.adesso = () => ora
-  const a = await monta(f, {}, { ...letti('hub'), 'sollecito.minuti': 0 })
-  const avvisi = (m: typeof a) => m.host.callsOf('notifications.show').length
-  await a.worker.request('regia.aggiorna')
-  // The worker restarts while the server does not answer: there is nothing to keep, and the question comes back later.
-  const salvato = structuredClone(a.host.data().storage)
-  await a.worker.deactivate()
-  const g = dueComputer()
-  g.dip.adesso = () => ora
-  g.stato.muto = g.stato.assente = true
-  const b = await monta(g, {}, salvato)
-  for (const dopo of [5000, 5000]) {
-    ora += dopo
-    await b.worker.request('regia.aggiorna')
-  }
-  g.stato.muto = g.stato.assente = false
-  ora += 70_000
-  const q = await b.worker.request('regia.aggiorna')
-  assert.ok(q.coda.voci.some((v: any) => v.uid === CLIC.item))
-  assert.equal(avvisi(b), 0, 'back after a restart')
-  // A new question of the same bot does notify, once.
-  g.stato.evento = 'ev-new'
-  for (const dopo of [5000, 5000]) {
-    ora += dopo
-    await b.worker.request('regia.aggiorna')
-  }
-  assert.equal(avvisi(b), 1)
-  // Answered while the server is read whole, then asked again: new again.
-  g.stato.chiusa = true
-  ora += 5000
-  await b.worker.request('regia.aggiorna')
-  g.stato.chiusa = false
-  ora += 5000
-  await b.worker.request('regia.aggiorna')
-  assert.equal(avvisi(b), 2)
-})
-
-test('a chat of a server that waits again notifies again, also on a server with no bot', async () => {
+test('a new question never notifies: Orca does it already. The long wait still does, once', async () => {
   const f = dueComputer()
   let ora = NOW
   f.dip.adesso = () => ora
   f.stato.senzaBot = true
-  const a = await monta(f, {}, { ...letti('hub'), 'sollecito.minuti': 0 })
-  const avvisi = () => a.host.callsOf('notifications.show').length
+  const a = await monta(f, {}, { ...letti('hub'), 'sollecito.minuti': 30 })
+  const avvisi = () => a.host.callsOf('notifications.show').map((x: any) => JSON.stringify(x))
   const giro = async (dopo = 5000) => {
     ora += dopo
     return a.worker.request('regia.aggiorna')
   }
-  await giro()
+  const prima = (await giro()).attese.length
+  // A chat starts to wait, and then a question of an item, and again after an answer.
   f.stato.aspetta = true
+  assert.ok((await giro()).attese.length > prima)
+  f.stato.evento = 'ev-new'
   await giro()
-  assert.equal(avvisi(), 1)
-  // The server goes silent while the chat waits, then answers: the same wait, nothing to say.
-  f.stato.muto = true
-  await giro()
-  f.stato.muto = false
-  await giro(70_000)
-  assert.equal(avvisi(), 1)
-  // Answered, then waiting again: new.
   f.stato.aspetta = false
   await giro()
   f.stato.aspetta = true
   await giro()
-  assert.equal(avvisi(), 2)
+  assert.deepEqual(avvisi().filter((x) => /something new|new things/.test(x)), [])
+  assert.equal('avvisate' in (a.host.data().storage as object), false)
+  const finora = avvisi().length
+  for (const dopo of [31 * MIN, 5000, 5000]) await giro(dopo)
+  const dette = avvisi().slice(finora)
+  assert.equal(dette.length, 1, dette.join('\n'))
+  assert.match(dette[0], /30 minutes/)
 })
 
 test('a click on something of a server opens it on that server, or opens nothing', async () => {
@@ -1529,7 +1472,7 @@ test('a click on something of a server opens it on that server, or opens nothing
   const workspaces = [{ id: 'qui', kind: 'folder', name: 'x', path: f.casa, branch: null, hostId: 'local' }, { id: 'sul-server', kind: 'folder', name: 'x', path: f.casa, branch: null, hostId: 'runtime:hub-id' }]
   const monta2 = async (elenco: unknown[], storage: Record<string, unknown>) => {
     const host = mockHost({ results: { 'workspace.list': { workspaces: elenco, truncated: false }, 'terminal.focus': { focused: false }, 'workspace.open': { opened: true }, 'commands.run': { ran: true }, 'notifications.show': { delivered: true }, 'statusBar.update': { ok: true } }, settings: {}, storage })
-    const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show', 'previous'] })
+    const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
     attivo = worker
     return { host, worker: checked(worker) }
   }
@@ -1580,7 +1523,7 @@ test('a click on something of a server opens it on that server, or opens nothing
 test('the mark of a paired server sits next to every bot and agent that lives on one, and nowhere else', async () => {
   const f = dueComputer()
   const host = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false }, 'terminal.focus': { focused: false }, 'workspace.open': { opened: true }, 'commands.run': { ran: true }, 'notifications.show': { delivered: true }, 'statusBar.update': { ok: true } }, settings: {}, storage: letti('hub') })
-  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show', 'previous'] })
+  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
   attivo = worker
   const q = await checked(worker).request('regia.aggiorna')
   const V = await import('../panel/viste.js')
@@ -1632,7 +1575,7 @@ async function montaApri(apri: (id: string) => unknown, f: ReturnType<typeof due
     settings: {},
     storage: letti('hub')
   })
-  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show', 'previous'] })
+  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
   attivo = worker
   return { worker, aperti }
 }
@@ -1805,7 +1748,7 @@ test('when workspace.list omits paired-server tabs, a click opens the remote wor
     settings: {},
     storage: letti('hub')
   })
-  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show', 'previous'] })
+  const worker = await mountWorker({ default: (orca: any) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
   attivo = worker
   const q = await worker.request('regia.aggiorna')
   const lui = q.bot.find((b: any) => b.nome === 'Quill')
@@ -2165,7 +2108,9 @@ test('the manifest adds nothing to what 0.8.4 contributed: same capabilities, ex
   assert.deepEqual(m.capabilities.map((c: { kind: string }) => c.kind).sort(), ['agent:read', 'notifications:show', 'settings:own', 'storage:own', 'workspace:read', 'workspace:write'])
   assert.deepEqual(m.contributes.settings.map((x: { key: string }) => x.key), ['queueBot', 'titleFormat', 'laneOrder', 'animations', 'notifications', 'refreshSeconds', 'expectedBots', 'stateFile', 'orcaCli'])
   assert.deepEqual(Object.keys(m.contributes).sort(), ['commands', 'events', 'panels', 'settings', 'statusBarItems'])
-  assert.deepEqual(m.contributes.commands.map((x: { id: string }) => x.id), ['show', 'previous'])
+  assert.deepEqual(m.contributes.commands.map((x: { id: string }) => x.id), ['show'])
+  // Nothing is left of the command that switched chat.
+  assert.ok(!/previous'|chatDiPrima/.test(readFileSync(new URL('./worker.ts', import.meta.url), 'utf8')))
 })
 
 test('choices, no bot picked: a click sends nothing; the panel copies the answer and opens the chat', async () => {
@@ -3861,7 +3806,7 @@ test('worker: when it cannot write down that it has reminded, it does not remind
   void host
   await worker.deactivate()
   const f = finte(), m = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false }, 'statusBar.update': { ok: true }, 'notifications.show': { delivered: true } } })
-  const w = await mountWorker({ default: (orca: any) => avvia({ ...orca, storage: { ...orca.storage, get: async () => null, set: async () => { throw new Error('disk full') } } }, f.dip), deactivate }, { host: m, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show', 'previous'] })
+  const w = await mountWorker({ default: (orca: any) => avvia({ ...orca, storage: { ...orca.storage, get: async () => null, set: async () => { throw new Error('disk full') } } }, f.dip), deactivate }, { host: m, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] })
   attivo = w
   const q = (await w.request('regia.aggiorna')) as any
   assert.ok(q.sollecito, 'the colour does not need the storage')
@@ -4018,7 +3963,7 @@ test('fireworks: once when an open item is done, never for what was done before 
   assert.deepEqual(finiti(finiti(null, dopo).visti, dopo).festa, [])
 })
 
-test('fireworks go off in the room of the project, or on the bot when no room matches; fire only past three errors; both follow the switch', async () => {
+test('fireworks go off in the room of the project, or on the bot when no room matches; fire from three errors on; both follow the switch', async () => {
   const V = await import('../panel/viste.js')
   const { centriFesta } = await import('../panel/effetti.js')
   const base = quadroDi(cliDiUnBot({ schede: [progetto([])] }))
@@ -4028,20 +3973,20 @@ test('fireworks go off in the room of the project, or on the bot when no room ma
     { nome: 'blog', schede: ['main'], agenti: [omino('calm', 'al lavoro', NOW)] }] })
   const f = { k: 'x', bot: 'Uno', server: '', stanze: ['Shop'] }
   const quante = (h: string, c: string) => h.split(`class="${c}`).length - 1
-  const tre = V.ufficio(con(3), NOW, {}), quattro = V.ufficio(con(4), NOW, {})
-  assert.deepEqual([V.contaErrori(con(3)), V.contaErrori(con(4))], [3, 4])
-  assert.equal(quante(tre, 'fiamma'), 0)
+  const due = V.ufficio(con(2), NOW, {}), tre = V.ufficio(con(3), NOW, {})
+  assert.deepEqual([V.contaErrori(con(2)), V.contaErrori(con(3))], [2, 3])
+  assert.equal(quante(due, 'fiamma'), 0)
   // Two cuts of the map, one room each (the one with the errors), three strips a room.
-  assert.equal(quante(quattro, 'fiamma'), 6)
-  assert.deepEqual([...quattro.matchAll(/class="stanza-m[^"]*brucia" data-stanza="([^"]+)"/g)].map((m: any) => m[1]), ['shop', 'shop'])
+  assert.equal(quante(tre, 'fiamma'), 6)
+  assert.deepEqual([...tre.matchAll(/class="stanza-m[^"]*brucia" data-stanza="([^"]+)"/g)].map((m: any) => m[1]), ['shop', 'shop'])
   // Who works in the burning room keeps typing, and nothing changes place.
-  assert.equal(quante(quattro, 'batte-v'), 12)
+  assert.equal(quante(tre, 'batte-v'), 12)
   const misure = (h: string) => [...h.matchAll(/viewBox="0 0 (?:340|900) [\d.]+"|class="anello" x="[\d.]+" y="[\d.]+"/g)].map((m) => m[0])
-  assert.deepEqual(misure(quattro), misure(V.ufficio(con(4), NOW, { espressioni: false })))
-  const festa = V.ufficio(con(4), NOW, { feste: [f] })
+  assert.deepEqual(misure(tre), misure(V.ufficio(con(3), NOW, { espressioni: false })))
+  const festa = V.ufficio(con(3), NOW, { feste: [f] })
   assert.equal(quante(festa, 'scoppio'), 6)
-  assert.deepEqual(misure(festa), misure(quattro))
-  assert.ok(!/fiamma|scoppio|brucia/.test(V.ufficio(con(4), NOW, { feste: [f], espressioni: false })))
+  assert.deepEqual(misure(festa), misure(tre))
+  assert.ok(!/fiamma|scoppio|brucia/.test(V.ufficio(con(3), NOW, { feste: [f], espressioni: false })))
   // The flames and the sparks stay clear of the names, in every room and in both cuts.
   for (const largo of [false, true]) {
     const stanze = V.pianta(con(4).progetti.map((p: any) => ({ nome: p.nome, schede: 1, agenti: p.agenti.map((a: any) => ({ ...a, chiave: a.nome })) })), largo).stanze
@@ -4135,30 +4080,18 @@ test('the key of a pinned item is the same from the queue of one bot, from the q
   }
 })
 
-test('recent chats: six, the newest first across the bots, with what waits and what works; each opens its own chat', async () => {
+test('recent chats: five, the newest first across the bots, with what waits and what works; each opens its own chat', async () => {
   const C = await import('../panel/cima.js')
   const ore = [9, 1, 7, 3, 5, 2, 8, 4]
   const chat = ore.map((m, i) => ({ id: `44444444-0000-4000-8000-00000000000${i}`, title: `Chat ${m}`, lastAsked: 'x', lastSaid: 'y', lastActivityAt: NOW - m * MIN }))
   const q = quadroDi(cliDiUnBot({ chat: [...chat, { ...chat[1], id: S2, title: 'Closed one', closed: true, lastActivityAt: NOW }], item: [voceItem('1', 'needs_you', { chat: { id: chat[3].id } })], casa: [agenteGrezzo(chat[1].id, 'working', { stateStartedAt: NOW - MIN })] }))
   const html = C.cima(q, NOW, {})
-  assert.deepEqual([...html.matchAll(/aria-label="Uno · Chat (\d)([^"]*)"/g)].map((m) => m[1] + m[2]), ['1, working', '2', '3, waiting on you', '4', '5', '7'])
-  assert.deepEqual([...html.matchAll(/&quot;chat&quot;:&quot;([^&]+)&quot;/g)].map((m) => m[1]), [1, 5, 3, 7, 4, 2].map((i) => chat[i].id))
-})
-
-test('the command: to the second most recent chat, then back to the first, and forward again', async () => {
-  const f = finte()
-  const lancia = f.dip.lancia
-  f.dip.lancia = async (e, x, ...r) => {
-    if (x[1] !== 'chats' || x[2] !== 'open') return lancia(e, x, ...r)
-    f.lanci.push(x)
-    return JSON.stringify({ ok: true, result: { chatId: x[3], focused: true } })
-  }
-  const { worker } = await monta(f)
-  const q = await worker.request('regia.aggiorna')
-  const [prima, seconda] = [...q.conversazioni!].sort((x, y) => (y.quando ?? 0) - (x.quando ?? 0))
-  const aperte = () => f.lanci.filter((a) => a[1] === 'chats' && a[2] === 'open').map((a) => a[3])
-  for (let i = 0; i < 3; i++) await worker.command('previous')
-  assert.deepEqual(aperte(), [seconda.id, prima.id, seconda.id])
+  assert.deepEqual([...html.matchAll(/aria-label="Uno · Chat (\d)([^"]*)"/g)].map((m) => m[1] + m[2]), ['1, working', '2', '3, waiting on you', '4', '5'])
+  // No heading, and none at all where they are not wanted; the pins stay.
+  assert.ok(!html.includes('cima-t'))
+  assert.equal(C.cima(q, NOW, { recenti: false }), '')
+  assert.match(readFileSync(new URL('../panel/regia.js', import.meta.url), 'utf8'), /recenti: vista === 'panoramica' \|\| vista === 'flussi' \}/)
+  assert.deepEqual([...html.matchAll(/&quot;chat&quot;:&quot;([^&]+)&quot;/g)].map((m) => m[1]), [1, 5, 3, 7, 4].map((i) => chat[i].id))
 })
 
 test('to do: add, edit, order, check, clear; kept across a restart; the link opens its chat and says when it is closed', async () => {
@@ -4208,6 +4141,39 @@ const trentuno = (cambi: (c: any, i: number) => object = () => ({})) => quadroDi
 const idChat = (i: number) => `55555555-0000-4000-8000-0000000000${10 + i}`
 const sceltaNelMenu = (h: string) => [...h.matchAll(/<option value="([^"]*)" selected>([^<]*)</g)].map((m) => [m[1], m[2]])
 
+test('to do: a dragged line lands where it is left, among the open ones only, and the order is in the storage at once', async () => {
+  const { cassetto } = await import('../panel/cassetto.js')
+  const { cadeDavanti } = await import('../panel/trascina.js')
+  const D = await import('../panel/todo.js')
+  const righe = [{ id: 'a', alto: 0, basso: 40 }, { id: 'c', alto: 40, basso: 80 }]
+  assert.deepEqual([-50, 19, 21, 59, 61, 500].map((y) => cadeDavanti(righe, y)), ['a', 'a', 'c', 'c', '', ''])
+  const v = (id: string, fatta: number | null = null) => ({ id, testo: id, nata: NOW, fatta, chat: null })
+  const dati: Record<string, any> = { todo: [v('a'), v('x', NOW), v('b'), v('c')] }
+  const apri = () => cassetto({ storage: magazzino(dati), chiave: D.CHIAVE_TODO, pulisci: D.todoDa } as any)
+  const c = await apri()
+  await c.cambia((l: any) => D.posa(l, 'c', 'a'))
+  assert.deepEqual(dati.todo.map((x: any) => x.id), ['c', 'x', 'a', 'b'])
+  await c.cambia((l: any) => D.posa(l, 'c', ''))
+  assert.deepEqual((await apri()).valore.map((x: any) => x.id), ['a', 'x', 'b', 'c'])
+  // Left where it was, or in front of a line that is gone: nothing to save.
+  for (const [id, davanti] of [['a', 'b'], ['c', ''], ['a', 'gone'], ['gone', 'a'], ['x', 'a']]) assert.equal(D.posa(c.valore, id, davanti), c.valore, `${id} ${davanti}`)
+  // A handle on each open line, none on the completed ones, and no arrow buttons.
+  const html = D.vistaTodo(quadroDi(cliDiUnBot({})), NOW, { todo: c.valore })
+  assert.equal(html.split('data-maniglia').length - 1, 3)
+  assert.ok(html.includes('Reorder: b, 2 of 3.') && !/data-todo="(su|giu)"/.test(html))
+})
+
+test('to do menu: one group per bot in the order of Orca, the newest chat first in each, no link on top', async () => {
+  const D = await import('../panel/todo.js')
+  const q = quadroDi(cliDiUnBot({}))
+  const bot = ['Zed', 'Alfa', 'Muto', 'Mid'].map((nome, i) => ({ ...q.bot[0], id: `b${i}`, nome, chatAperte: null }))
+  const c = (id: string, b: string, min: number, origine = '') => ({ id, bot: b, nome: b, titolo: id, quando: NOW - min * MIN, origine })
+  const html = D.vistaTodo({ ...q, bot, conversazioni: [c('m1', 'b3', 1), c('z9', 'b0', 9), c('a5', 'b1', 5, 'persona'), c('z2', 'b0', 2), c('a7', 'b1', 7)] }, NOW, {})
+  const menu = html.slice(html.indexOf('<select'), html.indexOf('</select>'))
+  assert.deepEqual([...menu.matchAll(/<optgroup label="([^"]+)"|<option value="([^"]*)"/g)].map((m: any) => (m[1] ? '# ' + m[1] : m[2])), ['', '# Zed', 'z2', 'z9', '# Alfa', 'a5', 'a7', '# Mid', 'm1'])
+  assert.deepEqual(sceltaNelMenu(html).map(([id]) => id), ['a5'])
+})
+
 test('to do menu: a chat picked by hand stays picked and visible when the others move ahead of it', async () => {
   const D = await import('../panel/todo.js')
   const q = trentuno(), vista = { todoChat: idChat(19), todoLegame: D.legameDi(q, idChat(19)) }
@@ -4251,7 +4217,6 @@ test('the words of a to-do stay in the plugin storage: not in the log, not in th
   const f = finte()
   const { worker, host } = await monta(f, {}, { todo: [{ id: 'a', testo: PAROLA, nata: NOW, fatta: null, chat: null }], fissati: [{ k: 'x:1', titolo: PAROLA }] })
   const q = await worker.request('regia.aggiorna')
-  await worker.command('previous')
   const uscito = JSON.stringify([q, f.lanci, f.invii, host.callsOf('notifications.show'), host.callsOf('statusBar.update'), worker.logs ?? []])
   assert.ok(!uscito.includes(PAROLA))
   assert.deepEqual((host.data().storage as any).todo[0].testo, PAROLA)

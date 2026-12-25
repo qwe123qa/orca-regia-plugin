@@ -2,8 +2,8 @@
 // stanze con un errore quando gli errori sono troppi. Pixel disegnati qui; li muove il CSS, con transform e opacity e basta,
 // nello strato sopra la mappa: niente cambia posto o misura, e i nomi restano liberi.
 
-/** Con quanti errori insieme le stanze prendono fuoco: più di tre. */
-export const ERRORI_FUOCO = 4
+/** Con quanti errori insieme le stanze prendono fuoco: da tre in su. */
+export const ERRORI_FUOCO = 3
 /** Quanto durano i fuochi d'artificio, e per quanto aspettano che si guardi la mappa. */
 export const FESTA_MS = 1100
 export const FESTA_ASPETTA_MS = 60_000

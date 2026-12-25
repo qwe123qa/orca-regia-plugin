@@ -2353,33 +2353,6 @@ export const chiaveServer = (chiave: string): { via: string; resto: string } => 
 /** I server abbinati letti in un giro: `ok` hanno risposto (le loro chat ci sono), `interi` ci sono anche gli item di ogni loro bot. */
 export type ServerAscoltati = { ok: ReadonlySet<string>; interi: ReadonlySet<string> }
 
-/**
- * Cosa avvisare: solo le attese che non erano già state viste. `prima` null vuol dire primo avvio:
- * si prende nota di quello che c'è, senza avvisare.
- * Un'attesa di un server abbinato che manca resta tra le viste finché non lo si rilegge davvero (`server`): spento
- * dal menu, muto o appena ritrovato, quando torna non è nuova. Un item vuole gli item del server, una chat le chat.
- */
-export function attesaNuove(prima: readonly string[] | null, q: Quadro, server: ServerAscoltati = { ok: new Set(), interi: new Set() }): { nuove: Attesa[]; viste: string[] } {
-  const ora = q.attese.map((a) => a.chiave)
-  if (prima === null) return { nuove: [], viste: ora }
-  const gia = new Set(prima), adesso = new Set(ora)
-  const tenute = prima.filter((chiave) => {
-    const m = DI_SERVER.exec(chiave)
-    return m !== null && !adesso.has(chiave) && !(m[2] === 'item' ? server.interi : server.ok).has(m[1])
-  })
-  return { nuove: q.attese.filter((a) => !gia.has(a.chiave)), viste: [...ora, ...tenute] }
-}
-
-export function testoAvviso(nuove: Attesa[], nome = NOME, lingua: LinguaPannello = 'en'): { title: string; body: string } {
-  const P = parole(lingua)
-  const title = P.nuove(nome, nuove.length)
-  const body = nuove
-    .slice(0, 3)
-    .map((a) => P.riga(a.chi, corto(a.domanda?.chiede || (Object.hasOwn(P.frasi, a.titolo) ? P.frasi[a.titolo] : a.titolo), 90)))
-    .join('\n')
-  return { title, body }
-}
-
 // ---------- i team e la gerarchia ----------
 // I team si propongono da quello che la Regia già legge, e si correggono a mano; la gerarchia è quella definita nel
 // costruttore del pannello. Tutto qui è puro: lo storage lo legge e lo scrive il worker.
@@ -2778,7 +2751,7 @@ export function regolePerBot(g: Gerarchia, team: Team[], bot: Bot[], quando: num
 export const improntaRegole = (regole: { bot: string; impronta: string }[]): string => improntaDi(regole.map((r) => `${r.bot}:${r.impronta}`).join('\n'))
 
 /**
- * Le violazioni di cui avvisare: solo quelle non ancora viste, come `attesaNuove`. `prima` null (il primo giro, o una
+ * Le violazioni di cui avvisare: solo quelle non ancora viste. `prima` null (il primo giro, o una
  * gerarchia appena salvata): si prende nota di quelle che ci sono, senza avvisare.
  */
 export function violazioniNuove(prima: readonly string[] | null, adesso: Violazione[]): { nuove: Violazione[]; viste: string[] } {

@@ -2,7 +2,7 @@
 // and what the worker writes (status bar, notifications, reasons) is shown in the same one.
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import { readFileSync } from 'node:fs'
-import { testoAvviso, testoAvvisoViolazioni } from './norma'
+import { testoAvvisoViolazioni } from './norma'
 import { avvia, deactivate } from './worker'
 import { FORSE, FORSE_REGOLA } from './fonti'
 import { parole } from './testi'
@@ -103,9 +103,6 @@ test('every reason the worker can give has its text in Traditional Chinese', asy
 })
 
 test('the notifications are in the language asked for, English without one', () => {
-  const attese = [{ chi: 'Atlas', titolo: 'Waiting for your answer' }] as any
-  assert.deepEqual(testoAvviso(attese, 'Regia', 'zh-TW'), { title: 'Regia：有新的事項等你處理', body: 'Atlas：正在等你回答' })
-  assert.deepEqual(testoAvviso(attese), { title: 'Regia: something new is waiting on you', body: 'Atlas: Waiting for your answer' })
   const salto = [{ tipo: 'salto', da: 'Echo', a: '', via: ['Atlas', 'Nova'], cosa: 'Which one?' }] as any
   assert.equal(testoAvvisoViolazioni(salto, 'Regia', 'zh-TW').body, 'Echo 直接向你提問，沒有經過 Atlas、Nova：Which one?')
   assert.equal(testoAvvisoViolazioni(salto).body, 'Echo asked you directly, not Atlas and Nova: Which one?')

@@ -26,7 +26,6 @@ export type Parole = {
   scadutiOggi: (n: number) => string
   /** `di`: il bot che tiene la coda, vuoto se la coda è di tutti. */
   riposo: (di: string, lavoro: number, agenti: number) => string
-  nuove: (nome: string, n: number) => string
   /** Una riga di un avviso, e le frasi fisse che il worker mette al posto di una domanda senza testo. */
   riga: (chi: string, cosa: string) => string
   frasi: Record<string, string>
@@ -36,8 +35,6 @@ export type Parole = {
   scritto: (da: string, a: string, via: string) => string
   elenco: (nomi: string[]) => string
   nellaBarraDestra: (nome: string) => string
-  /** Le risposte del comando «chat di prima»: aperta (di che bot), non ce n'è un'altra, non si apre. */
-  chatDiPrima: { aperta: (bot: string) => string; nessuna: string; no: (motivo: string) => string }
   barraNonSiApre: (motivo: string) => string
   /** Quanto tempo, a passi larghi: la voce nella barra non si riscrive a ogni giro. */
   tempo: (ms: number) => string
@@ -66,7 +63,6 @@ const EN: Parole = {
   altreInCorsia: (n) => `+${n} more in lanes`,
   scadutiOggi: (n) => `${n} due today or overdue`,
   riposo: (di, lavoro, agenti) => `Nothing to decide in ${di ? `${di}'s queue` : 'the queue'}. ${lavoro} of ${agenti} agents working.`,
-  nuove: (nome, n) => (n === 1 ? `${nome}: something new is waiting on you` : `${nome}: ${n} new things are waiting on you`),
   riga: (chi, cosa) => `${chi}: ${cosa}`,
   frasi: {},
   fuori: (nome, n) => (n === 1 ? `${nome}: something is outside the hierarchy` : `${nome}: ${n} things are outside the hierarchy`),
@@ -74,7 +70,6 @@ const EN: Parole = {
   scritto: (da, a, via) => `${da} wrote to ${a}${via ? `, not through ${via}` : ''}`,
   elenco: (nomi) => (nomi.length <= 1 ? (nomi[0] ?? '') : `${nomi.slice(0, -1).join(', ')} and ${nomi[nomi.length - 1]}`),
   nellaBarraDestra: (nome) => `${nome} is in the right sidebar.`,
-  chatDiPrima: { aperta: (bot) => `Switched to a chat of ${bot}.`, nessuna: 'There is no other recent chat to switch to.', no: (motivo) => 'Cannot open the previous chat: ' + motivo },
   barraNonSiApre: (motivo) => 'Cannot open the sidebar: ' + motivo,
   tempo: (ms) => {
     const [n, u] = aPassi(ms)
@@ -103,7 +98,6 @@ const ZH_TW: Parole = {
   altreInCorsia: (n) => `泳道裡還有 ${n} 項`,
   scadutiOggi: (n) => `${n} 項今天到期或已逾期`,
   riposo: (di, lavoro, agenti) => `${di ? `${di} 的佇列` : '佇列'}裡沒有待決定的事。${agenti} 個代理程式中有 ${lavoro} 個工作中。`,
-  nuove: (nome, n) => (n === 1 ? `${nome}：有新的事項等你處理` : `${nome}：有 ${n} 件新的事項等你處理`),
   riga: (chi, cosa) => `${chi}：${cosa}`,
   frasi: { 'Asking for a permission': '正在要求權限', 'Waiting for your answer': '正在等你回答' },
   fuori: (nome, n) => (n === 1 ? `${nome}：有一件事不符合階層規則` : `${nome}：有 ${n} 件事不符合階層規則`),
@@ -111,7 +105,6 @@ const ZH_TW: Parole = {
   scritto: (da, a, via) => `${da} 寫給了 ${a}${via ? `，沒有經過 ${via}` : ''}`,
   elenco: (nomi) => nomi.join('、'),
   nellaBarraDestra: (nome) => `${nome} 在右側邊欄。`,
-  chatDiPrima: { aperta: (bot) => `已切換到 ${bot} 的對話。`, nessuna: '沒有其他最近的對話可以切換。', no: (motivo) => `無法開啟上一個對話：${motivo}` },
   barraNonSiApre: (motivo) => `無法開啟側邊欄：${motivo}`,
   tempo: (ms) => {
     const [n, u] = aPassi(ms)

@@ -10,6 +10,7 @@ import { aggiornaFissati, CHIAVE_FISSATI, cima, commuta, fissatiDa } from './cim
 import { FESTA_ASPETTA_MS, FESTA_MS, finiti } from './effetti.js'
 import { sezioneEspressioni } from './espressioni.js'
 import * as TODO from './todo.js'
+import { montaTrascina } from './trascina.js'
 import { montaPrefs, sezioneSollecito } from './prefs.js'
 import { avviaLingua, sezioneLingua } from './lingua.js'
 
@@ -78,6 +79,8 @@ let timerAvviso = 0
 
 // L'HTML di ogni riquadro all'ultimo disegno, già letto dal browser: `rattoppa` lo confronta con quello nuovo.
 const modelli = new Map()
+// Le cose da fare si riordinano trascinandole (trascina.js).
+const trascina = montaTrascina({ posa: (id, davanti) => void cambiaTodo((l) => TODO.posa(l, id, davanti)), fine: () => disegna() })
 function leggi(html) {
   const t = document.createElement('template')
   if (!t.content) return null
@@ -208,7 +211,8 @@ document.addEventListener('error', (evento) => {
 }, true)
 
 function disegna() {
-  if (!quadro) return
+  // Una riga in mano resta in mano: si ridisegna quando la si lascia.
+  if (!quadro || trascina.attivo()) return
   // Le poche frasi fisse che il worker scrive nei dati vanno nella lingua scelta; i clic lavorano sul quadro com'è.
   disegnaQuadro(V.nellaLingua(quadro), Date.now())
 }
@@ -229,8 +233,8 @@ function disegnaQuadro(quadro, ora) {
   )
   metti($('scr'), V.piede(quadro, ora), 'piede')
   const q = { ...senzaGuaste(quadro), prefModelli }
-  // In cima le chat recenti e gli item fissati, in ogni vista tranne quella delle automazioni.
-  metti($('cima'), vista === 'automazioni' ? '' : cima(q, ora, { fissati: fissati?.valore }), 'cima')
+  // In cima gli item fissati, in ogni vista tranne quella delle automazioni; le chat recenti solo su Overview e Flows.
+  metti($('cima'), vista === 'automazioni' ? '' : cima(q, ora, { fissati: fissati?.valore, recenti: vista === 'panoramica' || vista === 'flussi' }), 'cima')
   if (vista === 'ufficio' && !scelte.lista && !document.hidden) accendiFeste()
   metti($('vista'), VISTE[vista](q, ora, { ...scelte, fissati: fissati?.valore ?? [], todo: todo?.valore ?? [], nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()], espressioni, feste: feste.inFesta }), 'vista')
   // Un menu già toccato non segue più l'attributo `selected`: gli si dice qual è la chat scelta.
@@ -554,9 +558,10 @@ async function aggiungiTodo(voce) {
   return salvato && entrata
 }
 /** Un tasto della vista «To do», o «aggiungi» da un'altra vista. Il testo resta qui: niente va al worker, ai log o a un bot. */
+const cambiaTodo = async (fai) => { if (!(await todo?.cambia(fai))) avviso(T.cima.notSaved) }
 async function faTodo(azione, id) {
   if (!todo || !quadro) return
-  const cambia = async (fai) => { if (!(await todo.cambia(fai))) avviso(T.cima.notSaved) }
+  const cambia = cambiaTodo
   if (azione === 'aggiungi') {
     const casella = $('todo-nuova'), testo = casella?.value ?? ''
     casella?.focus()
@@ -581,7 +586,6 @@ async function faTodo(azione, id) {
     else if (await aggiungiTodo(v)) avviso(T.todo.addedToast)
   } else if (azione === 'spunta') await cambia((l) => TODO.spunta(l, id, Date.now()))
   else if (azione === 'elimina') await cambia((l) => TODO.togli(l, id))
-  else if (azione === 'su' || azione === 'giu') await cambia((l) => TODO.sposta(l, id, azione === 'su' ? -1 : 1))
   else if (azione === 'pulisci') await cambia(TODO.pulisciFatte)
   else if (azione === 'fatte') {
     scelte.todoChiuse = !scelte.todoChiuse
@@ -604,6 +608,13 @@ async function faTodo(azione, id) {
     ;[...document.querySelectorAll('[data-todo="modifica"]')].find((x) => x.dataset.id === id)?.focus()
   }
 }
+// L'ordine: si trascina la riga, o col fuoco sulla maniglia le frecce su e giù. Si salva subito.
+document.addEventListener('keydown', (evento) => {
+  const maniglia = evento.target instanceof Element ? evento.target.closest('[data-maniglia]') : null
+  if (!maniglia || (evento.key !== 'ArrowUp' && evento.key !== 'ArrowDown')) return
+  evento.preventDefault()
+  void cambiaTodo((l) => TODO.sposta(l, maniglia.dataset.id, evento.key === 'ArrowUp' ? -1 : 1))
+})
 // Il testo a metà si tiene da parte: se il riquadro si riscrive, torna.
 document.addEventListener('input', (evento) => {
   const quale = evento.target instanceof HTMLInputElement ? evento.target.dataset.todoIn : ''
@@ -921,7 +932,7 @@ function vestiPagina() {
   const scrivi = (id, testo) => { const el = $(id); if (el && el.textContent !== testo) el.textContent = testo }
   const titolo = document.querySelector('.barra h1')
   if (titolo && titolo.textContent !== T.pannello.heading) titolo.textContent = T.pannello.heading
-  scrivi('aggiorna', T.pannello.refresh)
+  $('aggiorna')?.setAttribute('aria-label', T.pannello.refresh)
   if ($('aggiorna')) $('aggiorna').title = T.pannello.refreshTitle
   $('schede')?.setAttribute('aria-label', T.pannello.views)
   for (const el of document.querySelectorAll('.scheletro')) el.textContent = T.pannello.reading
@@ -967,7 +978,7 @@ try {
   // Lo storage non risponde: aperte solo quelle di chi lavora o aspetta.
 }
 
-// Il tasto «[ prefs ]» della barra: una sezione per argomento (prefs.js), ognuna con le sue preferenze salvate.
+// L'ingranaggio della barra: una sezione per argomento (prefs.js), ognuna con le sue preferenze salvate.
 const sezModelli = await sezioneModelli({ storage: api.storage, cambiate: (p, daFuori) => { prefModelli = p; disegna(); if (daFuori) prefs?.ridisegna() } })
 prefModelli = sezModelli.pref
 // La sezione «colors»: il template si vede subito (scegli lo mette su <html> prima di salvarlo), quindi il riquadro si

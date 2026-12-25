@@ -1,4 +1,4 @@
-// Il tasto «[ prefs ]» della barra e il suo riquadro: le preferenze di chi guarda, fatte di sezioni indipendenti.
+// L'ingranaggio della barra e il suo riquadro: le preferenze di chi guarda, fatte di sezioni indipendenti.
 // Il riquadro non sa cosa c'è dentro: ogni sezione porta il suo HTML e gestisce i suoi input. Oggi ci sono «platform
 // and model» (models.js) e «colors» (colors.js), montate in regia.js;
 // un'altra si aggiunge passando un oggetto in più a `montaPrefs`. Una sezione che disegna '' non compare.
@@ -55,8 +55,8 @@ export function montaPrefs({ tasto, riquadro, sezioni }) {
   if (!tasto || !riquadro) return nulla
   // Le parole del tasto: si rimettono quando cambia la lingua (`lingua()` qui sotto).
   const vesti = () => {
-    tasto.textContent = T.prefs.button
-    tasto.title = T.prefs.title
+    tasto.title = T.prefs.button
+    tasto.setAttribute('aria-label', T.prefs.button)
     riquadro.setAttribute('aria-label', T.prefs.title)
   }
   vesti()

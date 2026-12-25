@@ -142,8 +142,8 @@ const TESTI = {
   cima: {
     recent: 'Recent chats',
     pinned: 'Pinned items',
-    pin: 'Pin on top',
-    unpin: 'Unpin',
+    pin: 'Pin to the top of Regia',
+    unpin: 'Pinned to the top of Regia: click to unpin',
     done: 'done',
     canceled: 'canceled',
     gone: 'no longer there',
@@ -170,8 +170,9 @@ const TESTI = {
     save: 'Save',
     cancel: 'Leave as it was',
     remove: 'Delete',
-    up: 'Move up',
-    down: 'Move down',
+    // The handle of a line: drag it, or focus it and press an arrow key.
+    move: 'Drag to reorder, or press ↑ ↓',
+    moveOf: (testo, i, n) => `Reorder: ${testo}, ${i} of ${n}. Up and down arrows move it`,
     completed: 'Completed',
     clear: 'Clear completed',
     empty: 'Nothing to do',
@@ -578,7 +579,7 @@ const TESTI = {
     asleepFor: (d) => `dozed off, waiting on you for ${d}`,
     smoking: 'smoking',
     legend: { asleep: 'Zzz: waiting on you for too long', smoking: 'smoke: error' },
-    help: (n) => `Who has waited on you for more than ${n} minutes dozes off; who has an error smokes until it is gone. An item that closes as done sets off fireworks in its room; with more than 3 errors at once, the rooms that have one catch fire.`,
+    help: (n) => `Who has waited on you for more than ${n} minutes dozes off; who has an error smokes until it is gone. An item that closes as done sets off fireworks in its room; with 3 errors or more at once, the rooms that have one catch fire.`,
     prefsHead: 'Office',
     show: 'Office expressions and effects'
   },
@@ -829,8 +830,8 @@ const TESTI = {
   // Messages of the glue (regia.js), and the fixed words of the page (index.html).
   pannello: {
     heading: 'regia — your bots, live',
-    refresh: '[ refresh ]',
-    refreshTitle: 'Re-read every source now',
+    refresh: 'Refresh',
+    refreshTitle: 'Refresh: re-read every source now',
     views: 'Views',
     reading: 'reading the data…',
     loading: 'loading',
@@ -845,9 +846,9 @@ const TESTI = {
   },
 
   // What an agent runs on: platform and model (models.js), and the panel preferences for it.
-  // The «[ prefs ]» button in the top bar and its box (prefs.js): one section per subject.
+  // The gear button in the top bar and its box (prefs.js): one section per subject.
   prefs: {
-    button: '[ prefs ]',
+    button: 'Preferences',
     title: 'Panel preferences'
   },
   // How long something can wait before a reminder: a section of the «[ prefs ]» box.

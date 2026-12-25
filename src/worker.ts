@@ -1,6 +1,7 @@
 // Il worker del plugin. Tiene il quadro aggiornato in tempo reale: giri di lettura che non si
 // sovrappongono, fatti partire dal tempo e dai file che cambiano (un evento di Orca non ne aggiunge); a ogni giro
-// avvisa il pannello, aggiorna la voce nella barra di stato e avvisa quando qualcosa di nuovo aspetta una risposta.
+// avvisa il pannello, aggiorna la voce nella barra di stato e avvisa di quello che aspetta da troppo e delle automazioni fallite (delle
+// domande nuove avvisa già Orca).
 //
 // In lettura, con tre eccezioni volute: portare Orca su una scheda o un terminale (workspace:write),
 // mostrare un avviso (notifications:show) e, solo se nel menu «Send choices to» della Queue c'è un bot,
@@ -13,7 +14,7 @@
 // che riguarda un bot di un server (la domanda riletta, la scelta mandata, la scheda aperta) va a quel server, o niente.
 import type { OrcaWorkerApi } from 'orca/worker'
 import { apriChat, CASE_BOT, comandiARotazione, dipendenzeVere, dividiPercorso, eseguibileBuono, espandi, FILE_DI_CASA, ID_BOT, ID_CHAT, leggiCliAGiri, leggiFoto, leggiFotoDeiServer, leggiItem, leggiMotore, leggiRegistro, leggiSandbox, leggiSchedeDi, mandaRegola, mandaScelta, memoriaCli, memoriaDeposito, SANDBOX, FORSE, type Dipendenze, type Presa } from './fonti'
-import { attesaNuove, botScelteDa, chatDiGruppo, chiaveScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, legamiDa, legamiTra, linguaDiAdesso, linguaPannello, linguaSceltaDa, messaggioScelta, regolePerBot, squadreDi, teamDa, testoAvvisoViolazioni, unisciLegami, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, testoAvviso, voceBarra, type FotoBot, type Legame, type ParteCli, type Squadre } from './norma'
+import { botScelteDa, chatDiGruppo, chiaveScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, legamiDa, legamiTra, linguaDiAdesso, linguaPannello, linguaSceltaDa, messaggioScelta, regolePerBot, squadreDi, teamDa, testoAvvisoViolazioni, unisciLegami, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, voceBarra, type FotoBot, type Legame, type ParteCli, type Squadre } from './norma'
 import { falliteNuove, finita, MINUTI_PREDEFINITI, minutiSollecitoDa, sollecita, sollecitiDa, sollecitoDi, statoFalliteDa, testoFallite, testoSollecito, type Solleciti, type StatoFallite } from './promemoria'
 import { EDIZIONE } from './edizione'
 import { impostazioniDa, NOME, type Impostazioni } from './opzioni'
@@ -23,11 +24,6 @@ import type { AnteprimaRegole, Bersaglio, BotScelte, EsitoRegola, EsitoScelta, G
 /** L'id della voce nella barra di stato e quello del comando, come nel manifest. */
 const VOCE = EDIZIONE.voce ?? 'status'
 const COMANDO = EDIZIONE.comando ?? 'show'
-/** Il comando che va alla chat di prima, come nel manifest. */
-const COMANDO_PRIMA = 'previous'
-/** Un quadro più vecchio di così non dice più qual è la chat di prima: si rilegge, aspettando al massimo `ATTESA_PRIMA_MS`. */
-const QUADRO_FRESCO_MS = 10_000
-const ATTESA_PRIMA_MS = 5_000
 /** Le impostazioni del manifest, per chiave. */
 const CHIAVI: readonly string[] = EDIZIONE.chiavi ?? ['queueBot', 'titleFormat', 'laneOrder', 'animations', 'refreshSeconds', 'notifications', 'expectedBots', 'stateFile', 'orcaCli']
 const PRIMO_GIRO_MS = 1500
@@ -135,7 +131,6 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   // La sandbox degli audit: le prove vive e quelle appena finite. Null: su questa macchina non c'è.
   let sandbox: { prove: Prova[] } | null = null
   let barra = ''
-  let chiaviAttese: string | null = null
   // Le scelte già mandate (per chiaveScelta) e quelle che stanno partendo adesso: la stessa scelta
   // non parte due volte, nemmeno con due clic di fila o due pannelli aperti. `inviate` è null finché lo storage
   // non si è letto: quello mandato intanto sta in `daSalvare`, e nello storage non si scrive.
@@ -348,7 +343,6 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     // La barra di stato si tocca solo quando cambia; il pannello viene avvisato a ogni giro, così sa
     // sempre quanto sono freschi i dati.
     await aggiornaBarra(nuovo)
-    await avvisa(nuovo, imp.avvisi)
     await avvisaViolazioni(nuovo, imp.avvisi)
     for (const avviso of avvisi) if (avviso) await orca.host.call('notifications.show', avviso).catch((e) => orca.log('avviso: ' + messaggio(e)))
     orca.panels.post('regia.cambiato', { quando: nuovo.quando })
@@ -371,23 +365,6 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   const ascoltati = (): { ok: Set<string>; interi: Set<string> } => {
     const server = cli.parte?.server ?? []
     return { ok: new Set(server.filter((s) => s.ok).map((s) => s.via)), interi: new Set(server.filter((s) => s.intero).map((s) => s.via)) }
-  }
-
-  async function avvisa(q: Quadro, attivi: boolean): Promise<void> {
-    // Le stesse attese del giro prima, e gli stessi server ascoltati: niente di nuovo da dire, e niente da scrivere.
-    const server = ascoltati()
-    const chiavi = [...q.attese.map((a) => a.chiave), ...server.ok, '', ...server.interi].join('\n')
-    if (chiavi === chiaviAttese) return
-    try {
-      const salvate = await orca.storage.get('avvisate')
-      const prima = Array.isArray(salvate) ? (salvate as string[]) : null
-      const { nuove, viste } = attesaNuove(prima, q, server)
-      if (prima === null || viste.join('\n') !== prima.join('\n')) await orca.storage.set('avvisate', viste)
-      if (nuove.length && attivi) await orca.host.call('notifications.show', testoAvviso(nuove, NOME, await linguaWorker()))
-      chiaviAttese = chiavi
-    } catch (e) {
-      orca.log('avviso: ' + messaggio(e))
-    }
   }
 
   let minuti: number | undefined
@@ -1369,31 +1346,6 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     } catch (e) {
       return parole(await linguaWorker()).barraNonSiApre(messaggio(e))
     }
-  })
-
-  /**
-   * «Switch to the previous chat»: apre la seconda delle chat aperte più recenti, di qualunque bot. Aprirla non la rende più
-   * recente: se le prime due sono ancora le stesse, il comando dopo torna all'altra, e così si va avanti e indietro.
-   */
-  let dallAltra: { coppia: string; aperta: string } | null = null
-  if (!EDIZIONE.comando) orca.commands.register(COMANDO_PRIMA, async () => {
-    const dice = parole(await linguaWorker()).chatDiPrima
-    if (!quadro || dip.adesso() - quadro.quando > QUADRO_FRESCO_MS) {
-      daFare.cli = true
-      const giro = aggiorna().then(() => {}, (e) => orca.log('giro: ' + messaggio(e)))
-      if (quadro) await Promise.race([giro, new Promise<void>((ok) => dip.dopo(ATTESA_PRIMA_MS, ok))])
-      else await giro
-    }
-    const prime = [...(quadro?.conversazioni ?? [])].sort((x, y) => (y.quando ?? 0) - (x.quando ?? 0)).slice(0, 2)
-    if (prime.length < 2) return dice.nessuna
-    const coppia = prime.map((c) => c.id).sort().join('\n')
-    const c = dallAltra?.coppia === coppia && dallAltra.aperta === prime[1].id ? prime[0] : prime[1]
-    const b = quadro?.bot.find((x) => x.id === c.bot)
-    const server = b?.server?.via
-    const esito = await apri({ percorso: b?.sessione?.percorso ?? b?.casaPercorso ?? null, terminale: null, bot: c.bot, chat: c.id, ...(server ? { server } : {}) })
-    if (!esito.aperto) return dice.no(esito.motivo ?? '')
-    dallAltra = { coppia, aperta: c.id }
-    return dice.aperta(corto(c.nome, 40))
   })
 
   for (const evento of ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'] as const) {

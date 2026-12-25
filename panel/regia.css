@@ -58,7 +58,8 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 .barra i { width: 10px; height: 10px; border-radius: 50%; background: var(--sem1, #f25f57); flex: none; }
 .barra i:nth-child(2) { background: var(--sem2, #f8bc2f); } .barra i:nth-child(3) { background: var(--sem3, #2bc840); }
 .barra h1 { flex: 1; min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.aggiorna { color: var(--tenue); white-space: nowrap; flex: none; }
+.aggiorna { color: var(--tenue); flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; margin: -5px -3px; }
+.aggiorna svg { width: 17px; height: 17px; fill: currentColor; }
 .aggiorna:hover { color: var(--menta); }
 .aggiorna[disabled] { opacity: 0.45; cursor: default; }
 .viste { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; padding: 10px 0 7px; margin: 0 12px; letter-spacing: 0.05em; font-weight: 600; font-size: 11.5px; border-bottom: 1px solid var(--riga2); }
@@ -1185,12 +1186,11 @@ button.fin:hover { background: var(--pan2); }
 .cima { width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 12px; min-width: 0; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
 .cima:not(:empty) { padding-top: 12px; }
 @container app (min-width: 980px) { .cima { padding: 0 22px; } }
-.recenti-c { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.cima-t { flex: none; color: var(--tenue); font-size: 11px; }
-.recenti-c ul { display: flex; gap: 6px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 1px; }
-.recenti-c ul::-webkit-scrollbar { display: none; }
-.recenti-c li { flex: 0 0 auto; }
-.chip { display: flex; align-items: center; gap: 6px; max-width: 172px; padding: 3px 8px 3px 3px; border: 1px solid var(--c, var(--riga)); color: var(--testo); font-size: 11.5px; white-space: nowrap; }
+/* Tutte in vista: una riga sola se c'è posto, se no a capo. I titoli lunghi si tagliano, niente scorre. */
+.recenti-c ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 6px; }
+@container app (min-width: 760px) { .recenti-c ul { display: flex; } .recenti-c li { flex: 0 1 auto; } }
+.recenti-c li { min-width: 0; }
+.chip { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 3px 8px 3px 3px; border: 1px solid var(--c, var(--riga)); color: var(--testo); font-size: 11.5px; white-space: nowrap; }
 .chip:hover { background: var(--pan2); border-color: var(--menta2); }
 .chip .pfp { --lato: 18px; --bw: 1px; border-width: 1px; }
 .chip .segno { flex: none; color: var(--c); }
@@ -1203,12 +1203,13 @@ button.fis-r:hover { background: var(--pan2); }
 .fis-t { color: var(--testo); font-weight: 700; font-size: 12.5px; }
 .fis-2 { color: var(--tenue); } .fis-2 .fis-d { color: var(--testo2); }
 .fis.sparito, .fis.sparito .c-fermo { --c: var(--tenue); } .fis.sparito { border-style: dashed; } .fis.sparito .fis-t { color: var(--tenue); text-decoration: line-through; }
-/* I tasti piccoli accanto a una riga: fissa, aggiungi alle cose da fare, sposta, modifica, elimina. */
+/* I tasti piccoli accanto a una riga: fissa, aggiungi alle cose da fare, modifica, elimina. */
 .atti { display: inline-flex; align-items: center; flex: none; }
 .atto { display: inline-grid; place-items: center; min-width: 24px; min-height: 24px; padding: 0 5px; color: var(--tenue); line-height: 1; vertical-align: middle; }
 .atto svg { width: 12px; height: 12px; fill: currentColor; shape-rendering: crispEdges; }
-.atto:hover, .atto[aria-pressed="true"] { color: var(--menta); }
-.atto:disabled { opacity: 0.35; cursor: default; color: var(--tenue); }
+.atto:hover { color: var(--menta); }
+.fissa svg { width: 14px; height: 14px; }
+.fissa[aria-pressed="true"], .fissa[aria-pressed="true"]:hover { background: var(--menta); color: var(--inchiostro); }
 .voce { grid-template-columns: minmax(0, 1fr) auto auto; }
 .dec-piede .atti { margin: -5px 0; align-self: center; }
 .dec-piede .atti + .va { margin-left: 0; }
@@ -1228,9 +1229,21 @@ button.fis-r:hover { background: var(--pan2); }
 .todo-aperte { margin-top: 12px; } .todo-fatte { margin-top: 14px; }
 .todo-l { border: 1px solid var(--riga); }
 .todo-v { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 10px; align-items: start; padding: 8px 6px 8px 10px; }
+.todo-v[data-riga] { grid-template-columns: auto auto minmax(0, 1fr) auto; padding-left: 2px; gap: 0 6px; cursor: grab; user-select: none; -webkit-user-select: none; }
+.todo-v.fatta { padding-left: 36px; gap: 0 6px; }
+.maniglia { display: grid; place-items: center; width: 28px; height: 28px; margin: -4px 0; color: var(--tenue); cursor: grab; touch-action: none; }
+.maniglia svg { width: 16px; height: 16px; fill: currentColor; }
+.todo-v:hover .maniglia, .maniglia:focus-visible { color: var(--menta); }
+.todo-v .todo-in { user-select: text; -webkit-user-select: text; cursor: text; }
+.todo-v .atto { min-width: 32px; min-height: 32px; margin: -6px 0; } .todo-v .atto svg { width: 17px; height: 17px; shape-rendering: auto; }
+/* Una riga in mano: segue il puntatore, e una linea dice dove cade. */
+.si-trascina, .si-trascina * { cursor: grabbing !important; }
+.trascinata { position: relative; z-index: 3; transform: translateY(var(--giu, 0)); background: var(--pan2); outline: 1px solid var(--menta); pointer-events: none; opacity: 0.92; }
+.todo-v.cade-qui { box-shadow: inset 0 3px 0 var(--menta); } .todo-v.cade-dopo { box-shadow: inset 0 -3px 0 var(--menta); }
 .todo-v + .todo-v { border-top: 1px solid var(--riga2); }
-.spunta { width: 18px; height: 18px; margin-top: 1px; border: 1px solid var(--menta2); display: grid; place-items: center; color: var(--menta); line-height: 1; font-size: 12px; }
-.spunta:hover { background: var(--pan2); border-color: var(--menta); }
+.todo-spunta { width: 18px; height: 18px; margin-top: 1px; padding: 0; border: 1px solid var(--menta2); display: grid; place-items: center; color: var(--menta); }
+.todo-spunta svg { display: block; width: 12px; height: 12px; fill: currentColor; }
+.todo-spunta:hover { background: var(--pan2); border-color: var(--menta); }
 .todo-c { display: grid; gap: 2px; min-width: 0; }
 .todo-t { color: var(--testo); overflow-wrap: anywhere; }
 .todo-s { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 11px; color: var(--tenue); min-width: 0; }

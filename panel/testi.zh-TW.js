@@ -146,8 +146,8 @@ export const ZH_TW = {
   cima: {
     recent: '最近的對話',
     pinned: '釘選的項目',
-    pin: '釘選到最上方',
-    unpin: '取消釘選',
+    pin: '釘選到 Regia 最上方',
+    unpin: '已釘選到 Regia 最上方，點一下取消',
     done: '已完成',
     canceled: '已取消',
     gone: '已失效',
@@ -174,8 +174,8 @@ export const ZH_TW = {
     save: '儲存',
     cancel: '不修改',
     remove: '刪除',
-    up: '往上移',
-    down: '往下移',
+    move: '拖曳排序，或按 ↑ ↓',
+    moveOf: (testo, i, n) => `調整順序：${testo}，第 ${i} 項，共 ${n} 項。按上下方向鍵移動`,
     completed: '已完成',
     clear: '清除已完成',
     empty: '沒有待辦',
@@ -558,7 +558,7 @@ export const ZH_TW = {
     asleepFor: (d) => `等你 ${d}，打瞌睡了`,
     smoking: '頭上冒煙',
     legend: { asleep: '打瞌睡：等你太久', smoking: '冒煙：錯誤' },
-    help: (n) => `等你超過 ${n} 分鐘的會打瞌睡；出錯的頭上會冒煙，直到錯誤消失。項目完成時，所屬的房間會放煙火；同時超過 3 個錯誤時，有錯誤的房間會著火。`,
+    help: (n) => `等你超過 ${n} 分鐘的會打瞌睡；出錯的頭上會冒煙，直到錯誤消失。項目完成時，所屬的房間會放煙火；同時有 3 個以上錯誤時，有錯誤的房間會著火。`,
     prefsHead: '辦公室',
     show: '辦公室表情與動作'
   },
@@ -799,8 +799,8 @@ export const ZH_TW = {
 
   pannello: {
     heading: 'regia — 你的機器人，即時',
-    refresh: '[ 重新整理 ]',
-    refreshTitle: '立即重新讀取所有資料來源',
+    refresh: '重新整理',
+    refreshTitle: '重新整理：立即重新讀取所有資料來源',
     views: '檢視',
     reading: '正在讀取資料…',
     loading: '載入中',
@@ -815,7 +815,7 @@ export const ZH_TW = {
   },
 
   prefs: {
-    button: '[ 偏好設定 ]',
+    button: '偏好設定',
     title: '面板偏好設定'
   },
   sollecito: {

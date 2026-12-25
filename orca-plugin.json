@@ -73,11 +73,6 @@
         "id": "show",
         "title": "Regia: show the panel",
         "when": "global"
-      },
-      {
-        "id": "previous",
-        "title": "Regia: 切換到上一個對話",
-        "when": "global"
       }
     ],
     "statusBarItems": [
@@ -146,8 +141,8 @@
       },
       {
         "key": "notifications",
-        "title": "Notify when something new is waiting on you",
-        "description": "One desktop notification for each new question from a bot or an agent. The same one is never repeated.",
+        "title": "Notify about long waits and failed automations",
+        "description": "One desktop notification when something has waited on you past the reminder time, and one when a run of an automation fails. New questions are not included: Orca already notifies you of those.",
         "type": "boolean",
         "default": true
       },
