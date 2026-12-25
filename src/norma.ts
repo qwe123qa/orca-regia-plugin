@@ -202,7 +202,7 @@ export function destinoScelte(bot: Bot[], scelto: import('./protocol').BotScelte
 export const MITTENTE_SCELTE = EDIZIONE.mittente ?? 'regia'
 
 /** L'oggetto del messaggio di una scelta: testo fisso col numero dell'item. */
-export const oggettoScelta = (numero: number): string => EDIZIONE.oggettoScelta?.(numero) ?? `Regia · choice · item ${numero}`
+export const oggettoScelta = (numero: number): string => EDIZIONE.oggettoScelta?.(numero) ?? `Regia Office · choice · item ${numero}`
 
 /**
  * La chat di un item è quella di un gruppo di bot (`bot item show` → `chat.id`, «bot-group-member-…»). Orca
@@ -226,7 +226,7 @@ export function messaggioScelta(x: { numero: number; titolo: string; quesiti: im
   const suo = EDIZIONE.corpoScelta?.({ numero: x.numero, titolo: rigaPulita(x.titolo, 200), chiede: rigaPulita(quesito.chiede, 500), indice: x.q, quante: x.quesiti.length, lettera, etichetta: rigaPulita(opzione.etichetta, 150), multi: quesito.multi, ora: oraScelta(x.quando) })
   if (suo) return { oggetto: oggettoScelta(x.numero), corpo: suo }
   const corpo = [
-    `Your owner chose this with one click in the Regia queue: no typed text.`,
+    `Your owner chose this with one click in the Regia Office queue: no typed text.`,
     ``,
     `Item: ${x.numero} · ${rigaPulita(x.titolo, 200)}`,
     ...(x.diAltro ? [`Item of: ${rigaPulita(x.diAltro, 80)}`] : []),
@@ -2306,7 +2306,7 @@ export function componi(x: Ingressi): Quadro {
 
 /**
  * La voce nella barra di stato conta, nella coda e solo lì, le cose di «Decidi adesso» (al massimo
- * cinque) e quelle di oggi: «Regia · 3 to decide · 1 today». Una parte a zero non si scrive. Le parole sono in testi.ts.
+ * cinque) e quelle di oggi: «Regia Office · 3 to decide · 1 today». Una parte a zero non si scrive. Le parole sono in testi.ts.
  */
 export function voceBarra(q: Quadro, nome = NOME, lingua: LinguaPannello = 'en'): VoceBarra {
   const v = conSollecito(voceDi(q, nome, lingua), q, lingua)
@@ -2723,7 +2723,7 @@ export function squadreDi(bot: Bot[], messaggi: Messaggio[], x: Squadre = {}): P
 }
 
 /** L'oggetto del messaggio con la regola di un bot: testo fisso. */
-export const OGGETTO_REGOLA = 'Regia · hierarchy rules'
+export const OGGETTO_REGOLA = 'Regia Office · hierarchy rules'
 
 /** Un'impronta corta di un testo (FNV-1a a 32 bit, due volte): dice solo se due testi sono uguali. */
 export function improntaDi(testo: string): string {
@@ -2760,7 +2760,7 @@ export function regolePerBot(g: Gerarchia, team: Team[], bot: Bot[], quando: num
     const altri = team.filter((x) => x.id !== t.id && x.bot.some((id) => posti.has(id)))
     const leadAltrui = nomi(altri.flatMap((x) => x.bot.filter((id) => riportaA(g, team, id, posti)?.proprietario)))
     const righe = [
-      `Your owner set a reporting structure in the Regia hierarchy builder and clicked “Apply to bots”. Please follow it from now on.`,
+      `Your owner set a reporting structure in the Regia Office hierarchy builder and clicked “Apply to bots”. Please follow it from now on.`,
       ``,
       `Team: ${rigaPulita(t.nome, 40)}`,
       `Your level: ${livelli[suo.livello]} (level ${suo.livello + 1} of ${livelli.length}: ${livelli.join(' › ')})`,
@@ -2778,8 +2778,10 @@ export function regolePerBot(g: Gerarchia, team: Team[], bot: Bot[], quando: num
           ]
         : [])
     ]
-    const coda = [``, `Regia sent this once, as a message: it changed none of your files. If your owner changes the structure, a new message replaces this one.`]
-    fuori.push({ bot: b.id, nome: b.nome, oggetto: OGGETTO_REGOLA, corpo: [...righe, `Time: ${oraScelta(quando)}`, ...coda].join('\n'), impronta: improntaDi(righe.join('\n')) })
+    // L'impronta resta quella delle parole di prima del nuovo nome: una regola già mandata si riconosce ancora.
+    const segno = improntaDi(righe.join('\n').replace('Regia Office hierarchy builder', 'Regia hierarchy builder'))
+    const coda = [``, `Regia Office sent this once, as a message: it changed none of your files. If your owner changes the structure, a new message replaces this one.`]
+    fuori.push({ bot: b.id, nome: b.nome, oggetto: OGGETTO_REGOLA, corpo: [...righe, `Time: ${oraScelta(quando)}`, ...coda].join('\n'), impronta: segno })
   }
   return fuori
 }

@@ -104,6 +104,6 @@ test('every reason the worker can give has its text in Traditional Chinese', asy
 
 test('the notifications are in the language asked for, English without one', () => {
   const salto = [{ tipo: 'salto', da: 'Echo', a: '', via: ['Atlas', 'Nova'], cosa: 'Which one?' }] as any
-  assert.equal(testoAvvisoViolazioni(salto, 'Regia', 'zh-TW').body, 'Echo 直接向你提問，沒有經過 Atlas、Nova：Which one?')
+  assert.equal(testoAvvisoViolazioni(salto, 'Regia Office', 'zh-TW').body, 'Echo 直接向你提問，沒有經過 Atlas、Nova：Which one?')
   assert.equal(testoAvvisoViolazioni(salto).body, 'Echo asked you directly, not Atlas and Nova: Which one?')
 })

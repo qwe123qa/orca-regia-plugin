@@ -1,18 +1,18 @@
 {
   "manifestVersion": 2,
   "id": "regia",
-  "name": "Regia",
+  "name": "Regia Office",
   "version": "0.9.7",
   "description": "A control room for your Orca bots: what waits on you, the queue, what runs by itself, and how work flows to pull requests. An optional state file adds context use. Read-only, unless you pick a bot for the answers you click. Paired servers start off.",
   "author": {
-    "name": "cryptosecco"
+    "name": "qwe123qa (based on Regia by cryptosecco)"
   },
   "license": "MIT",
-  "repository": "https://github.com/cryptosecco/orca-regia-plugin",
+  "repository": "https://github.com/qwe123qa/orca-regia-plugin",
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/overview-dark.webp",
-    "alt": "The Regia panel: a diagram with you at the top, the bot that holds the queue, five other bots, the agents they started and the pull requests"
+    "alt": "The Regia Office panel: a diagram with you at the top, the bot that holds the queue, five other bots, the agents they started and the pull requests"
   },
   "screenshots": [
     {
@@ -62,7 +62,7 @@
     "panels": [
       {
         "id": "regia",
-        "title": "Regia",
+        "title": "Regia Office",
         "icon": "gauge",
         "entry": "panel/index.html",
         "ui": "html"
@@ -71,17 +71,17 @@
     "commands": [
       {
         "id": "show",
-        "title": "Regia: show the panel",
+        "title": "Regia Office: show the panel",
         "when": "global"
       }
     ],
     "statusBarItems": [
       {
         "id": "status",
-        "text": "Regia",
+        "text": "Regia Office",
         "icon": "gauge",
         "tone": "neutral",
-        "tooltip": "Regia: what is waiting on you",
+        "tooltip": "Regia Office: what is waiting on you",
         "command": "show"
       }
     ],

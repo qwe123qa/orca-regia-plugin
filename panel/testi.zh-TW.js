@@ -16,7 +16,7 @@
 //   run (sandbox)    執行            attempt          嘗試            log      記錄檔
 //   tab              分頁            terminal         終端機          chat     聊天      card   卡片
 //   waiting on you   等你處理        working          工作中          idle     閒置      done   已完成
-// Left in English: Orca, Regia, CLI, PR, token, Home (the name of a bot's main chat), Claude Code and the other
+// Left in English: Orca, Regia Office, CLI, PR, token, Home (the name of a bot's main chat), Claude Code and the other
 // product and model names, and the titles of the plugin's settings where the text quotes them: Orca shows those from the
 // manifest, which has one language.
 // Plural pairs keep the shape `[one, many]`; Chinese has one form, so both are the same and start with the
@@ -462,7 +462,7 @@ export const ZH_TW = {
     resultUnknown: '結果不明',
     details: '查看細節：',
     hidden: '自動化資料讀不到，暫不顯示內容',
-    unread: '目前讀不到自動化資料，無法得知有哪些東西會自動執行。Regia 會自動重試。',
+    unread: '目前讀不到自動化資料，無法得知有哪些東西會自動執行。Regia Office 會自動重試。',
     stale: '目前讀不到自動化資料，這份清單可能不是最新的。',
     today: (hm) => `今天 ${hm}`,
     noNext: '沒有排定時間',
@@ -538,7 +538,7 @@ export const ZH_TW = {
     showAll: (n) => `顯示全部 ${n} 則`,
     noMessages: '還沒有與機器人的對話，代理程式之間也沒有訊息。',
     cliSilent: '訊息來自 Orca CLI，它現在沒有回應。',
-    note: '「對話」列出機器人每個未關閉聊天室的最新一問一答，點擊即可開啟該聊天。只有 Orca 標明是真人提出的才寫「你」；已經沒在執行的聊天，Orca 不會記錄是誰問的。代理程式之間的郵件顯示主旨和第一行，名稱是推斷出來的：Orca 的郵件只記錄終端機和工作階段。圓點代表未讀的對話：點擊它，或在那個聊天再說話，就算已讀。代理程式之間的郵件不算未讀。你直接在 Orca 裡看過的，Regia 無從得知。'
+    note: '「對話」列出機器人每個未關閉聊天室的最新一問一答，點擊即可開啟該聊天。只有 Orca 標明是真人提出的才寫「你」；已經沒在執行的聊天，Orca 不會記錄是誰問的。代理程式之間的郵件顯示主旨和第一行，名稱是推斷出來的：Orca 的郵件只記錄終端機和工作階段。圓點代表未讀的對話：點擊它，或在那個聊天再說話，就算已讀。代理程式之間的郵件不算未讀。你直接在 Orca 裡看過的，Regia Office 無從得知。'
   },
 
   espressioni: {
@@ -710,7 +710,7 @@ export const ZH_TW = {
     backToProposal: '恢復為建議方案 ›',
     title: '階層',
     sub: (n) => `共 ${n} 層，從你開始往下。將機器人拖曳到某一層，或從它的選單中選擇。`,
-    none: '還沒有階層。定義誰向誰回報：圖表會畫出來，Regia 會標示繞過它的情況，「套用到機器人」會把規則告訴每個機器人。',
+    none: '還沒有階層。定義誰向誰回報：圖表會畫出來，Regia Office 會標示繞過它的情況，「套用到機器人」會把規則告訴每個機器人。',
     preset: '從 3 層開始：擁有者 › 負責人 › 工作者',
     presetAgain: '重設為 3 層 ›',
     remove: '移除階層 ›',
@@ -738,7 +738,7 @@ export const ZH_TW = {
     teamsAll: '每個機器人都可以寫給任何機器人',
     teamsNone: '任何機器人都不能寫給其他團隊',
     applyTitle: '套用到機器人',
-    applyNote: 'Regia 會傳送一則訊息給階層裡的每個機器人，內容是它的規則：它向誰回報，以及不能直接寫給誰。只有在你點擊、讀過這些訊息並確認之後才會傳送。已經收到相同規則的機器人不會再收到。不會改動任何機器人的檔案。',
+    applyNote: 'Regia Office 會傳送一則訊息給階層裡的每個機器人，內容是它的規則：它向誰回報，以及不能直接寫給誰。只有在你點擊、讀過這些訊息並確認之後才會傳送。已經收到相同規則的機器人不會再收到。不會改動任何機器人的檔案。',
     apply: '套用到機器人…',
     preparing: '正在準備預覽…',
     allSent: (n) => `每個機器人都已有目前的規則（${n}）`,
@@ -768,7 +768,7 @@ export const ZH_TW = {
     askedYou: (bot) => `${bot} 直接向你提問`,
     wroteTo: (da, a) => `${da} 寫給了 ${a}`,
     through: (nomi) => `而沒有經過 ${nomi}`,
-    help: '團隊是根據 Regia 已經讀取的資訊提出的，依據由強到弱為：在同一個群組聊天裡的機器人、互相寫過訊息的機器人、在同一個專案裡有工作區的機器人、在同一台電腦上的機器人。只有在依據充分時（一個群組聊天，或兩組各自內部通訊的機器人）才會將機器人分開；否則所有機器人都在同一個團隊裡。你重新命名過，或移入移出過機器人的團隊，從那時起就由你管理，建議方案不會再改動它。在階層裡，第一層是你；機器人向所屬團隊裡上一層的機器人回報。「規則之外」會列出本應透過負責人、卻直接向你提出未解決問題的機器人，以及兩個不應互相寫訊息的機器人之間的訊息（只包括上次儲存階層之後的訊息）。這裡的一切都儲存在外掛的儲存空間裡；在你確認「套用到機器人」之前，不會有任何內容送達機器人。',
+    help: '團隊是根據 Regia Office 已經讀取的資訊提出的，依據由強到弱為：在同一個群組聊天裡的機器人、互相寫過訊息的機器人、在同一個專案裡有工作區的機器人、在同一台電腦上的機器人。只有在依據充分時（一個群組聊天，或兩組各自內部通訊的機器人）才會將機器人分開；否則所有機器人都在同一個團隊裡。你重新命名過，或移入移出過機器人的團隊，從那時起就由你管理，建議方案不會再改動它。在階層裡，第一層是你；機器人向所屬團隊裡上一層的機器人回報。「規則之外」會列出本應透過負責人、卻直接向你提出未解決問題的機器人，以及兩個不應互相寫訊息的機器人之間的訊息（只包括上次儲存階層之後的訊息）。這裡的一切都儲存在外掛的儲存空間裡；在你確認「套用到機器人」之前，不會有任何內容送達機器人。',
     treeTeam: (nome, n) => `團隊 ${nome}：${n}`,
     treeNoLevel: '沒有層級',
     treeReportsTo: (nomi) => `向 ${nomi} 回報`,
@@ -790,7 +790,7 @@ export const ZH_TW = {
   },
 
   pannello: {
-    heading: 'regia — 你的機器人，即時',
+    heading: 'Regia Office — 你的機器人，即時',
     refresh: '重新整理',
     refreshTitle: '重新整理：立即重新讀取所有資料來源',
     views: '檢視',
@@ -814,7 +814,7 @@ export const ZH_TW = {
     label: '等你處理多久後提醒',
     minutes: (n) => `${n} 分鐘`,
     off: '關閉',
-    hint: '超過這段時間，Orca 狀態列的 Regia 會變色，並發一次桌面通知（在外掛設定關閉通知時只變色）。',
+    hint: '超過這段時間，Orca 狀態列的 Regia Office 會變色，並發一次桌面通知（在外掛設定關閉通知時只變色）。',
     failed: (reason) => `提醒時間沒有儲存：${reason}`
   },
   lingua: {
@@ -859,13 +859,13 @@ export const ZH_TW = {
       [/^Cannot find “([\s\S]*)” among Orca's bots: nothing was sent\.$/, (x) => `在 Orca 的機器人中找不到「${x}」：沒有傳送任何內容。`],
       [/^Cannot find ([\s\S]*) among Orca's bots: nothing was sent\.$/, (x) => `在 Orca 的機器人中找不到「${x}」：沒有傳送任何內容。`],
       [/^“([\s\S]*)” \(Send choices to\) is no longer one of Orca's bots: nothing was sent\.$/, (x) => `「${x}」（將選擇傳送給）已不是 Orca 的機器人：沒有傳送任何內容。`],
-      [/^This item is on ([\s\S]*), which Regia is not reading \(Paired servers\): nothing was sent\.$/, (x) => `這個項目在${x}上，而 Regia 沒有讀取它（已配對伺服器）：沒有傳送任何內容。`],
-      [/^“([\s\S]*)” is on ([\s\S]*), which Regia is not reading \(Paired servers\): nothing was sent\.$/, (b, x) => `「${b}」在${x}上，而 Regia 沒有讀取它（已配對伺服器）：沒有傳送任何內容。`],
+      [/^This item is on ([\s\S]*), which Regia Office is not reading \(Paired servers\): nothing was sent\.$/, (x) => `這個項目在${x}上，而 Regia Office 沒有讀取它（已配對伺服器）：沒有傳送任何內容。`],
+      [/^“([\s\S]*)” is on ([\s\S]*), which Regia Office is not reading \(Paired servers\): nothing was sent\.$/, (b, x) => `「${b}」在${x}上，而 Regia Office 沒有讀取它（已配對伺服器）：沒有傳送任何內容。`],
       [/^This item is on ([\s\S]*?) and “([\s\S]*)” is on ([\s\S]*): a choice only goes to a bot on the item's computer\. Nothing was sent\.$/, (x, b, y) => `這個項目在${x}上，而「${b}」在${y}上：選擇只會傳給與項目位於同一台電腦的機器人。沒有傳送任何內容。`],
       [/^Cannot read the item from Orca: ([\s\S]*)\. Nothing was sent\.$/, (x) => `無法從 Orca 讀取項目：${x}。沒有傳送任何內容。`],
       [/^Cannot write the shared choice register: ([\s\S]*)\. Nothing was sent\.$/, (x) => `無法寫入共用的選擇記錄：${x}。沒有傳送任何內容。`],
       [/^Orca does not list this bot right now: nothing can be sent to it\.$/, () => 'Orca 目前沒有列出這個機器人：無法傳送任何內容給它。'],
-      [/^It is on ([\s\S]*), which Regia is not reading \(Paired servers\)\.$/, (x) => `它在${x}上，而 Regia 沒有讀取它（已配對伺服器）。`],
+      [/^It is on ([\s\S]*), which Regia Office is not reading \(Paired servers\)\.$/, (x) => `它在${x}上，而 Regia Office 沒有讀取它（已配對伺服器）。`],
       [/^No hierarchy is defined yet: nothing was sent\.$/, () => '還沒有定義階層：沒有傳送任何內容。'],
       [/^The hierarchy or the bots changed since the preview: nothing was sent\. Look at the new preview\.$/, () => '階層或機器人在預覽之後有變更：沒有傳送任何內容。請查看新的預覽。'],
       [/^Cannot read which rules were already sent: nothing was sent\.$/, () => '無法讀取哪些規則已經傳送過：沒有傳送任何內容。'],
@@ -885,7 +885,7 @@ export const ZH_TW = {
       [/^file too large or not a regular file$/, () => '檔案太大，或不是一般檔案'],
       [/^Check the chat before trying again: the choice may have reached it\.$/, () => '再試一次之前請先查看聊天：選擇可能已經送達。'],
       [/^Check the bot's chat before trying again: the rule may have reached it\.$/, () => '再試一次之前請先查看機器人的聊天：規則可能已經送達。'],
-      [/^Check the chat: the choice may have reached it\. The Regia will not send it again for this question: if it is not there, answer there\.$/, () => '請查看聊天：選擇可能已經送達。Regia 不會再為這個問題傳送一次：如果聊天裡沒有，請在那裡回答。'],
+      [/^Check the chat: the choice may have reached it\. Regia Office will not send it again for this question: if it is not there, answer there\.$/, () => '請查看聊天：選擇可能已經送達。Regia Office 不會再為這個問題傳送一次：如果聊天裡沒有，請在那裡回答。'],
       [/^Orca did not answer in time\. ([\s\S]+)$/, (x) => `Orca 沒有及時回應。${x}`],
       [/^Orca answered something unreadable\. ([\s\S]+)$/, (x) => `Orca 的回應無法讀取。${x}`],
       [/^Nothing was sent\.$/, () => '沒有傳送任何內容。'],

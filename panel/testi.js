@@ -489,7 +489,7 @@ const TESTI = {
     showAll: (n) => `Show all ${n}`,
     noMessages: 'No conversations with the bots, and no messages between agents.',
     cliSilent: 'Messages come from the Orca CLI, which is not answering right now.',
-    note: 'Conversations show, for each open chat of a bot, the last request and the last answer; a click opens that chat. “You” is written only when Orca says a person asked; for a chat Orca no longer runs, it does not say who did. Mail between agents shows subject and first line, and its names are inferred: Orca\'s mail only records terminals and sessions. A dot marks a conversation whose last answer you have not read: it goes when you click it or write in that chat again. Mail between agents is never unread. Regia cannot tell what you read directly in Orca.'
+    note: 'Conversations show, for each open chat of a bot, the last request and the last answer; a click opens that chat. “You” is written only when Orca says a person asked; for a chat Orca no longer runs, it does not say who did. Mail between agents shows subject and first line, and its names are inferred: Orca\'s mail only records terminals and sessions. A dot marks a conversation whose last answer you have not read: it goes when you click it or write in that chat again. Mail between agents is never unread. Regia Office cannot tell what you read directly in Orca.'
   },
 
   automazioni: {
@@ -505,7 +505,7 @@ const TESTI = {
     resultUnknown: 'result unknown',
     details: 'Details:',
     hidden: 'not shown for now: the automations cannot be read',
-    unread: 'The automations cannot be read right now, so there is no telling what runs by itself. Regia tries again by itself.',
+    unread: 'The automations cannot be read right now, so there is no telling what runs by itself. Regia Office tries again by itself.',
     stale: 'The automations cannot be read right now: this list may be old.',
     today: (hm) => `today ${hm}`,
     noNext: 'nothing scheduled',
@@ -738,7 +738,7 @@ const TESTI = {
     backToProposal: 'back to the proposal ›',
     title: 'Hierarchy',
     sub: (n) => `${n} levels, from you down. Drag a bot to a level, or pick it in its menu.`,
-    none: 'No hierarchy yet. Define who reports to whom: the diagram draws it, Regia flags what goes around it, and “Apply to bots” tells each bot its rule.',
+    none: 'No hierarchy yet. Define who reports to whom: the diagram draws it, Regia Office flags what goes around it, and “Apply to bots” tells each bot its rule.',
     preset: 'Start from 3 levels: Owner › Lead › Worker',
     presetAgain: 'reset to 3 levels ›',
     remove: 'remove the hierarchy ›',
@@ -766,7 +766,7 @@ const TESTI = {
     teamsAll: 'every bot may write to every bot',
     teamsNone: 'no bot writes to another team',
     applyTitle: 'Apply to bots',
-    applyNote: 'Regia sends each bot in the hierarchy one message with its rule: who it reports to and who it must not write to directly. Only when you click, after you have read the messages and confirmed. A bot that already got the same rule is not sent it again. No file of any bot is touched.',
+    applyNote: 'Regia Office sends each bot in the hierarchy one message with its rule: who it reports to and who it must not write to directly. Only when you click, after you have read the messages and confirmed. A bot that already got the same rule is not sent it again. No file of any bot is touched.',
     apply: 'Apply to bots…',
     preparing: 'preparing the preview…',
     allSent: (n) => `every bot has the current rule (${n})`,
@@ -796,7 +796,7 @@ const TESTI = {
     askedYou: (bot) => `${bot} asked you directly`,
     wroteTo: (da, a) => `${da} wrote to ${a}`,
     through: (nomi) => `instead of going through ${nomi}`,
-    help: 'Teams are proposed from what Regia already reads, strongest first: bots in the same group chat, bots that wrote to each other, bots with a workspace in the same project, bots on the same computer. The bots are split only on strong evidence (a group chat, or two sets of bots that write among themselves); otherwise there is one team with everyone. A team you rename, or move a bot into or out of, is yours from then on and the proposal no longer changes it. In the hierarchy the first level is you; a bot reports to the bots of its own team on the level above. “Outside the rules” lists a bot that has an open question for you while it should go through its lead, and a message between two bots that may not write to each other (only messages after the hierarchy was last saved). Everything here is saved in the plugin’s storage; nothing reaches a bot until you confirm “Apply to bots”.',
+    help: 'Teams are proposed from what Regia Office already reads, strongest first: bots in the same group chat, bots that wrote to each other, bots with a workspace in the same project, bots on the same computer. The bots are split only on strong evidence (a group chat, or two sets of bots that write among themselves); otherwise there is one team with everyone. A team you rename, or move a bot into or out of, is yours from then on and the proposal no longer changes it. In the hierarchy the first level is you; a bot reports to the bots of its own team on the level above. “Outside the rules” lists a bot that has an open question for you while it should go through its lead, and a message between two bots that may not write to each other (only messages after the hierarchy was last saved). Everything here is saved in the plugin’s storage; nothing reaches a bot until you confirm “Apply to bots”.',
     // The tree in the diagram.
     treeTeam: (nome, n) => `Team ${nome}: ${n}`,
     treeNoLevel: 'no level',
@@ -821,7 +821,7 @@ const TESTI = {
 
   // Messages of the glue (regia.js), and the fixed words of the page (index.html).
   pannello: {
-    heading: 'regia — your bots, live',
+    heading: 'Regia Office — your bots, live',
     refresh: 'Refresh',
     refreshTitle: 'Refresh: re-read every source now',
     views: 'Views',
@@ -848,7 +848,7 @@ const TESTI = {
     label: 'Remind me of what has waited on me for',
     minutes: (n) => `${n} minutes`,
     off: 'Off',
-    hint: 'Past this time Regia changes colour in Orca\'s status bar and one desktop notification is sent (only the colour, when notifications are off in the plugin settings).',
+    hint: 'Past this time Regia Office changes colour in Orca\'s status bar and one desktop notification is sent (only the colour, when notifications are off in the plugin settings).',
     failed: (reason) => `The reminder was not saved: ${reason}`
   },
   // The language of the panel: a section of the «[ prefs ]» box (lingua.js).

@@ -94,7 +94,7 @@ const CHIAVE_VIOLAZIONI = 'gerarchia.avvisate'
 /** Tutti i server abbinati, come li sceglie il menu. */
 const TUTTI_I_SERVER: ServerScelto = { via: '*', nome: '' }
 /** Come finisce, col registro condiviso, il motivo di un invio che forse è arrivato. */
-const FORSE_E_BASTA = 'Check the chat: the choice may have reached it. The Regia will not send it again for this question: if it is not there, answer there.'
+const FORSE_E_BASTA = 'Check the chat: the choice may have reached it. Regia Office will not send it again for this question: if it is not there, answer there.'
 
 /** «3 unread», in fondo alla voce della barra di stato. Né il colore né il riquadro cambiano: non è una cosa che aspetta. */
 const NON_LETTI: Record<LinguaPannello, (n: number) => string> = { en: (n) => `${n} unread`, 'zh-TW': (n) => `${n} 則未讀` }
@@ -843,8 +843,8 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     // bot di un altro computer lo scriverebbe sul suo.
     const letti = await caricaServer()
     const delItem = computerDi(voce.server, letti), delBot = computerDi(destino.server, letti)
-    if (delItem === null) return { stato: 'errore', motivo: `This item is on ${dettoComputer(voce.server)}, which Regia is not reading (Paired servers): nothing was sent.` }
-    if (delBot === null) return { stato: 'errore', motivo: `“${destino.nome}” is on ${dettoComputer(destino.server)}, which Regia is not reading (Paired servers): nothing was sent.` }
+    if (delItem === null) return { stato: 'errore', motivo: `This item is on ${dettoComputer(voce.server)}, which Regia Office is not reading (Paired servers): nothing was sent.` }
+    if (delBot === null) return { stato: 'errore', motivo: `“${destino.nome}” is on ${dettoComputer(destino.server)}, which Regia Office is not reading (Paired servers): nothing was sent.` }
     if (delItem !== delBot) return { stato: 'errore', motivo: `This item is on ${dettoComputer(voce.server)} and “${destino.nome}” is on ${dettoComputer(destino.server)}: a choice only goes to a bot on the item's computer. Nothing was sent.` }
     const eseguibile = eseguibileBuono(dip, imp.orca, memoria)
     let item: any
@@ -1047,7 +1047,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     const invii = tutte.map((r) => {
       const b = q.bot.find((x) => x.id === r.bot)
       const computer = b ? computerDi(b.server, letti) : null
-      const motivo = !b || b.soloMotore || !ID_BOT.test(r.bot) ? 'Orca does not list this bot right now: nothing can be sent to it.' : computer === null ? `It is on ${dettoComputer(b.server)}, which Regia is not reading (Paired servers).` : ''
+      const motivo = !b || b.soloMotore || !ID_BOT.test(r.bot) ? 'Orca does not list this bot right now: nothing can be sent to it.' : computer === null ? `It is on ${dettoComputer(b.server)}, which Regia Office is not reading (Paired servers).` : ''
       const gia = mandate[r.bot]?.impronta === r.impronta ? mandate[r.bot].quando : undefined
       return { regola: { bot: r.bot, nome: r.nome, oggetto: r.oggetto, corpo: r.corpo, ...(gia === undefined ? {} : { gia }), ...(motivo ? { motivo } : {}) }, bot: r.bot, nome: r.nome, corpo: r.corpo, impronta: r.impronta, server: computer ?? '', fermo: Boolean(motivo) || gia !== undefined }
     })

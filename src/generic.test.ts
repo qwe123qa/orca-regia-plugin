@@ -2166,9 +2166,9 @@ test('choices to the bot that owns the item: one status message in the item\'s c
   assert.deepEqual(a, { stato: 'inviata', o: 1, quando: NOW })
   assert.deepEqual(b, a)
   assert.equal(f.invii.length, 1)
-  assert.deepEqual(f.invii[0].argomenti, ['orchestration', 'send', '--from', 'regia', '--to', `bot:${ATLAS}`, '--item', '12', '--type', 'status', '--subject', 'Regia · choice · item 12', '--body-file', '-', '--json'])
+  assert.deepEqual(f.invii[0].argomenti, ['orchestration', 'send', '--from', 'regia', '--to', `bot:${ATLAS}`, '--item', '12', '--type', 'status', '--subject', 'Regia Office · choice · item 12', '--body-file', '-', '--json'])
   const righe = f.invii[0].ingresso.split('\n')
-  for (const r of ['Your owner chose this with one click in the Regia queue: no typed text.', 'Question: Ship the pricing page with the new copy?', 'Choice: B · «One more review round»', "Please record it on item 12 as your owner's answer."]) assert.ok(righe.includes(r), r)
+  for (const r of ['Your owner chose this with one click in the Regia Office queue: no typed text.', 'Question: Ship the pricing page with the new copy?', 'Choice: B · «One more review round»', "Please record it on item 12 as your owner's answer."]) assert.ok(righe.includes(r), r)
   assert.ok(righe.some((r) => r.startsWith('Item: 12 · ') && r.includes('Approve the pricing page copy')))
   // Another click on the same question sends nothing more; the picture and the plugin's storage remember it.
   assert.deepEqual(await worker.request('regia.scelta', { ...DODICI, o: 0 }), { stato: 'inviata', o: 1, quando: NOW, gia: true })
@@ -2188,7 +2188,7 @@ test('choices to a bot that does not own the item: its Home chat, with the owner
   await worker.request('regia.aggiorna')
   const esito = await worker.request('regia.scelta', { item: `${BOTS.sage.id}:demo-6`, evento: 'ev-s6', q: 0, o: 0 })
   assert.equal(esito.stato, 'inviata')
-  assert.deepEqual(f.invii[0].argomenti, ['orchestration', 'send', '--from', 'regia', '--to', `bot:${ATLAS}`, '--type', 'status', '--subject', 'Regia · choice · item 6', '--body-file', '-', '--json'])
+  assert.deepEqual(f.invii[0].argomenti, ['orchestration', 'send', '--from', 'regia', '--to', `bot:${ATLAS}`, '--type', 'status', '--subject', 'Regia Office · choice · item 6', '--body-file', '-', '--json'])
   assert.ok(f.invii[0].ingresso.split('\n').includes('Item of: Sage'))
 })
 
@@ -2209,8 +2209,8 @@ test('choices to the bot that asked: each choice goes to the bot whose item it i
   assert.equal((await worker.request('regia.scelta', DODICI)).stato, 'inviata')
   assert.equal((await worker.request('regia.scelta', { item: `${BOTS.sage.id}:demo-6`, evento: 'ev-s6', q: 0, o: 0 })).stato, 'inviata')
   assert.deepEqual(f.invii.map((x) => x.argomenti), [
-    ['orchestration', 'send', '--from', 'regia', '--to', `bot:${ATLAS}`, '--item', '12', '--type', 'status', '--subject', 'Regia · choice · item 12', '--body-file', '-', '--json'],
-    ['orchestration', 'send', '--from', 'regia', '--to', `bot:${BOTS.sage.id}`, '--item', '6', '--type', 'status', '--subject', 'Regia · choice · item 6', '--body-file', '-', '--json']
+    ['orchestration', 'send', '--from', 'regia', '--to', `bot:${ATLAS}`, '--item', '12', '--type', 'status', '--subject', 'Regia Office · choice · item 12', '--body-file', '-', '--json'],
+    ['orchestration', 'send', '--from', 'regia', '--to', `bot:${BOTS.sage.id}`, '--item', '6', '--type', 'status', '--subject', 'Regia Office · choice · item 6', '--body-file', '-', '--json']
   ])
   // Each bot gets its own item: nobody is told the item is someone else's.
   for (const x of f.invii) assert.ok(!x.ingresso.split('\n').some((r) => r.startsWith('Item of:')), x.ingresso)
@@ -2239,8 +2239,8 @@ test('choices to the bot that asked, with a paired server read: an item of this 
   assert.deepEqual(await worker.request('regia.scelta', DODICI), { stato: 'inviata', o: 1, quando: NOW })
   assert.deepEqual(await worker.request('regia.scelta', { item: `${QUILL}:demo-q1`, evento: 'ev-s6', q: 0, o: 0 }), { stato: 'inviata', o: 0, quando: NOW })
   assert.deepEqual(f.mandate, [
-    ['orchestration', 'send', '--from', 'regia', '--to', `bot:${ATLAS}`, '--item', '12', '--type', 'status', '--subject', 'Regia · choice · item 12', '--body-file', '-', '--json'],
-    ['orchestration', 'send', '--from', 'regia', '--to', `bot:${QUILL}`, '--item', '61', '--type', 'status', '--subject', 'Regia · choice · item 61', '--body-file', '-', '--environment', 'hub', '--json']
+    ['orchestration', 'send', '--from', 'regia', '--to', `bot:${ATLAS}`, '--item', '12', '--type', 'status', '--subject', 'Regia Office · choice · item 12', '--body-file', '-', '--json'],
+    ['orchestration', 'send', '--from', 'regia', '--to', `bot:${QUILL}`, '--item', '61', '--type', 'status', '--subject', 'Regia Office · choice · item 61', '--body-file', '-', '--environment', 'hub', '--json']
   ])
   // The view: each item's buttons name the bot whose item it is, here and on the server.
   const V = await import('../panel/viste.js')
@@ -2257,7 +2257,7 @@ test('choices to an item that lives in a chat of a group of bots: the bot\'s Hom
   const { worker } = await monta(f, {}, { 'scelte.bot': { id: 'owner', nome: '' } })
   await worker.request('regia.aggiorna')
   assert.equal((await worker.request('regia.scelta', DODICI)).stato, 'inviata')
-  assert.deepEqual(f.invii[0].argomenti, ['orchestration', 'send', '--from', 'regia', '--to', `bot:${ATLAS}`, '--type', 'status', '--subject', 'Regia · choice · item 12', '--body-file', '-', '--json'])
+  assert.deepEqual(f.invii[0].argomenti, ['orchestration', 'send', '--from', 'regia', '--to', `bot:${ATLAS}`, '--type', 'status', '--subject', 'Regia Office · choice · item 12', '--body-file', '-', '--json'])
   const righe = f.invii[0].ingresso.split('\n')
   assert.ok(righe.includes("Please record it on item 12 as your owner's answer."), f.invii[0].ingresso)
   assert.ok(!righe.some((r) => r.startsWith('Item of:')), f.invii[0].ingresso)
@@ -3363,7 +3363,7 @@ test('the unread count is one: status bar, line at the bottom and Overview; it g
   assert.equal(testo({ ...fermo, coda: { ...fermo.coda, decidi: [], oggi: 0 } }), testo(fermo))
   for (const x of [conto, fermo]) assert.ok(!/data-vai="coda"|tardi|to decide|waiting/.test(V.piede(x, NOW, nuovi)))
   // Red and amber stay what they were.
-  for (const tone of ['danger', 'warning', 'neutral']) assert.deepEqual(conNonLetti({ text: 'Regia', tone }, 2, 'en'), { text: 'Regia · 2 unread', tone })
+  for (const tone of ['danger', 'warning', 'neutral']) assert.deepEqual(conNonLetti({ text: 'Regia Office', tone }, 2, 'en'), { text: 'Regia Office · 2 unread', tone })
   assert.ok(V.panoramica(quadro(), NOW, {}).includes('<h2 id="recenti"'))
 })
 
