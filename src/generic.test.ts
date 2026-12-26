@@ -4169,11 +4169,42 @@ test('in a shared chat with no agent alive, what a person asked after the run is
   }
 })
 
+test('the latest run on top opens the chat of that very run, as its card does; with no chat to open there is no link', async () => {
+  const { automazioni } = await vistaAutomazioni()
+  const X = S3
+  const link = (h: string) => [...h.matchAll(/<button type="button" class="collega" data-apri="([^"]+)"[^>]*>open the chat of that run ›<\/button>/g)].map((m) => JSON.parse(m[1].replaceAll('&quot;', '"'))).map((x: any) => [x.bot, x.chat])
+  const pagina = (corse: object[], cambi: object = {}) => {
+    const q = quadroDi(cliDiUnBot({ altro: { automazioni: cinque().map((a) => ({ ...a, lastRunAt: null, ...cambi })), corse } })), html = automazioni(q, NOW, {}) as string
+    const da = html.indexOf('<dl class="auto-somma">'), fine = html.indexOf('</dl>', da)
+    return { cella: html.slice(da, html.indexOf('</div>', da)), altre: html.slice(html.indexOf('</div>', da), fine), carte: html.slice(fine), html }
+  }
+  // An older run of the same automation, and a run of another one, each with its own chat: neither is the one that opens.
+  const p = pagina([corsa(1, 'completed', 90, { chatSessionId: S1 }), corsa(2, 'completed', 30, { chatSessionId: S1 }), corsa(1, 'completed', 5, { chatSessionId: X })])
+  assert.ok(p.cella.includes('<b>Hook</b>') && p.cella.includes('5 min ago'))
+  assert.deepEqual(link(p.cella), [[B1, X]])
+  // After the time and how it went, only in that box, and the same as on its card.
+  assert.ok(p.cella.indexOf('5 min ago') < p.cella.indexOf('auto-esito') && p.cella.indexOf('auto-esito') < p.cella.indexOf('open the chat'))
+  assert.deepEqual(link(p.altre), [])
+  assert.deepEqual(link(p.carte).filter((x) => x[1] === X), [[B1, X]])
+  // The focus is found again by `data-k`: no two alike on the page.
+  const chiavi = [...p.html.matchAll(/data-k="([^"]+)"/g)].map((m) => m[1])
+  assert.equal(new Set(chiavi).size, chiavi.length)
+  // A failed run that got as far as a chat opens it too.
+  assert.deepEqual(link(pagina([corsa(2, 'dispatch_failed', 1, { chatSessionId: X })]).cella), [[B2, X]])
+  // No chat, even if an older run had one; an automation without a bot; its bot gone; never run: no link at all.
+  const senza = pagina([corsa(1, 'completed', 90, { chatSessionId: S1 }), corsa(1, 'dispatch_failed', 1, { chatSessionId: null })])
+  for (const x of [senza, pagina([corsa(5, 'completed', 1, { chatSessionId: X })]), pagina([corsa(1, 'completed', 1, { chatSessionId: X })], { bot: { botId: 'gone', runsIn: 'new' } }), pagina([])]) {
+    assert.ok(!x.cella.includes('<button') && !x.cella.includes('open the chat'), x.cella)
+    assert.deepEqual(link(x.carte), [])
+  }
+})
+
 test('the result on the card of an automation: the reply as plain text and its chat, the chat alone, or no row', async () => {
   const { automazioni } = await vistaAutomazioni()
   const base = quadroDi(cliDiUnBot({ altro: { automazioni: [cinque()[0]], corse: [corsa(1, 'completed', 5)] } }))
   const con = (risultato: any, altro = {}) => automazioni({ ...base, automazioni: [{ ...base.automazioni[0], dove: { modo: 'nuova' }, risultato, ...altro }] }, NOW, {})
-  const apre = (h: string) => [...h.matchAll(/data-apri="([^"]+)"[^>]*>open the chat of that run ›/g)].map((m) => JSON.parse(m[1].replaceAll('&quot;', '"'))).map((x: any) => [x.bot, x.chat])
+  // The cards only: the latest run on top has the same link.
+  const apre = (h: string) => [...h.slice(h.indexOf('</dl>')).matchAll(/data-apri="([^"]+)"[^>]*>open the chat of that run ›/g)].map((m) => JSON.parse(m[1].replaceAll('&quot;', '"'))).map((x: any) => [x.bot, x.chat])
   const breve = con({ testo: '<img src=x> all good', chat: S2, quando: NOW })
   assert.ok(breve.includes('>result</th>') && breve.includes('&lt;img src=x&gt; all good') && !breve.includes('<img src=x') && !breve.includes('Show more'))
   assert.deepEqual(apre(breve), [[B1, S2]])

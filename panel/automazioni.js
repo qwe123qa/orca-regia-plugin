@@ -176,6 +176,12 @@ function doveGira(a, b) {
 
 /** Quanto è lungo un testo su una riga sola, in pixel, nel carattere delle carte: un segno cinese è largo quasi il doppio. */
 const pixel = (t) => [...t].reduce((n, x) => n + (/[\u1100-\u11ff\u2e80-\ud7ff\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]|[\u{1f000}-\u{3ffff}]/u.test(x) ? 11.6 : 7), 0)
+/** Il collegamento alla chat dell'ultimo giro; vuoto: quel giro non ne ha una, o il suo bot non c'è più. `k`: dove sta, per il fuoco. */
+function chatDelGiro(a, b, k) {
+  const apre = b && a.risultato?.chat ? azApri(chatDi(b, a.risultato.chat)) : ''
+  return apre ? `<button type="button" class="collega"${apre} data-k="${k}:${e(a.id)}">${T.automazioni.openRunChat} ›</button>` : ''
+}
+
 /**
  * Cos'ha risposto il bot nell'ultimo giro, e la chat di quel giro. Senza la risposta resta solo la chat; vuoto: la riga non
  * c'è. Tre righe, e il resto si apre: il CSS tiene o toglie «Show more» secondo la lunghezza e la larghezza della carta.
@@ -183,8 +189,7 @@ const pixel = (t) => [...t].reduce((n, x) => n + (/[\u1100-\u11ff\u2e80-\ud7ff\u
 function risultato(a, b) {
   const { testo = null, chat = null } = a.risultato || {}, A = T.automazioni
   if (!chat) return ''
-  const apre = b ? azApri(chatDi(b, chat)) : ''
-  const collega = apre ? `<button type="button" class="collega"${apre} data-k="auto-ris:${e(a.id)}">${A.openRunChat} ›</button>` : ''
+  const collega = chatDelGiro(a, b, 'auto-ris')
   if (!testo) return collega
   const n = pixel(testo), lungo = n <= 500 ? '' : n <= 900 ? ' medio' : n <= 1400 ? ' lungo' : ' tanto'
   const piu = lungo ? `<details class="ris-piu"><summary data-k="auto-piu:${e(a.id)}"><span class="ris-apri">${A.showMore}</span><span class="ris-chiudi">${A.showLess}</span></summary></details>` : ''
@@ -201,16 +206,17 @@ function carta(a, b, ora) {
     <table class="tab"><tbody>${riga(A.rows.trigger, e(comeParte(a)) + entro)}${prossima ? riga(A.rows.next, prossima) : ''}${riga(A.rows.last, esito(a, ora))}${ris ? riga(A.rows.result, ris) : ''}${riga(A.rows.where, doveGira(a, b))}</tbody></table></article>`
 }
 
-/** In cima: quale è girata per ultima e com'è andata, quante volte girano ancora oggi, qual è la prossima, se di recente qualcosa è fallito. */
-function somma(tutte, ora) {
+/** In cima: quale è girata per ultima, com'è andata e la sua chat, quante volte girano ancora oggi, qual è la prossima, se di recente qualcosa è fallito. */
+function somma(tutte, ora, bot) {
   const A = T.automazioni, accese = tutte.filter((a) => a.attiva)
   const oggi = accese.reduce((n, a) => n + ancoraOggi(a, ora), 0)
   const aEvento = accese.filter((a) => !a.prossima && a.eventi?.length).length
   const prima = accese.filter((a) => a.prossima).sort((x, y) => x.prossima - y.prossima)[0]
   const ultima = ultimoGiro(tutte)
+  const chat = ultima ? chatDelGiro(ultima.a, bot.find((b) => b.id === ultima.a.botId), 'auto-ultimo') : ''
   const guaste = tutte.filter((a) => fallitaDaPoco(a, ora).length), quante = guaste.reduce((n, a) => n + fallitaDaPoco(a, ora).length, 0)
   const voce = (nome, valore, sotto, k = '', poi = '') => `<div class="${k}"><dt>${nome}</dt><dd><b>${valore}</b>${sotto ? `<span class="muto">${sotto}</span>` : ''}${poi}</dd></div>`
-  return `<dl class="auto-somma">${ultima ? voce(A.sum.last, e(ultima.a.nome), `${ilGiorno(ultima.quando, ora)} · ${T.tempo.ago(durata((ora - ultima.quando) / 1000))}`, '', ultima.a.esito ? andato(ultima.a.esito) : '') : voce(A.sum.last, A.never)}${voce(A.sum.today, A.sum.times(oggi), aEvento ? A.sum.plusEvents(aEvento) : '')}${voce(A.sum.next, prima ? e(prima.nome) : A.sum.nothingNext, prima ? `${ilGiorno(prima.prossima, ora)} · ${tra(prima.prossima, ora)}` : '')}${voce(A.sum.failures, quante ? A.sum.failed(quante) : A.sum.noFailures, guaste.map((a) => e(a.nome)).join(A.sum.comma), quante ? 'c-errore vivo' : '')}</dl>`
+  return `<dl class="auto-somma">${ultima ? voce(A.sum.last, e(ultima.a.nome), `${ilGiorno(ultima.quando, ora)} · ${T.tempo.ago(durata((ora - ultima.quando) / 1000))}`, '', (ultima.a.esito ? andato(ultima.a.esito) : '') + (chat ? `<span>${chat}</span>` : '')) : voce(A.sum.last, A.never)}${voce(A.sum.today, A.sum.times(oggi), aEvento ? A.sum.plusEvents(aEvento) : '')}${voce(A.sum.next, prima ? e(prima.nome) : A.sum.nothingNext, prima ? `${ilGiorno(prima.prossima, ora)} · ${tra(prima.prossima, ora)}` : '')}${voce(A.sum.failures, quante ? A.sum.failed(quante) : A.sum.noFailures, guaste.map((a) => e(a.nome)).join(A.sum.comma), quante ? 'c-errore vivo' : '')}</dl>`
 }
 
 /** La vista «Automations»: il riassunto, poi un gruppo per bot, nell'ordine dei bot; in ogni gruppo le spente in fondo. */
@@ -229,7 +235,7 @@ export function automazioni(q, ora, vista = {}) {
   ].filter((g) => g.sue.length)
   const tasto = (id, nome, n) => `<button type="button" data-filtro-auto="${id}" data-k="auto:${id || 'tutte'}" aria-pressed="${filtro === id}"><i></i>${nome} <b>${n}</b></button>`
   return `<h2>${A.title} <small class="num">${tutte.length}</small></h2>
-    ${q.automazioniIgnote ? `<p class="come c-aspetta vivo">${A.stale}</p>` : ''}${somma(tutte, ora)}
+    ${q.automazioniIgnote ? `<p class="come c-aspetta vivo">${A.stale}</p>` : ''}${somma(tutte, ora, q.bot)}
     ${spente ? `<div class="filtri legenda" role="group" aria-label="${A.filterLabel}">${tasto('', T.coda.all, tutte.length)}${tasto('accese', A.on, tutte.length - spente)}${tasto('spente', A.off, spente)}</div>` : ''}
     ${gruppi.map((g) => `<h2 class="auto-bot">${g.b ? suServer(g.b) : ''}${e(g.nome)} <small class="num">${g.sue.length}</small></h2><div class="auto-lista">${g.sue.sort(ordine).map((a) => carta(a, g.b, ora)).join('')}</div>`).join('') || `<p class="niente">${A.noneHere}</p>`}
     ${comeSiLegge(A.help)}`
