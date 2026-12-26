@@ -1,5 +1,11 @@
 # Changelog
 
+## Regia Office 1.0.6
+
+- **Queue**: the "Working now" section is gone, the page starts with what you have to decide. Who is working is in the Office. The panel no longer gets the tool an agent is using or the request it received.
+- **Chinese**: the waiting and canceled states of an item are translated.
+- **README**: new screenshots.
+
 ## Regia Office 1.0.5
 
 - **Queue**: a card to decide no longer has buttons for the options. Click the card and Orca opens the page of that item, where your answer is yours; the options are shown to read. The plugin sends nothing to a bot any more, so the "send the choice to" menu is gone.
