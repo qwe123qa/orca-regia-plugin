@@ -4182,8 +4182,8 @@ test('the latest run on top opens the chat of that very run, as its card does; w
   const p = pagina([corsa(1, 'completed', 90, { chatSessionId: S1 }), corsa(2, 'completed', 30, { chatSessionId: S1 }), corsa(1, 'completed', 5, { chatSessionId: X })])
   assert.ok(p.cella.includes('<b>Hook</b>') && p.cella.includes('5 min ago'))
   assert.deepEqual(link(p.cella), [[B1, X]])
-  // After the time and how it went, only in that box, and the same as on its card.
-  assert.ok(p.cella.indexOf('5 min ago') < p.cella.indexOf('auto-esito') && p.cella.indexOf('auto-esito') < p.cella.indexOf('open the chat'))
+  // After the time and before how it went, only in that box, and the same as on its card.
+  assert.ok(p.cella.indexOf('5 min ago') < p.cella.indexOf('open the chat') && p.cella.indexOf('open the chat') < p.cella.indexOf('auto-esito'))
   assert.deepEqual(link(p.altre), [])
   assert.deepEqual(link(p.carte).filter((x) => x[1] === X), [[B1, X]])
   // The focus is found again by `data-k`: no two alike on the page.
