@@ -4621,6 +4621,22 @@ test('worker: switching the notifications off and on again sends neither the fai
   assert.equal(avvisiCon(m.host, 'waited on you').length, 0)
 })
 
+test('the four numbers of the queue add up to its open items: waiting ones have their own, third', async () => {
+  const [viste]: string[] = ['../panel/viste.js']
+  const V = await import(viste)
+  // The four statuses `bot item list` gives for open items.
+  const q = quadroDi(cliDiUnBot({ item: ['waiting', 'needs_you', 'planned', 'in_progress', 'waiting'].map((status, i) => ({ uid: `w${i}`, number: i + 1, title: `Item ${i}`, status })) }))
+  const conti = (h: string) => [...h.matchAll(/data-k="conto:(\w+)" aria-pressed="(\w+)"[^>]*><b class="num">(\d+)</g)].map((m) => m.slice(1).join(' '))
+  const righe = (h: string) => h.match(/<li class="voce /g)?.length ?? 0
+  assert.deepEqual(conti(V.coda(q, NOW)), ['decidere false 1', 'corso false 1', 'attesa false 2', 'previste false 1'])
+  assert.equal(q.coda.voci.length, 5)
+  // It filters, together with the bot picked in the menu, and a second click clears it.
+  const h = V.coda(q, NOW, { filtro: 'attesa', progetto: q.coda.progetti[0] }) as string
+  assert.ok(righe(h) === 2 && h.includes('data-filtro-coda="" data-k="conto:attesa" aria-pressed="true"'))
+  // «today», the number that is gone, filters nothing.
+  assert.equal(V.coda(q, NOW, { filtro: 'oggi' }), V.coda(q, NOW))
+})
+
 test('the queue counts the planned items too, and that number filters the lanes like the other three', async () => {
   const [viste, testi]: string[] = ['../panel/viste.js', '../panel/testi.js']
   const V = await import(viste), { impostaLingua } = await import(testi)
@@ -4629,7 +4645,7 @@ test('the queue counts the planned items too, and that number filters the lanes 
   const html = V.coda(q, NOW) as string
   const conti = (h: string) => [...h.matchAll(/data-filtro-coda="(\w*)" data-k="conto:(\w+)" aria-pressed="(\w+)"[^>]*><b class="num">(\d+)<\/b><span>([^<]+)</g)].map((m) => m.slice(1))
   assert.ok(previste > 0)
-  assert.deepEqual(conti(html), [['oggi', 'oggi', 'false', String(q.coda.oggi), 'today'], ['decidere', 'decidere', 'false', String(q.coda.aspettano), 'to decide'], ['corso', 'corso', 'false', String(q.coda.inCorso), 'in progress'], ['previste', 'previste', 'false', String(previste), 'planned']])
+  assert.deepEqual(conti(html), [['decidere', 'decidere', 'false', String(q.coda.aspettano), 'to decide'], ['corso', 'corso', 'false', String(q.coda.inCorso), 'in progress'], ['attesa', 'attesa', 'false', String(q.coda.voci.filter((v) => v.stato === 'waiting').length), 'waiting'], ['previste', 'previste', 'false', String(previste), 'planned']])
   // The number is the same as the rows marked «planned» in the lanes, and pressing it leaves only those.
   const righe = (h: string) => [h.match(/<li class="voce /g)?.length ?? 0, h.match(/<span class="st c-previsto">/g)?.length ?? 0]
   assert.deepEqual(righe(html), [q.coda.voci.length, previste])
@@ -4954,7 +4970,7 @@ test('the queue under its title has only the menu of the bots; it and the four n
       const solo = V.coda(q, NOW, { progetto }) as string
       assert.equal(righe(solo), sue.length)
       if (progetto !== undefined) assert.ok(fila(solo).includes('class="scelto"') && fila(solo).includes(`<option value="${progetto}" selected>`) && titolo(solo) === `${sue.length} of ${n}`)
-      for (const [filtro, passa] of [['oggi', (v: any) => v.oggi], ['decidere', (v: any) => v.stato === 'needs_you'], ['corso', (v: any) => v.stato === 'in_progress'], ['previste', (v: any) => v.stato === 'planned']] as const) {
+      for (const [filtro, passa] of [['decidere', (v: any) => v.stato === 'needs_you'], ['corso', (v: any) => v.stato === 'in_progress'], ['attesa', (v: any) => v.stato === 'waiting'], ['previste', (v: any) => v.stato === 'planned']] as const) {
         const h = V.coda(q, NOW, { filtro, progetto }) as string, quante = sue.filter(passa).length
         assert.deepEqual([righe(h), titolo(h)], [quante, `${quante} of ${n}`], `${filtro} ${progetto}`)
         assert.ok(h.includes(`data-filtro-coda="" data-k="conto:${filtro}" aria-pressed="true"`))

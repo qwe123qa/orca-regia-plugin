@@ -307,7 +307,7 @@ export const ZH_TW = {
     createBotBody: (nome, bot, server, chat) => `這個項目提到一張${nome ? `為 ${nome} ` : ''}建立機器人的卡片。Orca 只會在${server ? ` ${server} 上` : ''} ${bot} 的聊天裡顯示它${chat ? `，可能在「${chat}」中` : ''}。`,
     openBotInOrca: (bot) => `在 Orca 中開啟 ${bot}`,
     open: (da) => `已開啟 ${da}`,
-    nothing: { oggi: '今天沒有到期的項目', decidere: '沒有待決定的項目', corso: '目前沒有進行中的項目', previste: '沒有已規劃的項目', '': '佇列是空的' },
+    nothing: { decidere: '沒有待決定的項目', corso: '目前沒有進行中的項目', attesa: '沒有等待中的項目', previste: '沒有已規劃的項目', '': '佇列是空的' },
     clearFilter: '清除篩選',
     showOnly: '只顯示這些',
     fourNumbers: '用四個數字看佇列',

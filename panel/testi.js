@@ -305,7 +305,7 @@ const TESTI = {
     createBotBody: (nome, bot, server, chat) => `This item mentions a Create bot card${nome ? ` for ${nome}` : ''}. Orca shows that card only in ${bot}'s chat${server ? ` on ${server}` : ''}${chat ? `, perhaps in “${chat}”` : ''}.`,
     openBotInOrca: (bot) => `Open ${bot} in Orca`,
     open: (da) => `open ${da}`,
-    nothing: { oggi: 'Nothing due today', decidere: 'Nothing to decide', corso: 'Nothing in progress right now', previste: 'Nothing planned', '': 'Nothing in the queue' },
+    nothing: { decidere: 'Nothing to decide', corso: 'Nothing in progress right now', attesa: 'Nothing waiting', previste: 'Nothing planned', '': 'Nothing in the queue' },
     clearFilter: 'Clear the filter',
     showOnly: 'Show only these',
     fourNumbers: 'The queue in four numbers',

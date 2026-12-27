@@ -31,7 +31,7 @@ let quadro = null
 let prefs = null
 let vista = 'panoramica'
 // `aperte`: le voci della coda con la domanda aperta (per uid), così un ridisegno non le richiude.
-// Della coda: `filtro` («oggi», «decidere», «corso», «previste»; vuoto: tutte), `progetto` (una corsia sola;
+// Della coda: `filtro` («decidere», «corso», «attesa», «previste»; vuoto: tutte), `progetto` (una corsia sola;
 // undefined: tutte) e `chiuse`, le corsie richiuse, che restano nello storage del plugin (storage:own) tra una volta e l'altra.
 // Dell'Office: `lista` (l'elenco di schede al posto della mappa) e `scelto` (l'avatar col menu aperto; `ordine`: le sue righe com'erano all'apertura; `menuTutte`: si vedono tutte).
 // Della sandbox: `prova`, l'id della prova di cui è aperta la scheda (da qualsiasi vista).

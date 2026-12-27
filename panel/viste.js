@@ -1730,12 +1730,12 @@ function voceCorsia(v, ora, aperta, verso, lavora = '', atti = '', avviso = '') 
     <div class="dettaglio" id="${id}"${aperta ? '' : ' hidden'}>${avvisoCreaBot(v)}${domanda(v)}${v.chi ? `<div class="muto">${e(v.chi)}</div>` : ''}${r ? dovePorta(r.dice) : `<button type="button" class="collega"${verso.azione}>${e(verso.dice)} ›</button>`}</div>` : ''}${nonAperta(avviso)}</li>`
 }
 
-const FILTRI = { oggi: (v) => v.oggi, decidere: (v) => v.stato === 'needs_you', corso: (v) => v.stato === 'in_progress', previste: (v) => v.stato === 'planned' }
+const FILTRI = { decidere: (v) => v.stato === 'needs_you', corso: (v) => v.stato === 'in_progress', attesa: (v) => v.stato === 'waiting', previste: (v) => v.stato === 'planned' }
 const NIENTE = T.coda.nothing
 
 /**
  * Le corsie: le voci raggruppate per progetto, nell'ordine deciso dal worker, già in ordine di priorità.
- * `filtro` è «oggi», «decidere», «corso», «previste» o niente; `progetto` tiene una corsia sola (undefined: tutte).
+ * `filtro` è «decidere», «corso», «attesa», «previste» o niente; `progetto` tiene una corsia sola (undefined: tutte).
  */
 export function corsie(c, filtro = '', progetto = undefined) {
   const passa = FILTRI[filtro] || (() => true)
@@ -1748,15 +1748,15 @@ export function corsie(c, filtro = '', progetto = undefined) {
     .filter((x) => x.voci.length)
 }
 
-/** I quattro contatori: oggi, da decidere, in corso, previste. Si premono: filtrano le corsie. */
+/** I quattro contatori, uno per ogni stato di un item aperto: da decidere, in corso, in attesa, previste. Si premono: filtrano le corsie. */
 function contatori(c, filtro) {
   const uno = (id, n, nome, k) => `<button type="button" class="conto-coda c-${k}${n ? '' : ' zero'}" data-filtro-coda="${filtro === id ? '' : id}" data-k="conto:${id}" aria-pressed="${filtro === id}" title="${filtro === id ? T.coda.clearFilter : T.coda.showOnly}"><b class="num">${n}</b><span>${nome}</span></button>`
-  return `<div class="conti" role="group" aria-label="${T.coda.fourNumbers}">${uno('oggi', c.oggi, T.coda.today, 'p0')}${uno('decidere', c.aspettano, T.coda.toDecide, 'aspetta')}${uno('corso', c.inCorso, T.stato.inProgress, 'lavoro')}${uno('previste', c.voci.filter(FILTRI.previste).length, T.stato.planned, 'previsto')}</div>`
+  return `<div class="conti" role="group" aria-label="${T.coda.fourNumbers}">${uno('decidere', c.aspettano, T.coda.toDecide, 'aspetta')}${uno('corso', c.inCorso, T.stato.inProgress, 'lavoro')}${uno('attesa', c.voci.filter(FILTRI.attesa).length, T.stato.waiting, 'fermo')}${uno('previste', c.voci.filter(FILTRI.previste).length, T.stato.planned, 'previsto')}</div>`
 }
 
 /**
  * La vista «Coda». Dall'alto: «Decidi adesso» (al massimo cinque), i quattro contatori, il menu dei bot, le corsie.
- * `vista`: filtro («oggi», «decidere», «corso», «previste»), progetto (una corsia sola), chiuse (le corsie richiuse,
+ * `vista`: filtro («decidere», «corso», «attesa», «previste»), progetto (una corsia sola), chiuse (le corsie richiuse,
  * ricordate nello storage del plugin), aperte (le voci con la domanda aperta).
  */
 export function coda(q, ora, vista = {}) {
