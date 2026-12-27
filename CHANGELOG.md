@@ -1,5 +1,11 @@
 # Changelog
 
+## Regia Office 1.0.7
+
+- **Office**: the card of a bot lists all its open chats, the latest first; click one to open it. The card of any other agent lists every agent in the same room with its workspace, and a click opens its terminal, or its workspace when it is a chat. These lists replace the single open button.
+- **Office**: opening the workspace of a chat no longer shows a notice.
+- **Automations**: the latest run on top has a link to the chat of that run.
+
 ## Regia Office 1.0.6
 
 - **Queue**: the "Working now" section is gone, the page starts with what you have to decide. Who is working is in the Office. The panel no longer gets the tool an agent is using or the request it received.
