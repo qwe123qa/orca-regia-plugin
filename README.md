@@ -38,9 +38,9 @@ Also:
 
 | | |
 |---|---|
-| ![The Queue: decisions to take now with their options, and every open item grouped by bot](assets/queue-dark.webp) | ![The Office: a map with one room per project and one avatar per bot and agent, and below it the bots' cards](assets/office-dark.webp) |
+| ![The Queue: decisions to take now with their options, four counts (to decide, in progress, waiting, planned), and every open item grouped by bot](assets/queue-dark.webp) | ![The Office: a map with one room per project and one avatar per bot and agent](assets/office-dark.webp) |
 | ![The Office with four errors: three rooms on fire, with flames and smoke, and the agents in error marked in red](assets/office-fire-dark.webp) | ![The To do list: five entries, four of them linked to a bot's chat, and two completed ones](assets/todo-dark.webp) |
-| ![The Automations: the latest run, what is left today, the next run and the failures of the last 7 days, then two cards with schedule and last result](assets/automations-dark.webp) | ![The Overview in the light theme](assets/overview-light.webp) |
+| ![The Automations: the latest run with a link to its chat, what is left today, the next run and the failures of the last 7 days, then two cards with schedule and last result](assets/automations-dark.webp) | ![The Overview in the light theme](assets/overview-light.webp) |
 
 ## Privacy
 
@@ -73,4 +73,4 @@ Regia Office 是 [Orca](https://github.com/stablyai/orca) 機器人的控制室�
 - **辦公室效果**：項目完成時放煙火，同時有三個以上錯誤時起火。可在偏好設定關閉，也可按「試燒 5 秒」預覽。
 - **語言**：英文與繁體中文，預設跟隨 Orca，可在偏好設定更改。
 - **隱私**：沒有遙測，外掛本身不連網。自動化的指令、事件內容、執行輸出與錯誤原文不會進入面板、log 或通知；自動化頁的「結果」是機器人在該次聊天的最後回覆開頭，只顯示在面板。
-- **只在你要求時送出**：預設不送任何訊息。只有在佇列選了收件的機器人，再點選項時，才會把你的選擇送給它。
+- **不替你送訊息**：不會寄任何訊息給機器人，也不會替你回答項目；點選只會在 Orca 開啟對應的地方，由你自己回答。

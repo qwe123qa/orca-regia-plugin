@@ -1,5 +1,14 @@
 # Changelog
 
+## Regia Office 1.0.8
+
+- **Overview and Office**: a click on a bot opens the last conversation you had with it, not always its main chat. Chats an automation opens for its runs, group chats and chats never used do not count. The tooltip says which chat opens.
+- **Office**: a click on any other agent goes straight to its terminal, or to its workspace when it is a chat. The card under the map is gone.
+- **Office**: the "What the bots are doing" section is gone. Items are in the Queue, workers in the Overview, schedules in the Automations.
+- **Queue**: the four numbers are now to decide, in progress, waiting and planned, and together they make the open items. The number for today is gone; the deadlines on the items stay.
+- **Header**: the three decorative dots are gone.
+- **README**: new screenshots.
+
 ## Regia Office 1.0.7
 
 - **Office**: the card of a bot lists all its open chats, the latest first; click one to open it. The card of any other agent lists every agent in the same room with its workspace, and a click opens its terminal, or its workspace when it is a chat. These lists replace the single open button.
