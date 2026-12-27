@@ -2481,9 +2481,9 @@ test('the panel waits two minutes for a picture, not the 30 seconds of the defau
   assert.match(sorgente, /api\.plugin\.request\(nome, \{ timeoutMs: ATTESA_QUADRO_MS \}\)/)
 })
 
-const righeDelMenu = (html: string) => [...html.matchAll(/<li role="none"><(button|span)([^>]*? class="riga-apri"[^>]*)>(.*?)<\/\1><\/li>/gs)].map((m) => ({
-  questo: m[2].includes('aria-current="true"'), info: /data-info="([^"]*)"/.exec(m[2])![1].split('\n'), testo: m[3].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
-  apri: ((x) => x && JSON.parse(x[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&')))(/data-apri="([^"]+)"/.exec(m[2]))
+const righeDelMenu = (html: string) => [...html.matchAll(/<li role="none"><button([^>]*? class="riga-apri"[^>]*)>(.*?)<\/button><\/li>/gs)].map((m) => ({
+  info: /data-info="([^"]*)"/.exec(m[1])![1].split('\n'), testo: m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+  apri: ((x) => x && JSON.parse(x[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&')))(/data-apri="([^"]+)"/.exec(m[1]))
 }))
 /** The avatars of an agent on the map, one per cut (narrow and wide). */
 const avatarDi = (html: string, chi: string) => [...html.matchAll(/<g class="avatar [^>]*>/g)].map((m) => m[0]).filter((x) => x.includes(`data-k="av:${chi}"`))
@@ -2497,7 +2497,7 @@ test('the menu of a bot lists all its open chats, the latest first, and each row
     { id: C(1), title: 'Empty', lastActivityAt: NOW - 90 * MIN, lastAsked: null, lastSaid: null }, { id: C(2), title: '', lastActivityAt: NOW - 30 * MIN }, { id: C(3), title: 'Shut', closed: true, lastActivityAt: NOW }, { id: C(4), title: 'Oldest' }
   ]
   const q = quadroDi(cliDiUnBot({ chat, casa: [agenteGrezzo(S1, 'working', { stateStartedAt: NOW - 2 * MIN }), agenteGrezzo(C(3), 'done')] }))
-  const chi = V.chiaveAgente({ bot: true, nome: 'Uno' }, 'Bots'), cose = V.daAprire(q, NOW, chi)!, righe = righeDelMenu(V.menuAvatar({ nome: cose.nome, viste: cose.righe, resto: 0 }, NOW))
+  const chi = V.chiaveAgente({ bot: true, nome: 'Uno' }, 'Bots'), cose = V.daAprire(q, chi)!, righe = righeDelMenu(V.menuAvatar({ nome: cose.nome, viste: cose.righe, resto: 0 }, NOW))
   assert.deepEqual(righe.map((r) => r.apri.chat), [S1, S2, C(2), C(1), C(4)])
   assert.ok(righe.every((r) => r.apri.bot === B1 && r.info.at(-1) === T.hover.itsChat))
   assert.ok(righe[0].testo.endsWith('Home main chat 2 min ago') && righe[0].testo.includes('working'), righe[0].testo)
@@ -2509,40 +2509,44 @@ test('the menu of a bot lists all its open chats, the latest first, and each row
   // `bot chats` not read yet: what `worktree ps` lists.
   const g = cliDiUnBot({ casa: [agenteGrezzo(S1, 'done'), agenteGrezzo(S2, 'working')] })
   delete g.perBot[B1].chat
-  assert.deepEqual(V.daAprire(quadroDi(g), NOW, chi)!.righe.map((r: any) => r.id).sort(), [S1, S2].sort())
+  assert.deepEqual(V.daAprire(quadroDi(g), chi)!.righe.map((r: any) => r.id).sort(), [S1, S2].sort())
 })
 
-test('the menu of an agent that is not a bot lists its room, who waits on you first, and says what a click opens', async () => {
+test('an agent that is not a bot opens at once where it is, however many share its room', async () => {
   const V = await import('../panel/viste.js'), { T } = await import('../panel/testi.js')
-  const TERM = 'term_1'
+  const TERM = 'term_1', A = 'orca_session_id:' + W1, C = 'orca_session_id:' + W3
   const q = quadroDi(cliDiUnBot({ schede: [
-    progetto([agenteGrezzo(W1, 'done', { conversationName: 'Mine', stateStartedAt: NOW - 50 * MIN }), agenteGrezzo(W2, 'working', { conversationName: 'In a terminal', address: TERM, stateStartedAt: NOW - 9 * MIN })]),
-    { ...progetto([agenteGrezzo(W3, 'waiting', { conversationName: 'Other branch', stateStartedAt: NOW - 3 * MIN })]), worktreeId: 'shop::/code/cms', displayName: 'cms', path: '/code/cms' }
+    progetto([agenteGrezzo(W1, 'done', { conversationName: 'Mine' }), agenteGrezzo(W2, 'working', { conversationName: 'In a terminal', address: TERM })]),
+    { ...progetto([agenteGrezzo(W3, 'waiting', { conversationName: 'Other branch' })]), worktreeId: 'shop::/code/cms', displayName: 'cms', path: '/code/cms' }
   ] }))
-  const chi = 'orca_session_id:' + W1, cose = () => V.daAprire(q, NOW, chi)!, righeDi = () => righeDelMenu(V.menuAvatar({ nome: '', viste: cose().righe, resto: 0 }, NOW)), righe = righeDi()
-  assert.deepEqual(righe.map((r) => [r.info[0], r.info[1], r.questo]), [['Other branch', 'cms', false], ['In a terminal', 'main', false], ['Mine', 'main', true]])
-  assert.deepEqual(righe.map((r) => r.info.at(-1)), [T.hover.itsWorkspace, T.hover.itsTerminal, T.hover.itsWorkspace])
-  assert.deepEqual(righe.map((r) => r.apri), [{ percorso: '/code/cms', terminale: 'orca_session_id:' + W3 }, { percorso: '/code/shop', terminale: TERM }, { percorso: '/code/shop', terminale: chi }])
-  assert.ok(righe[1].testo.endsWith('In a terminal main 9 min ago'), righe[1].testo)
-  for (const x of avatarDi(V.ufficio(q, NOW, {}), chi)) assert.ok(x.includes('data-scegli=') && x.includes('aria-expanded="false"') && x.includes(T.hover.listRoom(3)), x)
-  // One with nothing to open among others: its row is there, and is not a button.
+  assert.equal(q.progetti.find((p: any) => p.nome === 'shop').agenti.length, 3)
+  const html = V.ufficio(q, NOW, {})
+  for (const [chi, percorso, dice] of [[A, '/code/shop', T.hover.itsWorkspace], [TERM, '/code/shop', T.hover.itsTerminal], [C, '/code/cms', T.hover.itsWorkspace]]) {
+    const suoi = avatarDi(html, chi)
+    assert.equal(suoi.length, 2)
+    for (const x of suoi) {
+      assert.deepEqual(JSON.parse(/data-apri="([^"]+)"/.exec(x)![1].replaceAll('&quot;', '"')), { percorso, terminale: chi })
+      assert.ok(!x.includes('data-scegli') && !x.includes('aria-haspopup') && x.split(dice).length === 3, x)
+    }
+  }
+  // One with nothing to open says so, whoever else is in the room.
   q.progetti.find((p: any) => p.nome === 'shop').agenti.find((a: any) => a.nome === 'Mine').cartella = ''
-  assert.deepEqual([righeDi()[2].apri, righeDi()[2].info.at(-1)], [null, T.ufficio.noTab])
+  for (const x of avatarDi(V.ufficio(q, NOW, {}), A)) assert.ok(x.includes(' data-nessuno ') && !x.includes('data-apri') && x.includes(T.ufficio.noTab), x)
 })
 
-test('the menu shows five rows, who waits on you always, and the picked agent among them; a last row shows the others', async () => {
+test('the menu shows five rows, who waits on you always; a last row shows the others', async () => {
   const V = await import('../panel/viste.js'), { T } = await import('../panel/testi.js')
   const riga = (id: string, stato = 'fermo', altro = {}) => ({ id, titolo: id, stato, quando: NOW, dove: { percorso: '/' + id }, apre: '', ...altro })
   const id = (righe: any[]) => righe.map((r) => r.id).join(''), apri = (righe: any[], tutte = false) => V.righeMenu(righe, V.ordineMenu(righe), tutte)
   const otto = [...'abcdefgh'].map((x) => riga(x))
-  // From the picture: who waits on you first, then the latest, for a bot's chats as for a room.
+  // From the picture: who waits on you first, then the latest.
   const chat = [...'12345678'].map((n) => ({ id: `44444444-0000-4000-8000-00000000000${n}`, title: n, lastActivityAt: NOW - Number(n) * MIN }))
   const q = quadroDi(cliDiUnBot({ chat, casa: [agenteGrezzo(chat[6].id, 'waiting', { stateStartedAt: NOW - 7 * MIN })] }))
-  const cose = V.daAprire(q, NOW, V.chiaveAgente({ bot: true, nome: 'Uno' }, 'Bots'))!
+  const cose = V.daAprire(q, V.chiaveAgente({ bot: true, nome: 'Uno' }, 'Bots'))!
   assert.equal(cose.righe.map((r: any) => r.titolo).join(''), '71234568')
   // A chat that is idle, with an item that asks for a decision, waits on you too.
   const conItem = { ...q, bot: q.bot.map((b: any) => (b.nome === 'Uno' ? { ...b, item: [{ stato: 'needs_you', chat: 'chat:' + chat[4].id }, { stato: 'open', chat: chat[2].id }] } : b)) }
-  assert.deepEqual(V.daAprire(conItem, NOW, V.chiaveAgente({ bot: true, nome: 'Uno' }, 'Bots'))!.righe.slice(0, 3).map((r: any) => [r.titolo, r.stato]), [['5', 'aspetta te'], ['7', 'aspetta te'], ['1', 'fermo']])
+  assert.deepEqual(V.daAprire(conItem, V.chiaveAgente({ bot: true, nome: 'Uno' }, 'Bots'))!.righe.slice(0, 3).map((r: any) => [r.titolo, r.stato]), [['5', 'aspetta te'], ['7', 'aspetta te'], ['1', 'fermo']])
   const chiuso = V.menuAvatar({ nome: cose.nome, ...apri(cose.righe) }, NOW)
   // Five rows and the last one; the number on top is still the total.
   assert.equal(righeDelMenu(chiuso).length, 5)
@@ -2550,12 +2554,9 @@ test('the menu shows five rows, who waits on you always, and the picked agent am
   const aperto = V.menuAvatar({ nome: cose.nome, ...apri(cose.righe, true) }, NOW)
   assert.equal(righeDelMenu(aperto).length, 8)
   assert.ok(!aperto.includes('data-menu-tutte') && !V.menuAvatar({ nome: '', ...apri(otto.slice(0, 5)) }, NOW).includes('data-menu-tutte'))
-  // The picked one takes the fifth place when it is older; never the place of one that waits on you.
-  assert.equal(id(apri(otto.map((r) => (r.id === 'g' ? { ...r, questo: true } : r))).viste), 'abcdg')
-  assert.equal(id(apri(otto.map((r) => (r.id === 'b' ? { ...r, questo: true } : r))).viste), 'abcde')
+  // Who waits on you is never left out, even past five.
   const sette = [...'abcdefg'].map((x) => riga(x, 'aspetta te'))
   assert.deepEqual([id(apri([...sette, riga('h')]).viste), apri([...sette, riga('h')]).resto], ['abcdefg', 1])
-  assert.equal(id(apri([...sette.slice(0, 5), riga('x'), riga('y', 'fermo', { questo: true })]).viste), 'abcdey')
   // While it is open the rows keep their places; a new one goes to the end, and one that starts waiting on you shows.
   const ordine = V.ordineMenu(otto), dopo = [riga('n'), ...otto.map((r) => (r.id === 'g' ? riga('g', 'aspetta te') : r)).reverse()]
   assert.deepEqual([id(V.righeMenu(dopo, ordine).viste), V.righeMenu(dopo, ordine).resto, id(V.righeMenu(dopo, ordine, true).viste)], ['abcdeg', 3, 'abcdefghn'])

@@ -226,8 +226,6 @@ export type Agente = {
   inOrca: boolean
   terminale: string | null
   cartella: string
-  /** Il nome del suo spazio di lavoro in Orca. Assente: la CLI non lo elenca. */
-  spazio?: string
   domanda: string
   tocca: string[]
   subAttivi: number

@@ -2090,9 +2090,6 @@ export function componi(x: Ingressi): Quadro {
     }))
   }
   // Gli agenti che ogni bot ha avviato: worker, agenti nei suoi spazi di lavoro, sub-agenti delle sue sessioni.
-  // Lo spazio di lavoro di ogni agente, col nome che ha in Orca: la scheda dell'Office lo scrive.
-  const spazi = new Map((cli?.schede ?? []).flatMap((s) => s.agenti.filter((g) => g.terminale && s.nome).map((g) => [g.terminale as string, s.nome])))
-  if (spazi.size) progetti = progetti.map((p) => ({ ...p, agenti: p.agenti.map((a) => (!a.bot && a.terminale && spazi.has(a.terminale) ? { ...a, spazio: spazi.get(a.terminale) } : a)) }))
   // `worktree ps` non dice mai «errore»: di un agente fermo la cui consegna è fallita lo dice `worker-list`, e vale anche nell'Office.
   const falliti = new Set((cli?.operai ?? []).filter((o) => o.stato === 'errore').map((o) => o.terminale))
   if (falliti.size) progetti = progetti.map((p) => ({ ...p, agenti: p.agenti.map((a) => (!a.bot && a.terminale && falliti.has(a.terminale) && (a.stato === 'finito' || a.stato === 'fermo') ? { ...a, stato: 'errore' } : a)) }))

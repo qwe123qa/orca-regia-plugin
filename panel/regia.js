@@ -846,7 +846,7 @@ document.addEventListener('focusout', () => scavalcoCambia('fuoco', ''))
 // Sta fuori dalla vista, sopra tutto: non sposta niente. Si ridisegna coi dati come il resto (`metti`), nell'ordine che aveva.
 const ancoraMenu = () => [...document.querySelectorAll('.avatar[data-k]')].find((x) => x.dataset.k === 'av:' + scelte.scelto && x.getClientRects().length)
 function disegnaMenu(quadro, ora) {
-  const cose = scelte.scelto && vista === 'ufficio' && !scelte.lista && ancoraMenu() ? V.daAprire(quadro, ora, scelte.scelto) : null
+  const cose = scelte.scelto && vista === 'ufficio' && !scelte.lista && ancoraMenu() ? V.daAprire(quadro, scelte.scelto) : null
   // L'avatar non si vede più (è uscito, un filtro, un'altra vista), o non c'è più niente da aprire: il menu se ne va con lui.
   if (!cose || !(cose.sola || cose.menu)) scelte.scelto = ''
   menu.hidden = !scelte.scelto
