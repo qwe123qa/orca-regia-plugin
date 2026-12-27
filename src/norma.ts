@@ -599,7 +599,7 @@ export function soloAutomazione(a: Grezzo): Grezzo {
 }
 
 /** Di un giro di un'automazione, solo com'è andato: non l'evento che l'ha fatto partire né quello che ha scritto l'agente. */
-export const soloCorsa = (r: Grezzo): Grezzo => ({ id: r?.id, automationId: r?.automationId, chatSessionId: r?.chatSessionId, status: r?.status, scheduledFor: r?.scheduledFor, startedAt: r?.startedAt, createdAt: r?.createdAt, ...(r?.status === 'dispatch_failed' ? { perche: r?.perche ?? percheFallita(r?.error) } : {}) })
+export const soloCorsa = (r: Grezzo): Grezzo => ({ id: r?.id, automationId: r?.automationId, chatSessionId: r?.chatSessionId, title: r?.title, status: r?.status, scheduledFor: r?.scheduledFor, startedAt: r?.startedAt, createdAt: r?.createdAt, ...(r?.status === 'dispatch_failed' ? { perche: r?.perche ?? percheFallita(r?.error) } : {}) })
 
 /**
  * Perché un giro non è partito, in una parola nostra: l'errore di Orca può ripetere l'evento o il prompt, e il suo testo non
@@ -887,21 +887,42 @@ function conversazioniDi(b: { id: string; nome: string }, chat: Grezzo[], sessio
   return fuori.sort((x, y) => (y.quando ?? 0) - (x.quando ?? 0)).slice(0, MASSIMO_CONVERSAZIONI)
 }
 
-/** Le chat aperte di un bot, tutte (vedi `Bot.elencoChat`). `chat` null: `bot chats` non si è letto. */
-function elencoChatDi(chat: Grezzo[] | null, sessioni: Grezzo[], casa: string): NonNullable<Bot['elencoChat']> {
+/** Un titolo che Orca dà a una chat aperta da un giro di un'automazione: «<nome> run <n>». */
+const DI_GIRO = / run \d+$/
+/**
+ * Le chat che un'automazione ha aperto da sé per un suo giro. Una dove gira e che c'era già non è tra queste. Il titolo basta,
+ * se è quello che Orca dà; se è cambiato, è la chat di un giro solo, di un'automazione che ogni volta ne apre una.
+ */
+function chatDiGiro(lista: Grezzo[], corse: Grezzo[] = []): (c: Grezzo) => boolean {
+  const nomi = new Set((lista ?? []).map((a) => String(a?.name ?? '')).filter(Boolean))
+  const nuove = new Set((lista ?? []).filter((a) => a?.bot && String(a.bot.runsIn ?? 'new') === 'new').map((a) => String(a.id)))
+  const giri = new Map<string, Grezzo[]>()
+  for (const r of corse ?? []) if (r?.chatSessionId) giri.set(String(r.chatSessionId), [...(giri.get(String(r.chatSessionId)) ?? []), r])
+  return (c) => {
+    if (c?.home === true) return false
+    const suoi = giri.get(String(c?.id)) ?? [], titolo = String(c?.title ?? '')
+    if (DI_GIRO.test(titolo) && (nomi.has(titolo.replace(DI_GIRO, '')) || suoi.some((r) => r.title === titolo))) return true
+    return suoi.length === 1 && nuove.has(String(suoi[0].automationId))
+  }
+}
+
+/**
+ * L'ultima conversazione di un bot (vedi `Bot.ultimaChat`), tra le sue chat aperte: quelle di `bot chats`, o, finché non si è
+ * letto (`chat` null), quelle di `worktree ps`.
+ */
+function ultimaChatDi(chat: Grezzo[] | null, sessioni: Grezzo[], diGiro: (c: Grezzo) => boolean, casa: string): Bot['ultimaChat'] {
   const vive = new Map(sessioni.map((g) => [sessioneDiAgente(g), g]))
   const righe: Grezzo[] = chat ?? [...vive].map(([id, g]) => ({ id, title: g?.conversationName || g?.activity?.title }))
-  return righe
-    .filter((c) => c?.closed !== true && ID_CHAT.test(String(c?.id ?? '')))
-    .map((c) => {
-      const g = vive.get(String(c.id))
-      return { id: String(c.id), titolo: corto(c.title, 160, casa), stato: g ? statoAgente(g.state) : 'fermo', quando: Math.max(ms(c.lastActivityAt) ?? 0, ms(g?.stateStartedAt) ?? 0) || null, ...(c.home === true ? { home: true as const } : {}) }
-    })
-    .sort((x, y) => (y.quando ?? 0) - (x.quando ?? 0))
+  const aperte = righe.filter((c) => c?.closed !== true && ID_CHAT.test(String(c?.id ?? '')))
+  const quando = (c: Grezzo): number => Math.max(ms(c.lastActivityAt) ?? 0, ms(vive.get(String(c.id))?.stateStartedAt) ?? 0)
+  // Una mai usata (né una richiesta né una risposta) non è una conversazione: la sua ora è solo quella in cui è nata.
+  const vuota = (c: Grezzo): boolean => c.lastAsked === null && c.lastSaid === null && !vive.get(String(c.id))?.prompt
+  const ultima = aperte.filter((c) => quando(c) && !vuota(c) && !chatDiGruppo(c) && !diGiro(c)).sort((x, y) => quando(y) - quando(x))[0] ?? aperte.find((c) => c.home === true)
+  return ultima && { id: String(ultima.id), titolo: corto(ultima.title, 80, casa) }
 }
 
 export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
-  const riconosci = riconosciAutomazioni(letta.automazioni, letta.corse)
+  const riconosci = riconosciAutomazioni(letta.automazioni, letta.corse), diGiro = chatDiGiro(letta.automazioni, letta.corse)
   // Le automazioni di questo computer possono scrivere anche ai bot di un server: se non si sanno, vale per tutti.
   const ignote = letta.automazioni ? letta.automazioniIgnote ?? [] : ['']
   const alBuio = (posto: string): boolean => ignote.includes('') || ignote.includes(posto)
@@ -1048,7 +1069,7 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
       return u?.from === 'person' && u.text && riconosci(u.text, c.title, u, c.id) === undefined ? u.text : ''
     }
     const chatHome = chat.find((c) => c?.home === true && c.id)
-    const elencoChat = elencoChatDi(Array.isArray(dati.chat?.chats) ? chat : null, grezzeSue, casa)
+    const ultimaChat = ultimaChatDi(Array.isArray(dati.chat?.chats) ? chat : null, grezzeSue, diGiro, casa)
     // Le chat di gruppo in cui sta: il titolo è quello del gruppo, uguale per i suoi membri.
     const gruppi = [...new Set(chat.filter((c) => chatDiGruppo(c) && c.closed !== true).map((c) => rigaPulita(c.title, 40)).filter(Boolean))].slice(0, 8)
     return {
@@ -1067,7 +1088,7 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
       ...(chatHome ? { chatHome: { id: String(chatHome.id), vuota: chatHome.lastAsked === null && chatHome.lastSaid === null, ultima: ms(chatHome.lastActivityAt), ...(typeof dati.chatAlle === 'number' ? { letta: dati.chatAlle } : {}) } } : {}),
       ...(casaBot?.percorso ? { casaPercorso: casaBot.percorso } : {}),
       ...(Array.isArray(dati.chat?.chats) ? { chatAperte: [...new Set([...chat.filter((c) => c?.closed !== true).map((c) => String(c?.id ?? '')), ...grezzeSue.map(sessioneDiAgente)])].filter((id) => ID_CHAT.test(id)) } : {}),
-      ...(elencoChat.length ? { elencoChat } : {}),
+      ...(ultimaChat ? { ultimaChat } : {}),
       ...(esiti ? { esiti } : {}),
       ...(gruppi.length ? { gruppi } : {}),
       chat: chat.slice(0, 1).map((c) => ({
@@ -1097,12 +1118,6 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
     return undefined
   }
   const padrone = new Map<Grezzo, string>()
-  /** La chat di un bot da cui viene un agente, risalendo di worker in worker. */
-  const chatMadre = (sessione: string): string => {
-    let s = sessione
-    for (let i = 0; s && i < 8 && !botDiSessione.has(s); i++) s = genitore.get(s) ?? ''
-    return botDiSessione.has(s) ? s : ''
-  }
   for (const w of grezza.schede ?? []) {
     for (const g of w?.agents ?? []) {
       const b = padroneDi(sessioneDelRiquadro(g?.parentPaneKey))
@@ -1137,33 +1152,6 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
       const agenti = s.agenti.filter((_, j) => padrone.get(grezzi[j]) === b.id)
       return agenti.length ? [{ ...s, agenti }] : []
     })
-  })
-  // La chat che si apre premendo il bot. Gli id vengono da `bot item list` (la chat dell'item) e da `worktree ps` (la sessione
-  // dell'agente nella casa del bot, o quella da cui è partito un suo worker): gli stessi che vuole `bot chats open`.
-  const falliti = new Set(normaOperai(grezza.operai).filter((o) => o.stato === 'errore').map((o) => o.terminale))
-  bot.forEach((b, k) => {
-    const casaBot = schede.findIndex((s) => regole[k].diQui(s) && s.progetto === 'Bots' && (s.bot === b.nome || s.nome === b.nome))
-    const sue = casaBot < 0 ? [] : schede[casaBot].agenti.map((a, j) => ({ a, chat: sessioneDiAgente(agentiGrezzi(casaBot)[j]) })).filter((x) => !x.a.worker)
-    const buone = (lista: { chat?: string; da: number | null }[]) => lista.filter((x): x is { chat: string; da: number | null } => ID_CHAT.test(x.chat ?? ''))
-    const aspetta = buone([
-      ...b.item.filter((i) => i.stato === 'needs_you').map((i) => ({ chat: i.chat, da: i.ultimaAttivita ?? i.nato })),
-      ...sue.filter((x) => x.a.stato === 'aspetta te').map((x) => ({ chat: x.chat, da: x.a.da }))
-    ]).sort((x, y) => (x.da ?? Number.MAX_VALUE) - (y.da ?? Number.MAX_VALUE))[0]
-    const recenti = (lista: { chat: string; da: number | null }[]) => lista.sort((x, y) => (y.da ?? 0) - (x.da ?? 0))[0]
-    // La chat del bot che ha avviato uno dei suoi worker (`quali`), dal più recente.
-    const madreDi = (quali: (a: Scheda['agenti'][number]) => boolean) =>
-      recenti(buone(schede.flatMap((s, i) => s.agenti.flatMap((a, j) => {
-        const g = agentiGrezzi(i)[j]
-        return quali(a) && padrone.get(g) === b.id ? [{ chat: chatMadre(sessioneDelRiquadro(g?.parentPaneKey)), da: a.da }] : []
-      }))))
-    const guasta = madreDi((a) => a.stato === 'errore' || (a.terminale !== null && falliti.has(a.terminale)))
-    // Lavora una sua chat; se no, quella che ha avviato un worker che lavora; se no, quella dell'item di cui si aspetta la consegna.
-    const lavora =
-      recenti(buone(sue.filter((x) => x.a.stato === 'al lavoro').map((x) => ({ chat: x.chat, da: x.a.da })))) ??
-      madreDi((a) => a.stato === 'al lavoro') ??
-      recenti(buone(b.item.filter((i) => i.consegne.some((c) => c.stato === 'working')).map((i) => ({ chat: i.chat, da: i.ultimaAttivita }))))
-    const scelta = aspetta ?? guasta ?? lavora
-    if (scelta) b.apre = { chat: scelta.chat, perche: aspetta ? 'aspetta' : guasta ? 'errore' : 'lavora' }
   })
   const nomeDelBot = new Map(bot.map((b) => [b.id, b.nome]))
   const titoloSessione = new Map((grezza.schede ?? []).flatMap((w) => w?.agents ?? []).map((g: Grezzo) => [sessioneDiAgente(g), String(g?.taskTitle || g?.conversationName || '')]))

@@ -189,8 +189,14 @@ export const chatDi = (b, chat = '') => {
   if (percorso) return { percorso, terminale: null, ...suo, ...sua }
   return suo.bot || sua.chat ? { percorso: null, terminale: null, ...suo, ...sua } : null
 }
-/** La chat da aprire per un bot: quella che aspetta chi usa il pannello da più tempo, se no quella che sta lavorando (le sceglie il worker: `b.apre`), se no la Home. */
-export const chatDaAprire = (b) => chatDi(b, b?.apre?.chat)
+/** Dove porta un clic su un bot, ovunque stia (diagramma, Office, «open chat» della scheda): la sua ultima conversazione (`b.ultimaChat`), o la Home. */
+export const chatDaAprire = (b) => chatDi(b, b?.ultimaChat?.id)
+const titoloUltima = (b) => b.ultimaChat.titolo || T.contesto.untitled
+/** Cosa apre quel clic, in parole, col titolo della chat. Vuoto: niente. */
+export const diceClicBot = (b) => {
+  const dove = chatDaAprire(b)
+  return !dove ? '' : b.ultimaChat ? T.hover.opens(titoloUltima(b)) : dove.chat ? T.hover.itsChat : T.hover.itsWorkspace
+}
 /** Dove porta un clic su un agente: la chat del suo bot `b`. La casa di un bot senza una sessione aperta vale solo per un agente che non ha un terminale suo. */
 export const versoAgente = (a, b) => (b && (b.sessione || !a.terminale) && chatDi(b)) || { percorso: a.cartella, terminale: a.terminale, ...(a.server ? { server: a.server } : {}) }
 
@@ -777,6 +783,7 @@ export function flusso(q, ora) {
       sua: suaDi(b),
       emoji: b.emoji ?? null,
       chat: chatDaAprire(b),
+      clic: diceClicBot(b),
       server: b.server ? b.server.nome : '',
       ctx: CTX.diBot(q, b),
       previsto: false,
@@ -1139,7 +1146,7 @@ function disegno(f, W, vista = {}) {
   const [xt, wt] = m.tu, [xh, wh] = m.lead, [xu, wu] = m.uff
   const yTu = Y.tu + A.tu / 2, yLead = Y.lead - A.lead / 2, yLeadGiu = Y.lead + A.lead / 2
   const chatLead = o ? (o.snodo ? azVai('coda') : azApri(o.chat, 'bot:' + o.nome)) : ''
-  const clicChat = (b) => (b.snodo ? T.hover.queueView : T.hover.botChat(b.nome, b.chat))
+  const clicChat = (b) => (b.snodo ? T.hover.queueView : b.clic || T.hover.botCard(b.nome))
   const codaDice = o ? [T.hover.toYou(o.nome), T.hover.tasksWaitingAnswer(plurale(o.aspettano, ...T.n.taskIs)), T.hover.inQueueOverall(o.inCoda), T.hover.queueView] : []
   const u = f.ufficio
   if (diretto) {
@@ -1516,7 +1523,7 @@ function albero(f, largo, vista = {}) {
         const breve = l.w < 96 ? nd.stato[1].replace(T.stato.workersBusy, l.w < 80 ? T.stato.working : T.stato.workersBusy).replace(T.stato.waitingOnYou, T.stato.forYou) : nd.stato[1]
         const chat = nd.finto ? '' : azApri(nd.chat, 'bot:' + nd.nome)
         const riporta = nd.finto ? '' : nd.sopra === null ? G.treeNoLevel : !a.conGerarchia ? '' : nd.sopra.length ? G.treeReportsTo(nd.sopra.join(', ')) : G.treeReportsToYou
-        nodi.push({ bot: nd.id || '', x: nd.x, y, w: l.w, h: A.bot, k: nd.stato[0], ico: nd.ico, foto: nd.foto, sua: nd.sua, emoji: nd.emoji, ctx: nd.ctx || null, server: nd.server || '', id, nome: nd.nome, righe: [breve], classe: nd.finto ? 'snodo-team' : l.riga.senza ? 'previsto' : '', azione: chat, figli: figliDi(nd), ora: f.ora, dice: [nd.finto ? G.treeTeam(nd.nome, nd.stato[1]) : T.hover.botKind(nd.nome, false), nd.finto ? '' : nd.livello ? G.treeLevel(nd.livello, b.t.nome) : b.t.nome, riporta, nd.finto ? '' : dueStati(nd.stato), nd.server ? T.server.livesOn(nd.server) : '', nd.finto ? '' : T.hover.botChat(nd.nome, nd.chat)] })
+        nodi.push({ bot: nd.id || '', x: nd.x, y, w: l.w, h: A.bot, k: nd.stato[0], ico: nd.ico, foto: nd.foto, sua: nd.sua, emoji: nd.emoji, ctx: nd.ctx || null, server: nd.server || '', id, nome: nd.nome, righe: [breve], classe: nd.finto ? 'snodo-team' : l.riga.senza ? 'previsto' : '', azione: chat, figli: figliDi(nd), ora: f.ora, dice: [nd.finto ? G.treeTeam(nd.nome, nd.stato[1]) : T.hover.botKind(nd.nome, false), nd.finto ? '' : nd.livello ? G.treeLevel(nd.livello, b.t.nome) : b.t.nome, riporta, nd.finto ? '' : dueStati(nd.stato), nd.server ? T.server.livesOn(nd.server) : '', nd.finto ? '' : nd.clic || T.hover.botCard(nd.nome)] })
       }
     }
   }
@@ -1882,7 +1889,7 @@ function tabellaBot(b, ora, q, vista) {
   if (!schedaAperta(b, vista)) return botInBreve(b, ora, q)
   const [k, testo, lavora, errori] = statoBot(b)
   const prove = inSandbox(q).perBot.get(b.id)
-  const testa = `<div class="bot-testa">${ritratto({ nome: b.nome, ico: chiaveIcona(b), bot: true, foto: b.foto, sua: suaDi(b), emoji: b.emoji ?? null, sbx: prove })}<div class="bot-chi"><div class="bot-riga"><span class="bot-nome taglia">${suServer(b)}${e(nomeBreve(b))}</span>${lavora || errori ? `<span class="stati">${lavora ? `<span class="stato lavoro">${segno('lavoro')}${e(lavora)}</span>` : ''}${errori ? `<span class="stato errore">${segno('errore')}${e(errori)}</span>` : ''}<span class="stato ${k}">${segno(k)}${e(testo)}</span></span>` : `<span class="stato ${k}">${segno(k)}${e(testo)}</span>`}${vecchioSu(b)}</div><p class="bot-cosa">${e(b.specialita)}</p>${suCosaBot(b, sessioneDi(q, b.nome), q)}${tastiSandbox(prove, 'bot:' + b.id)}${chatDi(b) ? `<button type="button" class="collega chat"${azApri(chatDaAprire(b))}>${T.bot.openChat}</button>` : ''}</div></div>`
+  const testa = `<div class="bot-testa">${ritratto({ nome: b.nome, ico: chiaveIcona(b), bot: true, foto: b.foto, sua: suaDi(b), emoji: b.emoji ?? null, sbx: prove })}<div class="bot-chi"><div class="bot-riga"><span class="bot-nome taglia">${suServer(b)}${e(nomeBreve(b))}</span>${lavora || errori ? `<span class="stati">${lavora ? `<span class="stato lavoro">${segno('lavoro')}${e(lavora)}</span>` : ''}${errori ? `<span class="stato errore">${segno('errore')}${e(errori)}</span>` : ''}<span class="stato ${k}">${segno(k)}${e(testo)}</span></span>` : `<span class="stato ${k}">${segno(k)}${e(testo)}</span>`}${vecchioSu(b)}</div><p class="bot-cosa">${e(b.specialita)}</p>${suCosaBot(b, sessioneDi(q, b.nome), q)}${tastiSandbox(prove, 'bot:' + b.id)}${chatDi(b) ? `<button type="button" class="collega chat"${azApri(chatDaAprire(b))} title="${e(diceClicBot(b))}"${b.ultimaChat ? ` aria-label="${e(T.bot.openChatNamed(titoloUltima(b)))}"` : ''}>${T.bot.openChat}</button>` : ''}</div></div>`
   // La scheda personaggio: la sessione del bot come la vede il Motore (la sua casa è ~/.orca/bots/<nome>).
   const s = sessioneDi(q, b.nome)
   // Lo stato della sessione: quello del file di stato, se è fresco; altrimenti quello che dice Orca del bot.
@@ -2107,7 +2114,7 @@ function scrivania(a, ora, n = 0, fotoBot = new Map(), q = null, prove = null) {
 /**
  * L'Office. Di solito è la mappa dall'alto (una stanza per progetto, un avatar per agente); con
  * `vista.lista` torna l'elenco di schede di prima, con tutte le statistiche. I filtri per stato
- * valgono per tutte e due. `vista.scelto`: l'avatar col menu aperto (`menuAvatar`).
+ * valgono per tutte e due.
  * `vista.espressioni` (false: spente): vedi espressioni.js; spegne anche i fuochi di `vista.feste` (gli item appena
  * finiti) e le fiamme (effetti.js).
  * Sotto, in tutti e due i modi, le schede dei bot.
@@ -2188,7 +2195,7 @@ function stanzeUfficio(q, ora, vista) {
     stanze.splice(stanze.filter(stanzaBot).length, 0, { nome: T.sandbox.room, recinto: true, schede: 0, agenti: dentro, vive: sbx.vive, finite: sbx.finite.slice(0, 2) })
   }
   if (!stanze.length) return `${filtri}${modo}<p class="niente">${q.fonti.cli.ok ? T.ufficio.noAgents : T.ufficio.noCli}</p>${vuoteHtml}`
-  const dati = { q, ora, fotoBot, entrati: vista.entrati || [], passati: vista.passati || [], scelto: vista.scelto || '', larghezza: vista.larghezza || 0, prova: vista.prova || '', fuoco: conEsp && contaErrori(q) >= ERRORI_FUOCO, provaFuoco: conEsp && Boolean(vista.provaFuoco), feste: conEsp ? vista.feste || [] : [] }
+  const dati = { q, ora, fotoBot, entrati: vista.entrati || [], passati: vista.passati || [], larghezza: vista.larghezza || 0, prova: vista.prova || '', fuoco: conEsp && contaErrori(q) >= ERRORI_FUOCO, provaFuoco: conEsp && Boolean(vista.provaFuoco), feste: conEsp ? vista.feste || [] : [] }
   return `${filtri}${modo}
     <figure class="mappa">${mappa(stanze, false, dati)}${mappa(stanze, true, dati)}</figure>
     <div class="legenda mappa-legenda">
@@ -2347,8 +2354,8 @@ function avatar(p, stanza, id, dati) {
   if (esp) dice.splice(4, 0, esp)
   const presa = `<rect class="presa" x="${x - 3}" y="${y - (p.seduto ? 15 : 2)}" width="${s + 6}" height="${s + (p.seduto ? 28 : 4)}"/>`
   const lucch = pv ? `<g class="lucch-m${bloccati ? ' blk' : ''}" data-prova="${e(pv.id)}"><rect x="${x + s - 6}" y="${y + s - 7}" width="12" height="12"/>${lucchetto(` x="${x + s - 4}" y="${y + s - 5}" width="8" height="8"`)}<rect class="lampo-b" data-blocchi="${e(pv.id)}" x="${x + s - 6}" y="${y + s - 7}" width="12" height="12"/></g>` : ''
-  const cosaApre = a.ospite ? ` data-prova="${e(pv.id)}"${premibile('av:' + a.chiave, T.sandbox.guestAria(a.nome))}` : `${cose?.sola ? azApri(cose.sola.dove) : cose?.menu ? ` data-scegli="${e(a.chiave)}" aria-haspopup="menu" aria-expanded="${dati.scelto === a.chiave}"` : ' data-nessuno'}${premibile('av:' + a.chiave, T.ufficio.avatarAria(a.nome, tipo, `${ins ? T.stato.both(ins.lavora, ins.aspetta) : dici(a.stato)}${esp ? `, ${esp}` : ''}`, stanza.nome) + (clic ? `. ${clic}` : ''))}`
-  return `<g class="avatar c-${k}${viva ? ' viva' : ' quieta'}${ins ? ' anche-lavoro' : ''}${a.statoVecchio ? ' stato-vecchio' : ''}${a.esp ? ` ${a.esp.k}` : ''}${mossa}${dati.scelto === a.chiave ? ' scelto' : ''}"${a.esce ? ' aria-hidden="true"' : cosaApre}${info(dice)}>${tavolo}<rect class="sfondo" x="${x}" y="${y}" width="${s}" height="${s}"/>${faccia}<rect class="anello" x="${x}" y="${y}" width="${s}" height="${s}"/>${metro}${altrove}${nuvola}${sub}${nome}${presa}${lucch}</g>`
+  const cosaApre = a.ospite ? ` data-prova="${e(pv.id)}"${premibile('av:' + a.chiave, T.sandbox.guestAria(a.nome))}` : `${cose?.dove ? azApri(cose.dove) : ' data-nessuno'}${premibile('av:' + a.chiave, T.ufficio.avatarAria(a.nome, tipo, `${ins ? T.stato.both(ins.lavora, ins.aspetta) : dici(a.stato)}${esp ? `, ${esp}` : ''}`, stanza.nome) + (clic ? `. ${clic}` : ''))}`
+  return `<g class="avatar c-${k}${viva ? ' viva' : ' quieta'}${ins ? ' anche-lavoro' : ''}${a.statoVecchio ? ' stato-vecchio' : ''}${a.esp ? ` ${a.esp.k}` : ''}${mossa}"${a.esce ? ' aria-hidden="true"' : cosaApre}${info(dice)}>${tavolo}<rect class="sfondo" x="${x}" y="${y}" width="${s}" height="${s}"/>${faccia}<rect class="anello" x="${x}" y="${y}" width="${s}" height="${s}"/>${metro}${altrove}${nuvola}${sub}${nome}${presa}${lucch}</g>`
 }
 
 /**
@@ -2425,59 +2432,19 @@ function mappa(stanze, largo, tutto) {
 }
 
 // ---------- quello che si apre da un avatar ----------
-/** Le chat aperte di un bot (`elencoChat`). Se non se ne sa nessuna, la sua Home, o la sua casa. */
-function chatDelBot(a, bot) {
-  const note = bot?.elencoChat || [], nuda = (id) => String(id ?? '').replace(/^chat:/, '')
-  // Aspetta te anche la chat di un item che chiede una decisione, benché lei sia ferma.
-  const chiedono = new Set((bot?.item || []).filter((i) => i.stato === 'needs_you' && i.chat).map((i) => nuda(i.chat)))
-  if (note.length) return note.map((c) => ({ id: c.id, titolo: c.titolo || T.contesto.untitled, stato: chiedono.has(nuda(c.id)) ? 'aspetta te' : c.stato, quando: c.quando, segna: c.home ? T.ufficio.mainChat : '', dove: chatDi(bot, c.id), apre: T.hover.itsChat }))
-  const dove = versoAgente(a, bot)
-  return [{ id: 'casa', titolo: a.nome, stato: a.stato, quando: a.da, dove, apre: dove.chat ? T.hover.itsChat : T.hover.itsWorkspace }]
-}
-
 /**
- * Cosa si apre dall'avatar con quella chiave. `sola`: una cosa sola, e il clic la apre: per chi non è un bot è lui, il suo terminale
- * o, se è una chat, il suo spazio di lavoro. `menu`: un bot con più chat, e il clic le elenca accanto all'avatar (`righe`: prima
- * chi aspetta te, poi dalla più recente). Nessuna delle due: niente si apre. `dice`: cosa fa il clic, in parole. Null: quell'avatar
- * non c'è più.
+ * Cosa apre un clic sull'avatar con quella chiave. `dove`: di un bot la sua ultima conversazione, di un altro agente il suo terminale
+ * o, se è una chat, il suo spazio di lavoro; null: niente. `dice`: lo stesso, in parole. Null: quell'avatar non c'è più.
  */
 export function daAprire(q, chi) {
   const a = q.progetti.flatMap((p) => p.agenti.filter((x) => chiaveAgente(x, p.nome) === chi))[0]
   if (!a) return null
-  const aspetta = (r) => Number(r.stato === 'aspetta te')
-  const righe = a.bot
-    ? chatDelBot(a, q.bot.find((b) => b.nome.toLowerCase() === a.nome.toLowerCase())).sort((x, y) => aspetta(y) - aspetta(x) || (y.quando ?? 0) - (x.quando ?? 0))
-    // Di una chat Orca apre solo lo spazio di lavoro: senza una cartella non c'è dove andare.
-    : [{ dove: inChat(a) && !a.cartella ? null : versoAgente(a, null), apre: a.terminale && !inChat(a) ? T.hover.itsTerminal : T.hover.itsWorkspace }]
-  const menu = righe.length > 1, sola = !menu && siApre(righe[0].dove) ? righe[0] : null
-  return { nome: `${a.nome} · ${T.ufficio.openChats}`, righe, sola, menu, dice: menu ? T.hover.listChats(righe.length) : sola ? sola.apre : T.ufficio.noTab }
+  const bot = a.bot && q.bot.find((b) => b.nome.toLowerCase() === a.nome.toLowerCase()), suo = bot && chatDaAprire(bot)
+  if (suo) return { dove: suo, dice: diceClicBot(bot) }
+  // Di una chat Orca apre solo lo spazio di lavoro: senza una cartella non c'è dove andare.
+  const dove = inChat(a) && !a.cartella ? null : versoAgente(a, null)
+  return siApre(dove) ? { dove, dice: a.terminale && !inChat(a) ? T.hover.itsTerminal : T.hover.itsWorkspace } : { dove: null, dice: T.ufficio.noTab }
 }
-
-/** Quante righe mostra il menu finché non si chiedono tutte. Chi aspetta te c'è sempre, anche oltre. */
-const RIGHE_MENU = 5
-/** L'ordine di un menu che si apre: `primi`, gli id delle righe in vista, e `poi`, gli altri. */
-export function ordineMenu(righe) {
-  const primi = righe.filter((r, i) => i < RIGHE_MENU || r.stato === 'aspetta te')
-  return { primi: primi.map((r) => r.id), poi: righe.filter((r) => !primi.includes(r)).map((r) => r.id) }
-}
-/**
- * Le righe di un menu aperto, nell'ordine di quando si è aperto: sotto il mouse non si scambiano, e le nuove vanno in fondo.
- * `resto`: quante non si vedono. Con `tutte` si vedono tutte; una che intanto aspetta te si vede comunque.
- */
-export function righeMenu(righe, { primi, poi }, tutte = false) {
-  const ordine = [...primi, ...poi], posto = (r) => (ordine.includes(r.id) ? ordine.indexOf(r.id) : ordine.length)
-  const inFila = [...righe].sort((x, y) => posto(x) - posto(y))
-  const viste = tutte ? inFila : inFila.filter((r) => primi.includes(r.id) || r.stato === 'aspetta te')
-  return { viste, resto: inFila.length - viste.length }
-}
-
-/** Il menu accanto a un avatar: ogni riga si preme tutta. Il fumetto porta il titolo intero e dice cosa apre il clic. */
-export const menuAvatar = ({ nome, viste, resto }, ora) => `<p class="menu-t taglia"><b>${e(nome)}</b> <span class="num">${viste.length + resto}</span></p>
-    <ul role="menu" aria-label="${e(nome)}" data-scorre="menu">${viste.map((r) => {
-      const k = chiave(r.stato), quando = fa(r.quando, ora)
-      const dentro = `${segno(k)}<span class="suono">${e(dici(r.stato))}</span><span class="titolo-a taglia">${e(r.titolo)}</span>${r.segna ? `<span class="segna">${r.segna}</span>` : ''}<span class="q">${quando}</span>`
-      return `<li role="none"><button type="button" role="menuitem" class="riga-apri" data-k="apri:${e(r.id)}"${azApri(r.dove)}${info(r.titolo, `${dici(r.stato)}${quando ? ` · ${quando}` : ''}`, r.apre)}>${dentro}</button></li>`
-    }).join('')}${resto ? `<li role="none"><button type="button" role="menuitem" class="riga-apri altre-righe" data-k="menu:tutte" data-menu-tutte>${T.ufficio.showRest(resto)}</button></li>` : ''}</ul>`
 
 // ---------- la vista chiesta da un comando di Orca ----------
 /** Le viste che un comando può aprire. */

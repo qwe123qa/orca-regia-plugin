@@ -108,11 +108,6 @@ export type Bot = {
   sessione: { stato: string; da: number | null; percorso: string; terminale: string | null } | null
   /** Una sua chat, qualunque, sta rispondendo adesso, e da quando: `sessione` può essere un'altra, che aspetta una risposta. Assente: nessuna. */
   risponde?: { da: number | null }
-  /**
-   * La chat da aprire premendo il bot: quella che aspetta chi usa il pannello da più tempo (un suo item, o la chat stessa),
-   * se no quella che ha avviato un worker finito in errore, se no quella in cui sta lavorando. Assente: nessuna, e si apre la Home.
-   */
-  apre?: { chat: string; perche: 'aspetta' | 'errore' | 'lavora' }
   /** Quanti errori: gli agenti che ha avviato e le sue sessioni finiti in errore. Assente: nessuno. */
   errori?: number
   /**
@@ -126,10 +121,10 @@ export type Bot = {
   /** Gli id di tutte le sue chat aperte: una che non c'è è chiusa. Assente: non si sono lette. */
   chatAperte?: string[]
   /**
-   * Le sue chat aperte, tutte, dalla più recente, per la scheda dell'Office: quelle di `bot chats` (che le chiuse non le dà), con lo
-   * stato di `worktree ps` (una che lì non c'è è ferma). Finché `bot chats` non si è letto, solo quelle di `worktree ps`.
+   * L'ultima conversazione avuta con lui, che un clic sul bot apre: tra le sue chat aperte quella mossa per ultima, senza contare
+   * quelle mai usate, quelle che un'automazione apre per ogni suo giro e i suoi posti nelle chat di gruppo; se non ce n'è, la Home. Assente: non si sa.
    */
-  elencoChat?: { id: string; titolo: string; stato: string; quando: number | null; home?: true }[]
+  ultimaChat?: { id: string; titolo: string }
   /**
    * Com'è finito ogni suo item che non è tra gli aperti (`bot item list --all`, gli ultimi 50): lo stato come lo dà Orca
    * (`done`, `canceled`; un altro: la lettura è di prima che si chiudesse) e quando. Niente titoli. Assente: non si sono letti.
