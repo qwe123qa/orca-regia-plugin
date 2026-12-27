@@ -768,6 +768,7 @@ html.light .scoppio .brilla b { background: var(--c); }
 .riga-apri .q { font-size: 10.5px; color: var(--tenue); }
 .riga-apri[aria-current] { box-shadow: inset 2px 0 var(--menta); }
 .riga-apri[aria-current] .titolo-a { font-weight: 700; }
+.altre-righe { padding-left: 24px; color: var(--menta); border-top: 1px dashed var(--riga); }
 button.riga-apri:hover, button.riga-apri:focus-visible { background: var(--pan2); }
 button.riga-apri:focus-visible { outline-offset: -2px; }
 

@@ -2425,18 +2425,20 @@ function mappa(stanze, largo, tutto) {
 }
 
 // ---------- quello che si apre da un avatar ----------
-/** Le chat aperte di un bot, dalla più recente (`elencoChat`). Se non se ne sa nessuna, la sua Home, o la sua casa. */
+/** Le chat aperte di un bot (`elencoChat`). Se non se ne sa nessuna, la sua Home, o la sua casa. */
 function chatDelBot(a, bot) {
-  const note = bot?.elencoChat || []
-  if (note.length) return note.map((c) => ({ id: c.id, titolo: c.titolo || T.contesto.untitled, stato: c.stato, quando: c.quando, segna: c.home ? T.ufficio.mainChat : '', dove: chatDi(bot, c.id), apre: T.hover.itsChat }))
+  const note = bot?.elencoChat || [], nuda = (id) => String(id ?? '').replace(/^chat:/, '')
+  // Aspetta te anche la chat di un item che chiede una decisione, benché lei sia ferma.
+  const chiedono = new Set((bot?.item || []).filter((i) => i.stato === 'needs_you' && i.chat).map((i) => nuda(i.chat)))
+  if (note.length) return note.map((c) => ({ id: c.id, titolo: c.titolo || T.contesto.untitled, stato: chiedono.has(nuda(c.id)) ? 'aspetta te' : c.stato, quando: c.quando, segna: c.home ? T.ufficio.mainChat : '', dove: chatDi(bot, c.id), apre: T.hover.itsChat }))
   const dove = versoAgente(a, bot)
   return [{ id: 'casa', titolo: a.nome, stato: a.stato, quando: a.da, dove, apre: dove.chat ? T.hover.itsChat : T.hover.itsWorkspace }]
 }
 
-/** Chi non è un bot sta con gli altri della sua stanza che non lo sono: prima lui, segnato, poi dal più recente. */
+/** Chi non è un bot sta con gli altri della sua stanza che non lo sono; lui è segnato (`questo`). */
 function compagni(a, stanza, ora) {
   const da = (x) => x.da ?? (typeof x.daSecondi === 'number' ? ora - x.daSecondi * 1000 : null)
-  const righe = stanza.agenti.filter((x) => !x.bot).map((x) => {
+  return stanza.agenti.filter((x) => !x.bot).map((x) => {
     const chat = inChat(x)
     return {
       id: chiaveAgente(x, stanza.nome), titolo: x.nome, dentro: x.spazio || String(x.cartella || '').split(/[\\/]/).pop(), stato: x.stato, quando: da(x), questo: x === a,
@@ -2445,11 +2447,11 @@ function compagni(a, stanza, ora) {
       apre: x.terminale && !chat ? T.hover.itsTerminal : T.hover.itsWorkspace
     }
   })
-  return righe.sort((x, y) => y.questo - x.questo || (y.quando ?? 0) - (x.quando ?? 0))
 }
 
 /**
- * Cosa si apre dall'avatar con quella chiave: `righe`, le sue chat se è un bot, se no gli agenti della sua stanza. `sola`: ce
+ * Cosa si apre dall'avatar con quella chiave: `righe`, le sue chat se è un bot, se no gli agenti della sua stanza; prima chi
+ * aspetta te, poi dal più recente. `sola`: ce
  * n'è una e basta, e il clic la apre; `menu`: più d'una, e il clic le elenca accanto all'avatar; nessuna delle due: niente si
  * apre. `dice`: cosa fa il clic, in parole. Null: quell'avatar non c'è più.
  */
@@ -2457,27 +2459,41 @@ export function daAprire(q, ora, chi) {
   for (const p of q.progetti) {
     const a = p.agenti.find((x) => chiaveAgente(x, p.nome) === chi)
     if (!a) continue
-    const righe = a.bot ? chatDelBot(a, q.bot.find((b) => b.nome.toLowerCase() === a.nome.toLowerCase())) : compagni(a, p, ora)
+    const aspetta = (r) => Number(r.stato === 'aspetta te')
+    const righe = (a.bot ? chatDelBot(a, q.bot.find((b) => b.nome.toLowerCase() === a.nome.toLowerCase())) : compagni(a, p, ora)).sort((x, y) => aspetta(y) - aspetta(x) || (y.quando ?? 0) - (x.quando ?? 0))
     const si = righe.some((r) => siApre(r.dove)), sola = si && righe.length === 1 ? righe[0] : null, menu = si && righe.length > 1
     return { nome: `${a.nome} · ${a.bot ? T.ufficio.openChats : T.ufficio.inThisRoom}`, righe, sola, menu, dice: sola ? sola.apre : menu ? (a.bot ? T.hover.listChats : T.hover.listRoom)(righe.length) : T.ufficio.noTab }
   }
   return null
 }
 
-/** Le righe nell'ordine di quando il menu si è aperto (`ordine`, gli id): sotto il mouse non si scambiano. Le nuove in fondo. */
-export const tieniOrdine = (righe, ordine) => {
-  const posto = (r) => (ordine.includes(r.id) ? ordine.indexOf(r.id) : ordine.length)
-  return [...righe].sort((x, y) => posto(x) - posto(y))
+/** Quante righe mostra il menu finché non si chiedono tutte. Chi aspetta te c'è sempre, anche oltre. */
+const RIGHE_MENU = 5
+/** L'ordine di un menu che si apre: `primi`, gli id delle righe in vista, e `poi`, gli altri. Tra i primi c'è sempre l'avatar premuto. */
+export function ordineMenu(righe) {
+  const primi = righe.filter((r, i) => i < RIGHE_MENU || r.stato === 'aspetta te'), questo = righe.find((r) => r.questo)
+  if (questo && !primi.includes(questo)) primi.splice(primi.at(-1).stato === 'aspetta te' ? primi.length : -1, 1, questo)
+  return { primi: primi.map((r) => r.id), poi: righe.filter((r) => !primi.includes(r)).map((r) => r.id) }
+}
+/**
+ * Le righe di un menu aperto, nell'ordine di quando si è aperto: sotto il mouse non si scambiano, e le nuove vanno in fondo.
+ * `resto`: quante non si vedono. Con `tutte` si vedono tutte; una che intanto aspetta te si vede comunque.
+ */
+export function righeMenu(righe, { primi, poi }, tutte = false) {
+  const ordine = [...primi, ...poi], posto = (r) => (ordine.includes(r.id) ? ordine.indexOf(r.id) : ordine.length)
+  const inFila = [...righe].sort((x, y) => posto(x) - posto(y))
+  const viste = tutte ? inFila : inFila.filter((r) => primi.includes(r.id) || r.stato === 'aspetta te')
+  return { viste, resto: inFila.length - viste.length }
 }
 
 /** Il menu accanto a un avatar: ogni riga si preme tutta. Il fumetto porta il titolo intero e dice cosa apre il clic. */
-export const menuAvatar = ({ nome, righe }, ora) => `<p class="menu-t taglia"><b>${e(nome)}</b> <span class="num">${righe.length}</span></p>
-    <ul role="menu" aria-label="${e(nome)}" data-scorre="menu">${righe.map((r) => {
+export const menuAvatar = ({ nome, viste, resto }, ora) => `<p class="menu-t taglia"><b>${e(nome)}</b> <span class="num">${viste.length + resto}</span></p>
+    <ul role="menu" aria-label="${e(nome)}" data-scorre="menu">${viste.map((r) => {
       const k = chiave(r.stato), quando = fa(r.quando, ora), va = siApre(r.dove)
       const dentro = `${segno(k)}<span class="suono">${e(dici(r.stato))}</span><span class="titolo-a taglia">${e(r.titolo)}</span>${r.segna ? `<span class="segna">${r.segna}</span>` : ''}${r.dentro ? `<span class="dentro taglia">${e(r.dentro)}</span>` : ''}<span class="q">${quando}</span>`
       const dice = info(r.titolo, r.dentro, `${dici(r.stato)}${quando ? ` · ${quando}` : ''}`, va ? r.apre : T.ufficio.noTab), questo = r.questo ? ' aria-current="true"' : ''
       return `<li role="none">${va ? `<button type="button" role="menuitem" class="riga-apri" data-k="apri:${e(r.id)}"${questo}${azApri(r.dove)}${dice}>${dentro}</button>` : `<span role="menuitem" aria-disabled="true" class="riga-apri"${questo}${dice}>${dentro}</span>`}</li>`
-    }).join('')}</ul>`
+    }).join('')}${resto ? `<li role="none"><button type="button" role="menuitem" class="riga-apri altre-righe" data-k="menu:tutte" data-menu-tutte>${T.ufficio.showRest(resto)}</button></li>` : ''}</ul>`
 
 // ---------- la vista chiesta da un comando di Orca ----------
 /** Le viste che un comando può aprire. */

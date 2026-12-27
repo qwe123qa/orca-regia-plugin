@@ -573,6 +573,7 @@ const TESTI = {
     openChats: 'Open chats',
     inThisRoom: 'In this room',
     mainChat: 'main chat',
+    showRest: (n) => `show the other ${n}`,
     noTab: 'Orca has no tab to open for this agent.',
     close: 'Close',
     notes: {

@@ -33,12 +33,12 @@ let vista = 'panoramica'
 // `aperte`: le voci della coda con la domanda aperta (per uid), così un ridisegno non le richiude.
 // Della coda: `filtro` («oggi», «decidere», «corso», «previste»; vuoto: tutte), `progetto` (una corsia sola;
 // undefined: tutte) e `chiuse`, le corsie richiuse, che restano nello storage del plugin (storage:own) tra una volta e l'altra.
-// Dell'Office: `lista` (l'elenco di schede al posto della mappa) e `scelto` (l'avatar col menu aperto; `ordine`: le sue righe com'erano all'apertura).
+// Dell'Office: `lista` (l'elenco di schede al posto della mappa) e `scelto` (l'avatar col menu aperto; `ordine`: le sue righe com'erano all'apertura; `menuTutte`: si vedono tutte).
 // Della sandbox: `prova`, l'id della prova di cui è aperta la scheda (da qualsiasi vista).
 // Della coda anche `pagine`: per uid, perché la pagina dell'item in Orca non si è aperta, fino al prossimo tentativo.
 // Dell'Office anche `schedeBot`, le schede dei bot aperte o richiuse a mano (per id, nello storage del plugin: la chiave ha ancora il nome di quando stavano nella Overview), e `mostra`,
 // la scheda a cui si è appena arrivati dal diagramma.
-const scelte = { pagine: {}, scavalco: '', lista: false, scelto: '', ordine: null, tipo: '', fonte: '', nuovi: false, auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', schedeBot: {}, mostra: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false }
+const scelte = { pagine: {}, scavalco: '', lista: false, scelto: '', ordine: null, menuTutte: false, tipo: '', fonte: '', nuovi: false, auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', schedeBot: {}, mostra: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false }
 const CHIAVE_CHIUSE = 'coda.corsieChiuse'
 const CHIAVE_SCHEDE = 'panoramica.schedeBot'
 // Le cose da fare: solo nello storage del plugin (todo.js: `cassettoTodo`), montate in fondo.
@@ -674,6 +674,13 @@ document.addEventListener('click', async (evento) => {
     const chat = JSON.parse(d.apri).chat, c = chat && quadro?.conversazioni?.find((x) => x.id === chat)
     if (c) void letti?.cambia((v) => V.segnaLetti(v, [['c:' + c.id, c.quando]]))
   }
+  // «Show the other N»: il menu resta aperto con tutte le righe, e il fuoco va alla prima di quelle nuove.
+  if ('menuTutte' in d) {
+    const prima = new Set([...menu.querySelectorAll('button')].map((x) => x.dataset.k))
+    scelte.menuTutte = true
+    disegna()
+    return [...menu.querySelectorAll('button')].find((x) => !prima.has(x.dataset.k))?.focus()
+  }
   // Una riga del menu di un avatar: si apre, e il menu ha finito.
   if (menu.contains(el)) chiudiMenu(true)
   if (d.pagina) {
@@ -703,6 +710,7 @@ document.addEventListener('click', async (evento) => {
     if (scelte.scelto === d.scegli) return chiudiMenu(true)
     scelte.scelto = d.scegli
     scelte.ordine = null
+    scelte.menuTutte = false
     scelte.prova = ''
     disegna()
     menu.querySelector('ul').scrollTop = 0
@@ -843,8 +851,8 @@ function disegnaMenu(quadro, ora) {
   if (!cose || !(cose.sola || cose.menu)) scelte.scelto = ''
   menu.hidden = !scelte.scelto
   if (menu.hidden) return metti(menu, '', 'menu')
-  scelte.ordine ??= cose.righe.map((r) => r.id)
-  metti(menu, V.menuAvatar({ ...cose, righe: V.tieniOrdine(cose.righe, scelte.ordine) }, ora), 'menu')
+  scelte.ordine ??= V.ordineMenu(cose.righe)
+  metti(menu, V.menuAvatar({ nome: cose.nome, ...V.righeMenu(cose.righe, scelte.ordine, scelte.menuTutte) }, ora), 'menu')
   posaMenu()
 }
 /** Sotto l'avatar; se non ci sta sopra, o dove c'è più posto; sempre tra la testata e la riga in fondo. */

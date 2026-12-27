@@ -563,6 +563,7 @@ export const ZH_TW = {
     openChats: '開著的聊天',
     inThisRoom: '同一個房間',
     mainChat: '主聊天',
+    showRest: (n) => `顯示其餘 ${n} 個`,
     noTab: 'Orca 沒有可以為這個代理程式開啟的分頁。',
     close: '關閉',
     notes: {
