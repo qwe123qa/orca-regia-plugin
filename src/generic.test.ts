@@ -2481,12 +2481,14 @@ test('the panel waits two minutes for a picture, not the 30 seconds of the defau
   assert.match(sorgente, /api\.plugin\.request\(nome, \{ timeoutMs: ATTESA_QUADRO_MS \}\)/)
 })
 
-const righeDellaScheda = (html: string) => [...html.slice(html.indexOf('id="scheda-agente"')).split('</aside>')[0].matchAll(/<li( class="questo" aria-current="true")?><(button|span)[^>]*?class="riga-apri"([^>]*)>(.*?)<\/\2><\/li>/gs)].map((m) => ({
-  questo: Boolean(m[1]), info: /data-info="([^"]*)"/.exec(m[3])![1].split('\n'), testo: m[4].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
-  apri: ((x) => x && JSON.parse(x[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&')))(/data-apri="([^"]+)"/.exec(m[3]))
+const righeDelMenu = (html: string) => [...html.matchAll(/<li role="none"><(button|span)([^>]*? class="riga-apri"[^>]*)>(.*?)<\/\1><\/li>/gs)].map((m) => ({
+  questo: m[2].includes('aria-current="true"'), info: /data-info="([^"]*)"/.exec(m[2])![1].split('\n'), testo: m[3].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+  apri: ((x) => x && JSON.parse(x[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&')))(/data-apri="([^"]+)"/.exec(m[2]))
 }))
+/** The avatars of an agent on the map, one per cut (narrow and wide). */
+const avatarDi = (html: string, chi: string) => [...html.matchAll(/<g class="avatar [^>]*>/g)].map((m) => m[0]).filter((x) => x.includes(`data-k="av:${chi}"`))
 
-test('the Office card of a bot lists all its open chats, the latest first, and each row opens its own', async () => {
+test('the menu of a bot lists all its open chats, the latest first, and each row opens its own', async () => {
   const V = await import('../panel/viste.js'), { T } = await import('../panel/testi.js')
   const lungo = 'A long title '.repeat(9).trim(), C = (n: number) => `44444444-0000-4000-8000-00000000000${n}`
   const chat = [
@@ -2495,64 +2497,73 @@ test('the Office card of a bot lists all its open chats, the latest first, and e
     { id: C(1), title: 'Empty', lastActivityAt: NOW - 90 * MIN, lastAsked: null, lastSaid: null }, { id: C(2), title: '', lastActivityAt: NOW - 30 * MIN }, { id: C(3), title: 'Shut', closed: true, lastActivityAt: NOW }, { id: C(4), title: 'Oldest' }
   ]
   const q = quadroDi(cliDiUnBot({ chat, casa: [agenteGrezzo(S1, 'working', { stateStartedAt: NOW - 2 * MIN }), agenteGrezzo(C(3), 'done')] }))
-  const scelto = V.chiaveAgente(q.progetti.flatMap((p: any) => p.agenti).find((a: any) => a.nome === 'Uno'), 'Bots')
-  const html = V.ufficio(q, NOW, { scelto }), righe = righeDellaScheda(html)
+  const chi = V.chiaveAgente({ bot: true, nome: 'Uno' }, 'Bots'), cose = V.daAprire(q, NOW, chi)!, righe = righeDelMenu(V.menuAvatar(cose, NOW))
   assert.deepEqual(righe.map((r) => r.apri.chat), [S1, S2, C(2), C(1), C(4)])
   assert.ok(righe.every((r) => r.apri.bot === B1 && r.info.at(-1) === T.hover.itsChat))
-  assert.ok(righe[0].testo.includes('Home main chat working 2 min ago'), righe[0].testo)
-  assert.ok(righe[1].testo.includes('idle 5 min ago') && righe[1].info[0] === lungo)
+  assert.ok(righe[0].testo.endsWith('Home main chat 2 min ago') && righe[0].testo.includes('working'), righe[0].testo)
+  assert.ok(righe[1].testo.endsWith('5 min ago') && righe[1].info[0] === lungo)
   assert.ok(righe[2].testo.includes(T.contesto.untitled))
-  assert.ok(!html.includes('class="azioni"'))
+  const suoi = avatarDi(V.ufficio(q, NOW, { scelto: chi }), chi)
+  assert.equal(suoi.length, 2)
+  for (const x of suoi) assert.ok(x.includes(`data-scegli="${chi}" aria-haspopup="menu" aria-expanded="true"`) && !x.includes('data-apri') && x.split(T.hover.listChats(5)).length === 3, x)
+  // While the menu is open its rows keep their places; a new one goes to the end.
+  assert.deepEqual(V.tieniOrdine(cose.righe, [C(4), S1, C(2), C(1)]).map((r: any) => r.id), [C(4), S1, C(2), C(1), S2])
   // `bot chats` not read yet: what `worktree ps` lists.
   const g = cliDiUnBot({ casa: [agenteGrezzo(S1, 'done'), agenteGrezzo(S2, 'working')] })
   delete g.perBot[B1].chat
-  assert.deepEqual(righeDellaScheda(V.ufficio(quadroDi(g), NOW, { scelto })).map((r) => r.apri.chat).sort(), [S1, S2].sort())
+  assert.deepEqual(V.daAprire(quadroDi(g), NOW, chi)!.righe.map((r: any) => r.id).sort(), [S1, S2].sort())
 })
 
-test('on the map every avatar only opens its card; the card of an agent that is not a bot lists its room, itself first, and says what a click opens', async () => {
+test('the menu of an agent that is not a bot lists its room, itself first, and says what a click opens', async () => {
   const V = await import('../panel/viste.js'), { T } = await import('../panel/testi.js')
   const TERM = 'term_1'
   const q = quadroDi(cliDiUnBot({ schede: [
     progetto([agenteGrezzo(W1, 'done', { conversationName: 'Mine', stateStartedAt: NOW - 50 * MIN }), agenteGrezzo(W2, 'working', { conversationName: 'In a terminal', address: TERM, stateStartedAt: NOW - 9 * MIN })]),
     { ...progetto([agenteGrezzo(W3, 'waiting', { conversationName: 'Other branch', stateStartedAt: NOW - 3 * MIN })]), worktreeId: 'shop::/code/cms', displayName: 'cms', path: '/code/cms' }
   ] }))
-  const scelto = 'orca_session_id:' + W1, html = V.ufficio(q, NOW, { scelto }), righe = righeDellaScheda(html)
+  const chi = 'orca_session_id:' + W1, righeDi = () => righeDelMenu(V.menuAvatar(V.daAprire(q, NOW, chi)!, NOW)), righe = righeDi()
   assert.deepEqual(righe.map((r) => [r.info[0], r.info[1], r.questo]), [['Mine', 'main', true], ['Other branch', 'cms', false], ['In a terminal', 'main', false]])
   assert.deepEqual(righe.map((r) => r.info.at(-1)), [T.hover.itsWorkspace, T.hover.itsWorkspace, T.hover.itsTerminal])
-  assert.deepEqual(righe.map((r) => r.apri), [{ percorso: '/code/shop', terminale: scelto }, { percorso: '/code/cms', terminale: 'orca_session_id:' + W3 }, { percorso: '/code/shop', terminale: TERM }])
-  assert.ok(righe[0].testo.includes(T.ufficio.thisOne) && righe[2].testo.includes('working 9 min ago'), righe[2].testo)
-  const avatar = [...html.matchAll(/<g class="avatar [^>]*>/g)].map((m) => m[0])
-  assert.ok(avatar.length >= 10)
-  for (const x of avatar) assert.ok(x.includes('data-scegli="') && !x.includes('data-apri') && x.includes('role="button" tabindex="0"') && x.includes(T.hover.itsCard), x)
-  // A room whose name comes from the state file, an agent with nothing to open: the row is there, and is not a button.
-  Object.assign(q.progetti.find((p: any) => p.nome === 'shop').agenti[0], { cartella: '' })
-  const ferma = righeDellaScheda(V.ufficio(q, NOW, { scelto }))[0]
-  assert.deepEqual([ferma.apri, ferma.info.at(-1)], [null, T.ufficio.noTab])
+  assert.deepEqual(righe.map((r) => r.apri), [{ percorso: '/code/shop', terminale: chi }, { percorso: '/code/cms', terminale: 'orca_session_id:' + W3 }, { percorso: '/code/shop', terminale: TERM }])
+  assert.ok(righe[2].testo.endsWith('In a terminal main 9 min ago'), righe[2].testo)
+  for (const x of avatarDi(V.ufficio(q, NOW, {}), chi)) assert.ok(x.includes('data-scegli=') && x.includes('aria-expanded="false"') && x.includes(T.hover.listRoom(3)), x)
+  // One with nothing to open among others: its row is there, and is not a button.
+  q.progetti.find((p: any) => p.nome === 'shop').agenti.find((a: any) => a.nome === 'Mine').cartella = ''
+  assert.deepEqual([righeDi()[0].apri, righeDi()[0].info.at(-1)], [null, T.ufficio.noTab])
 })
 
-test('the Office card of an agent leaves out the five state-file rows when no state file is set', async () => {
-  const V = await import('../panel/viste.js')
-  const scheda = (q: any) => {
-    // An agent that is not a bot: its card is chosen by its terminal.
-    const a = q.progetti.flatMap((p: any) => p.agenti).find((x: any) => x.terminale && !x.bot)
-    const html = V.ufficio(q, NOW, { scelto: a.terminale })
-    assert.ok(html.includes('<aside class="scheda-agente'), 'the card is open')
-    return html.slice(html.indexOf('<aside class="scheda-agente'), html.indexOf('</aside>', html.indexOf('<aside class="scheda-agente')))
+test('an avatar with one thing to open opens it at once and says what; with nothing to open the click says so', async () => {
+  const V = await import('../panel/viste.js'), { T } = await import('../panel/testi.js')
+  const quadroCon = (agente: object, chat = [{ id: S1, title: 'Home', home: true }]) => quadroDi(cliDiUnBot({ chat, schede: [progetto([agente])] }))
+  const apri = (x: string) => JSON.parse(/data-apri="([^"]+)"/.exec(x)![1].replaceAll('&quot;', '"'))
+  const uno = V.chiaveAgente({ bot: true, nome: 'Uno' }, 'Bots'), chat = 'orca_session_id:' + W1
+  const prova = (q: any, chi: string, dove: object, dice: string) => {
+    const suoi = avatarDi(V.ufficio(q, NOW, {}), chi)
+    assert.equal(suoi.length, 2)
+    for (const x of suoi) {
+      assert.deepEqual(Object.entries(dove).filter(([k, v]) => apri(x)[k] !== v), [], x)
+      // In the tooltip and in the accessible name.
+      assert.ok(!x.includes('data-scegli') && !x.includes('aria-haspopup') && x.includes('role="button" tabindex="0"') && x.split(dice).length === 3, x)
+    }
   }
-  const senza = scheda(quadro())
-  for (const riga of ['class="r ctx', 'class="r cache', 'class="r sub', 'class="mancanti"', 'class="manca']) assert.equal(senza.includes(riga), false, riga)
-  // What the CLI gives for an orchestration worker (model and effort) is still there, and only that.
-  const q = quadro()
-  const a = q.progetti.flatMap((p: any) => p.agenti).find((x: any) => x.terminale && !x.bot)
-  Object.assign(a, { modello: 'claude-opus-5-5', sforzo: 'high' })
-  const conModello = scheda(q)
-  assert.ok(conModello.includes('<span class="stat"><span class="r modello"><span class="k">model</span><span class="v">claude-opus-5-5</span></span><span class="r sforzo">'), conModello)
-  assert.equal(conModello.includes('class="r ctx'), false)
-  Object.assign(a, { modello: '', sforzo: '' })
-  assert.equal(scheda(q).includes('class="stat'), false)
-  // With a state file the five rows are there, as before.
-  const con = scheda(conStato(1000))
-  for (const riga of ['class="r modello', 'class="r ctx', 'class="r cache', 'class="r sub']) assert.equal(con.includes(riga), true, riga)
+  prova(quadroCon(agenteGrezzo(W1, 'done')), uno, { bot: B1, chat: S1 }, T.hover.itsChat)
+  prova(quadroCon(agenteGrezzo(W1, 'done')), chat, { percorso: '/code/shop', terminale: chat }, T.hover.itsWorkspace)
+  prova(quadroCon(agenteGrezzo(W1, 'done', { address: 'term_1' })), 'term_1', { percorso: '/code/shop', terminale: 'term_1' }, T.hover.itsTerminal)
+  const q = quadroCon(agenteGrezzo(W1, 'done'))
+  q.progetti.find((p: any) => p.nome === 'shop').agenti[0].cartella = ''
+  for (const x of avatarDi(V.ufficio(q, NOW, {}), chat)) assert.ok(x.includes(' data-nessuno ') && !x.includes('data-apri') && !x.includes('data-scegli') && x.includes(T.ufficio.noTab), x)
+  // The panel answers that click with the notice, and the card under the map is gone.
+  const sorgente = readFileSync(new URL('../panel/regia.js', import.meta.url), 'utf8')
+  assert.match(sorgente, /'nessuno' in d\) \{\n\s+avviso\(T\.ufficio\.noTab\)/)
+  assert.ok(!V.ufficio(q, NOW, { scelto: chat }).includes('scheda-agente'))
+})
+
+test('the Office list leaves out the state-file rows of an agent when no state file is set', async () => {
+  const V = await import('../panel/viste.js')
+  const elenco = (q: any) => V.ufficio(q, NOW, { lista: true }).split('class="scrivanie"').slice(1).join('')
+  const righe = ['class="r ctx', 'class="r cache', 'class="r sub']
+  for (const riga of righe) assert.equal(elenco(quadro()).includes(riga), false, riga)
+  for (const riga of righe) assert.equal(elenco(conStato(1000)).includes(riga), true, riga)
 })
 
 // ---------- slow is not dead (#28, #16): a CLI that takes its time, a server with one slow read ----------

@@ -33,12 +33,12 @@ let vista = 'panoramica'
 // `aperte`: le voci della coda con la domanda aperta (per uid), così un ridisegno non le richiude.
 // Della coda: `filtro` («oggi», «decidere», «corso», «previste»; vuoto: tutte), `progetto` (una corsia sola;
 // undefined: tutte) e `chiuse`, le corsie richiuse, che restano nello storage del plugin (storage:own) tra una volta e l'altra.
-// Dell'Office: `lista` (l'elenco di schede al posto della mappa) e `scelto` (l'avatar con la scheda aperta).
+// Dell'Office: `lista` (l'elenco di schede al posto della mappa) e `scelto` (l'avatar col menu aperto; `ordine`: le sue righe com'erano all'apertura).
 // Della sandbox: `prova`, l'id della prova di cui è aperta la scheda (da qualsiasi vista).
 // Della coda anche `pagine`: per uid, perché la pagina dell'item in Orca non si è aperta, fino al prossimo tentativo.
 // Dell'Office anche `schedeBot`, le schede dei bot aperte o richiuse a mano (per id, nello storage del plugin: la chiave ha ancora il nome di quando stavano nella Overview), e `mostra`,
 // la scheda a cui si è appena arrivati dal diagramma.
-const scelte = { pagine: {}, scavalco: '', lista: false, scelto: '', tipo: '', fonte: '', nuovi: false, auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', schedeBot: {}, mostra: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false }
+const scelte = { pagine: {}, scavalco: '', lista: false, scelto: '', ordine: null, tipo: '', fonte: '', nuovi: false, auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', schedeBot: {}, mostra: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false }
 const CHIAVE_CHIUSE = 'coda.corsieChiuse'
 const CHIAVE_SCHEDE = 'panoramica.schedeBot'
 // Le cose da fare: solo nello storage del plugin (todo.js: `cassettoTodo`), montate in fondo.
@@ -83,6 +83,12 @@ function provaFuoco() {
   document.querySelector('.mappa')?.scrollIntoView({ block: 'nearest' })
 }
 let timerMosse = 0
+// Il menu accanto a un avatar dell'Office, e l'elemento di cui si vede il fumetto (sotto, dove si disegnano).
+const menu = document.createElement('div')
+menu.className = 'menu-avatar'
+menu.hidden = true
+document.body.append(menu)
+let sotto = null
 const ultimo = { vista: '', fonti: '', schede: '', piede: '', prova: '' }
 let timerAvviso = 0
 
@@ -140,7 +146,7 @@ function metti(el, html, chiave) {
   else modelli.delete(chiave)
   for (const [nome, alto] of scorsi) for (const r of el.querySelectorAll('[data-scorre]')) if (r.dataset.scorre === nome) r.scrollTop = alto
   if (fuoco) [...el.querySelectorAll('[data-k]')].find((x) => x.dataset.k === fuoco && x.getClientRects().length)?.focus({ preventScroll: true })
-  if (chiave === 'vista') nascondiFumetto()
+  if (chiave === 'vista' && !menu.contains(sotto)) nascondiFumetto()
   if (chiave === 'vista') mostraScavalchi()
   // Una foto profilo che non si è caricata non viene ritentata a ogni giro: resta l'icona disegnata.
   for (const f of el.querySelectorAll('[data-foto]')) if (rotte.has(sorgente(f))) f.classList.add('rotta')
@@ -280,6 +286,7 @@ function disegnaQuadro(quadro, ora) {
   const q = { ...senzaGuaste(quadro), prefModelli }
   if (vista === 'ufficio' && !scelte.lista && !document.hidden) accendiFeste()
   metti($('vista'), VISTE[vista](q, ora, { ...scelte, todo: todo?.valore ?? [], letti: letti?.valore, nati: [...mosse.nati.keys()], spenti: [...mosse.spenti.keys()], usciti: mosse.usciti, entrati: [...mosse.entrati.keys()], partiti: mosse.partiti, passati: [...mosse.passati.keys()], espressioni, feste: feste.inFesta, provaFuoco: Boolean(timerProva), larghezza: (largaVista = larghezzaDiagramma()) }), 'vista')
+  disegnaMenu(q, ora)
   // Un menu già toccato non segue più l'attributo `selected`: gli si dice qual è la chat scelta.
   for (const menu of document.querySelectorAll('[data-todo-chat]')) if (menu.value !== menu.dataset.sceltaDi) menu.value = menu.dataset.sceltaDi
   // La scheda della prova scelta sta sotto ogni vista: dal vivo finché gira, col registro quando è finita.
@@ -643,12 +650,13 @@ document.addEventListener('click', async (evento) => {
   // Il lucchetto, la stanza Sandbox, «N in sandbox» e «N blocked» aprono la scheda di quella prova; un altro
   // clic sullo stesso, o la ✕, la chiude. Viene prima di tutto: un lucchetto può stare dentro un altro tasto.
   const sbx = evento.target instanceof Element ? evento.target.closest('[data-prova]') : null
+  // Un clic fuori dal menu di un avatar lo chiude, e poi fa quello che fa. Su un altro avatar con un menu, passa a lui.
+  if (scelte.scelto && !menu.contains(evento.target) && (sbx || !evento.target.closest?.('[data-scegli]'))) chiudiMenu()
   if (sbx) {
     nascondiFumetto()
     const id = sbx.dataset.prova
     scelte.prova = scelte.prova === id ? '' : id
     if (scelte.prova) {
-      scelte.scelto = ''
       tentativi.delete(scelte.prova)
       chiestoIl.delete(scelte.prova)
     }
@@ -656,7 +664,7 @@ document.addEventListener('click', async (evento) => {
     if (scelte.prova) $('scheda-prova')?.scrollIntoView({ block: 'nearest', behavior: fermo ? 'auto' : 'smooth' })
     return
   }
-  const el = evento.target instanceof Element ? evento.target.closest('button, [data-apri], [data-vai], [data-vista], [data-scegli], [data-scavalco]') : null
+  const el = evento.target instanceof Element ? evento.target.closest('button, [data-apri], [data-vai], [data-vista], [data-scegli], [data-nessuno], [data-scavalco]') : null
   if (!el) return
   const d = el.dataset
   nascondiFumetto()
@@ -666,6 +674,8 @@ document.addEventListener('click', async (evento) => {
     const chat = JSON.parse(d.apri).chat, c = chat && quadro?.conversazioni?.find((x) => x.id === chat)
     if (c) void letti?.cambia((v) => V.segnaLetti(v, [['c:' + c.id, c.quando]]))
   }
+  // Una riga del menu di un avatar: si apre, e il menu ha finito.
+  if (menu.contains(el)) chiudiMenu(true)
   if (d.pagina) {
     await apriPagina(d)
   } else if (d.todo) {
@@ -689,11 +699,16 @@ document.addEventListener('click', async (evento) => {
   } else if (d.vai) {
     vai(d.vai)
   } else if ('scegli' in d) {
-    // Un clic su un avatar apre la sua scheda sotto la mappa; un altro clic, o la ✕, la chiude.
-    scelte.scelto = scelte.scelto === d.scegli ? '' : d.scegli
-    if (scelte.scelto) scelte.prova = ''
+    // Un avatar da cui si aprono più cose: un clic le elenca accanto a lui, un altro chiude.
+    if (scelte.scelto === d.scegli) return chiudiMenu(true)
+    scelte.scelto = d.scegli
+    scelte.ordine = null
+    scelte.prova = ''
     disegna()
-    if (scelte.scelto) $('scheda-agente')?.scrollIntoView({ block: 'nearest', behavior: fermo ? 'auto' : 'smooth' })
+    menu.querySelector('ul').scrollTop = 0
+    menu.querySelector('button')?.focus({ preventScroll: true })
+  } else if ('nessuno' in d) {
+    avviso(T.ufficio.noTab)
   } else if ('ufficioLista' in d) {
     scelte.lista = Boolean(d.ufficioLista)
     disegna()
@@ -783,7 +798,9 @@ document.addEventListener('change', async (evento) => {
 
 // Da tastiera: i nodi del diagramma non sono <button>, quindi Invio e Spazio li premono qui.
 document.addEventListener('keydown', (evento) => {
+  if (scelte.scelto && ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Tab'].includes(evento.key)) return giraMenu(evento)
   if (evento.key === 'Escape') {
+    if (scelte.scelto) return chiudiMenu(true)
     if (scelte.prova) { scelte.prova = ''; disegna() }
     else if (scelte.scavalco) { scelte.scavalco = ''; disegna() }
     return nascondiFumetto()
@@ -817,6 +834,49 @@ document.addEventListener('pointerleave', () => scavalcoCambia('mouse', ''))
 document.addEventListener('focusin', (evento) => scavalcoCambia('fuoco', evento.target instanceof Element && evento.target.matches(':focus-visible') ? scavalcoDi(evento.target) : ''))
 document.addEventListener('focusout', () => scavalcoCambia('fuoco', ''))
 
+// ---------- il menu accanto a un avatar dell'Office ----------
+// Sta fuori dalla vista, sopra tutto: non sposta niente. Si ridisegna coi dati come il resto (`metti`), nell'ordine che aveva.
+const ancoraMenu = () => [...document.querySelectorAll('.avatar[data-k]')].find((x) => x.dataset.k === 'av:' + scelte.scelto && x.getClientRects().length)
+function disegnaMenu(quadro, ora) {
+  const cose = scelte.scelto && vista === 'ufficio' && !scelte.lista && ancoraMenu() ? V.daAprire(quadro, ora, scelte.scelto) : null
+  // L'avatar non si vede più (è uscito, un filtro, un'altra vista), o non c'è più niente da aprire: il menu se ne va con lui.
+  if (!cose || !(cose.sola || cose.menu)) scelte.scelto = ''
+  menu.hidden = !scelte.scelto
+  if (menu.hidden) return metti(menu, '', 'menu')
+  scelte.ordine ??= cose.righe.map((r) => r.id)
+  metti(menu, V.menuAvatar({ ...cose, righe: V.tieniOrdine(cose.righe, scelte.ordine) }, ora), 'menu')
+  posaMenu()
+}
+/** Sotto l'avatar; se non ci sta sopra, o dove c'è più posto; sempre tra la testata e la riga in fondo. */
+function posaMenu() {
+  const el = ancoraMenu()
+  if (menu.hidden || !el) return
+  const r = (el.querySelector('.presa') || el).getBoundingClientRect(), lista = menu.querySelector('ul')
+  const alto = document.querySelector('.testa').getBoundingClientRect().bottom + 6, basso = document.querySelector('.piede').getBoundingClientRect().top - 6
+  if (r.bottom < alto || r.top > basso) return chiudiMenu()
+  const serve = Math.min(380, menu.offsetHeight - lista.clientHeight + lista.scrollHeight), sotto = basso - r.bottom - 4, sopra = r.top - 4 - alto
+  const giu = serve <= sotto || sotto >= sopra, posto = Math.max(giu ? sotto : sopra, Math.min(160, basso - alto)), a = Math.min(serve, posto)
+  menu.style.maxHeight = posto < 380 ? posto + 'px' : ''
+  menu.style.top = Math.max(alto, Math.min(giu ? r.bottom + 4 : r.top - 4 - a, basso - a)) + 'px'
+  menu.style.left = Math.max(6, Math.min(r.left - 6, document.documentElement.clientWidth - menu.offsetWidth - 6)) + 'px'
+}
+function chiudiMenu(torna = false) {
+  const el = torna ? ancoraMenu() : null
+  scelte.scelto = ''
+  disegna()
+  el?.focus({ preventScroll: true })
+  nascondiFumetto()
+}
+/** Le frecce, Inizio, Fine e Tab girano tra le righe del menu, e dall'ultima si torna alla prima. */
+function giraMenu(evento) {
+  const righe = [...menu.querySelectorAll('button')], qui = righe.indexOf(document.activeElement), n = righe.length
+  evento.preventDefault()
+  const su = evento.key === 'ArrowUp' || (evento.key === 'Tab' && evento.shiftKey)
+  righe[evento.key === 'Home' ? 0 : evento.key === 'End' ? n - 1 : su ? (qui < 1 ? n : qui) - 1 : (qui + 1) % n]?.focus()
+}
+addEventListener('scroll', () => posaMenu(), { passive: true })
+addEventListener('resize', () => posaMenu())
+
 // ---------- il riquadro al passaggio del mouse (e col fuoco da tastiera) ----------
 // Il testo è in data-info, una riga per riga: la prima fa da titolo. Si scrive con textContent.
 const fumetto = document.createElement('div')
@@ -824,7 +884,6 @@ fumetto.className = 'fumetto'
 fumetto.setAttribute('role', 'tooltip')
 fumetto.hidden = true
 document.body.append(fumetto)
-let sotto = null
 
 function nascondiFumetto() {
   sotto = null
@@ -832,6 +891,14 @@ function nascondiFumetto() {
 }
 function mettiFumetto(x, y, sopraDi = y) {
   const l = fumetto.offsetWidth, a = fumetto.offsetHeight
+  if (menu.contains(sotto)) {
+    // Di una riga del menu: fuori dal menu, dove ci sta, per non coprire le altre.
+    const m = menu.getBoundingClientRect(), r = sotto.getBoundingClientRect()
+    const aLato = m.right + 6 + l <= innerWidth - 4 ? m.right + 6 : m.left - 6 - l >= 4 ? m.left - 6 - l : null
+    fumetto.style.left = (aLato ?? Math.max(4, Math.min(m.left, innerWidth - l - 4))) + 'px'
+    fumetto.style.top = Math.max(4, aLato !== null ? Math.min(r.top, innerHeight - a - 4) : m.bottom + 6 + a <= innerHeight - 4 ? m.bottom + 6 : m.top - 6 - a) + 'px'
+    return
+  }
   const giu = y + 16 + a <= innerHeight - 4
   fumetto.style.left = Math.max(4, Math.min(x + 12, innerWidth - l - 4)) + 'px'
   fumetto.style.top = Math.max(4, giu ? y + 16 : sopraDi - a - 10) + 'px'
@@ -847,7 +914,8 @@ function mostraFumetto(el) {
   }))
   fumetto.hidden = false
 }
-const conInfo = (bersaglio) => (bersaglio instanceof Element ? bersaglio.closest('[data-info]') : null)
+// Col menu di un avatar aperto parlano solo le sue righe: il fumetto di un altro avatar lo coprirebbe.
+const conInfo = (bersaglio) => (bersaglio instanceof Element && (!scelte.scelto || menu.contains(bersaglio)) ? bersaglio.closest('[data-info]') : null)
 document.addEventListener('pointermove', (evento) => {
   if (evento.pointerType === 'touch') return
   const el = conInfo(evento.target)

@@ -755,31 +755,21 @@ html.light .scoppio .brilla b { background: var(--c); }
 @keyframes impulso { from { transform: translateX(-100%); } to { transform: translateX(calc(var(--l) * var(--u))); } }
 .mappa-legenda { margin: 10px 0 0; font-size: 11.5px; gap: 2px 14px; }
 .pip-l.vuoto { background: none; border: 1px dashed var(--c); }
-/* La scheda dell'avatar scelto: resta in vista in fondo mentre si scorre la mappa. Non è una finestra sopra il resto. */
-.scheda-agente { position: sticky; bottom: 34px; z-index: 3; margin-top: 18px; display: grid; gap: 8px; background: var(--fumetto); padding: 14px 12px 10px; }
-.scheda-agente .chi { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 11px; align-items: start; padding-right: 22px; }
-.scheda-agente .pfp { --lato: 48px; }
-.scheda-agente .nome { font-size: 13.5px; font-weight: 700; color: var(--testo); }
-.scheda-agente .s { font-size: 11px; color: var(--c); }
-.scheda-agente .s .segno { color: inherit; }
-.scheda-agente .fa { font-size: 11px; color: var(--tenue); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; margin-top: 2px; }
-.scheda-agente .meta { font-size: 10.5px; color: var(--spento); display: flex; gap: 0 10px; flex-wrap: wrap; }
-.scheda-agente p.muto { font-size: 11px; }
-.scheda-agente .chiudi { position: absolute; top: 6px; right: 8px; color: var(--tenue); padding: 2px 5px; }
-.scheda-agente .chiudi:hover { color: var(--testo); }
-/* L'elenco di quello che si apre da lì: scorre dentro la scheda, che resta sotto la mappa anche con trenta chat. */
-.da-aprire-t { font-size: 11px; color: var(--tenue); }
-.da-aprire { max-height: min(232px, 38vh); overflow: hidden auto; overscroll-behavior: contain; border-top: 1px dashed var(--riga); }
-.da-aprire li + li { border-top: 1px dashed var(--riga); }
-.riga-apri { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1px 8px; align-items: baseline; width: 100%; padding: 5px 6px 5px 4px; text-align: left; font-size: 12px; }
-.riga-apri .titolo-a { grid-column: 2; color: var(--testo); }
-.riga-apri .segna { font-size: 10.5px; color: var(--menta); white-space: nowrap; }
-.riga-apri .q { grid-column: 2 / -1; display: flex; gap: 0 10px; min-width: 0; font-size: 10.5px; color: var(--tenue); }
-.riga-apri .q > * { flex: none; }
-.riga-apri .q > .taglia { flex: 0 1 auto; min-width: 0; }
-.riga-apri .q > [class^='c-'] { color: var(--c); }
-.da-aprire .questo, button.riga-apri:hover { background: var(--pan2); }
-.da-aprire button:focus-visible { outline-offset: -2px; }
+/* Il menu accanto a un avatar: quello che si apre da lì, una riga l'uno. Sta sopra la pagina e scorre dentro di sé (regia.js: posaMenu). */
+.menu-avatar { position: fixed; z-index: 15; left: 0; top: 0; width: min(340px, calc(100% - 12px)); max-height: 380px; display: flex; flex-direction: column; background: var(--sup); border: 1px solid var(--menta2); box-shadow: 0 6px 22px var(--ombra, #000b); }
+.menu-avatar[hidden] { display: none; }
+.menu-t { flex: none; padding: 5px 8px 4px; font-size: 11px; color: var(--tenue); border-bottom: 1px dashed var(--riga); }
+.menu-avatar ul { flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
+.riga-apri { display: flex; gap: 0 8px; align-items: baseline; width: 100%; padding: 5px 8px; text-align: left; font-size: 12px; }
+.riga-apri > * { flex: none; }
+.riga-apri .titolo-a { flex: 1 1 0; min-width: 0; color: var(--testo); }
+.riga-apri .dentro { flex: 0 1 auto; max-width: 30%; font-size: 10.5px; color: var(--tenue); }
+.riga-apri .segna { font-size: 10.5px; color: var(--menta); }
+.riga-apri .q { font-size: 10.5px; color: var(--tenue); }
+.riga-apri[aria-current] { box-shadow: inset 2px 0 var(--menta); }
+.riga-apri[aria-current] .titolo-a { font-weight: 700; }
+button.riga-apri:hover, button.riga-apri:focus-visible { background: var(--pan2); }
+button.riga-apri:focus-visible { outline-offset: -2px; }
 
 /* Incroci */
 .esito { padding: 9px 12px; }
@@ -940,8 +930,7 @@ h2 small.nuovi { color: var(--menta); font-weight: 700; }
 .mappa-legenda { font-size: 10.5px; gap: 2px 12px; margin: 10px 0 0; opacity: 0.85; }
 .come { color: var(--tenue); font-size: 11px; margin-top: 12px; }
 .uffici { margin-top: 6px; } .stanza { margin-bottom: 30px; padding: 16px 12px 12px; }
-.carta .meta, .scheda-agente .meta { color: var(--tenue); }
-.scheda-agente .nome { font-size: 15px; }
+.carta .meta { color: var(--tenue); }
 .vuote { margin-top: -2px; }
 
 /* --- Overlaps --- */
