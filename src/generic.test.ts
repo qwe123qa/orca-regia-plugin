@@ -2481,6 +2481,52 @@ test('the panel waits two minutes for a picture, not the 30 seconds of the defau
   assert.match(sorgente, /api\.plugin\.request\(nome, \{ timeoutMs: ATTESA_QUADRO_MS \}\)/)
 })
 
+test('on the map a click on an agent that is not a bot goes where the button of its card goes, and says terminal only of a terminal; a bot, or an agent with nothing to open, keeps its card', async () => {
+  const V = await import('../panel/viste.js'), { T } = await import('../panel/testi.js')
+  const puliti = (x: string) => JSON.parse(x.replaceAll('&quot;', '"').replaceAll('&amp;', '&'))
+  const avatar = (html: string, chiave: string) => [...html.matchAll(/<g class="avatar [^>]*>/g)].map((m) => m[0]).filter((x) => x.includes(`data-scegli="${chiave}"`))
+  const q = quadro() as any, tutti = q.progetti.flatMap((p: any) => p.agenti)
+  const agenti = tutti.filter((x: any) => !x.bot && x.terminale)
+  assert.ok(agenti.length > 1)
+  // One of them is a chat, on a paired server.
+  Object.assign(agenti[1], { terminale: 'orca_session_id:11111111-0000-4000-8000-00000000000a', server: 'mini' })
+  for (const a of agenti) {
+    const html = V.ufficio(q, NOW, { scelto: a.terminale }), carta = html.slice(html.indexOf('id="scheda-agente"'))
+    const [, tasto, scritta] = /<p class="azioni"><button type="button" class="tasto" data-apri="([^"]+)">([^<]+)</.exec(carta)!
+    const chat = a.terminale.startsWith('orca_session_id:')
+    assert.equal(scritta, `${chat ? T.ufficio.openWorkspace : T.ufficio.openTerminal} ›`)
+    const suoi = avatar(html, a.terminale)
+    // Both cuts of the map, narrow and wide.
+    assert.equal(suoi.length, 2)
+    for (const x of suoi) {
+      assert.deepEqual(puliti(/data-apri="([^"]+)"/.exec(x)![1]), puliti(tasto))
+      const dice = chat ? T.hover.itsWorkspace : T.hover.itsTalk
+      const aria = /aria-label="([^"]*)"/.exec(x)![1], info = /data-info="([^"]*)"/.exec(x)![1]
+      // Who it is and what a click does; Enter reaches it as a button.
+      for (const testo of [aria, info]) assert.ok(testo.includes(a.nome) && testo.includes(dice), testo)
+      assert.ok(x.includes('role="button" tabindex="0"') && !info.includes(T.hover.itsCard))
+    }
+  }
+  // A bot, and an agent without a terminal, even with a folder.
+  const orfano = agenti[0]
+  orfano.terminale = null
+  const html = V.ufficio(q, NOW, {}), stanza = q.progetti.find((p: any) => p.agenti.includes(orfano)).nome
+  const bot = tutti.find((x: any) => x.bot)
+  for (const chiave of [V.chiaveAgente(orfano, stanza), V.chiaveAgente(bot, q.progetti.find((p: any) => p.agenti.includes(bot)).nome)]) {
+    const suoi = avatar(html, chiave)
+    assert.equal(suoi.length, 2, chiave)
+    for (const x of suoi) assert.ok(!x.includes('data-apri') && x.includes(T.hover.itsCard), x)
+  }
+})
+
+test('a terminal that is gone: Orca opens its workspace only, and the panel shows the card too; a chat always opens that way', async () => {
+  const { senzaTerminale } = await import('../panel/viste.js')
+  const t = { percorso: '/w', terminale: 'term_1' }
+  assert.equal(senzaTerminale(t, { aperto: true, come: 'scheda', motivo: 'x' }), true)
+  assert.equal(senzaTerminale(t, { aperto: true, come: 'terminale' }), false)
+  assert.equal(senzaTerminale({ ...t, terminale: 'orca_session_id:a' }, { aperto: true, come: 'scheda' }), false)
+})
+
 test('the Office card of an agent leaves out the five state-file rows when no state file is set', async () => {
   const V = await import('../panel/viste.js')
   const scheda = (q: any) => {
