@@ -92,7 +92,6 @@ const CHIAVE_VIOLAZIONI = 'gerarchia.avvisate'
 const TUTTI_I_SERVER: ServerScelto = { via: '*', nome: '' }
 /** Un agente che vive in una chat di Orca: al posto di un terminale ha l'id della sessione. */
 const inChat = (terminale: unknown): boolean => typeof terminale === 'string' && terminale.startsWith('orca_session_id:')
-const SOLO_SCHEDA_CHAT = 'Opened its workspace: this worker is a chat, and its tab could not be brought to the front.'
 const SOLO_SCHEDA_TERMINALE = 'Opened its workspace: its terminal could not be brought to the front.'
 /** «3 unread», in fondo alla voce della barra di stato. Né il colore né il riquadro cambiano: non è una cosa che aspetta. */
 const NON_LETTI: Record<LinguaPannello, (n: number) => string> = { en: (n) => `${n} unread`, 'zh-TW': (n) => `${n} 則未讀` }
@@ -946,7 +945,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     if (!suo) return apriScheda(b)
     const esito = await apriChat(dip, eseguibileBuono(dip, (await leggiImpostazioni()).orca, memoria), { bot: String(suo.id), chat, ...(server ? { server } : {}) })
     if (esito.aperta && esito.attiva && !server) return { aperto: true, come: 'chat' }
-    // Un worker che è una chat: si apre la sua scheda, che lo dice con parole nostre (mai quelle di Orca).
+    // Un worker che è una chat: si apre la sua scheda, e basta (le parole di Orca non si mostrano).
     if (inChat(b.terminale)) return apriScheda(b)
     const casa = await apriScheda(b)
     const nome = corto(String(suo.name ?? 'the bot'), 40)
@@ -1049,8 +1048,8 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
       if (scheda) {
         try {
           await orca.host.call('workspace.open', { workspaceId: scheda.id })
-          // Si voleva un agente preciso e si è aperta solo la sua scheda: se era già davanti non si vedrebbe niente, quindi lo si dice.
-          return { aperto: true, come: 'scheda', ...(terminale ? { motivo: inChat(terminale) ? SOLO_SCHEDA_CHAT : SOLO_SCHEDA_TERMINALE } : {}) }
+          // Si voleva un terminale e si è aperta solo la sua scheda: se era già davanti non si vedrebbe niente, quindi lo si dice. Di una chat no: si apre sempre così.
+          return { aperto: true, come: 'scheda', ...(terminale && !inChat(terminale) ? { motivo: SOLO_SCHEDA_TERMINALE } : {}) }
         } catch (e) {
           // Orca rifiuta un worktree git di un server abbinato con `selector_not_found`: si apre la casa del suo bot, o la
           // cartella genitore se è una di quel server. Ogni altro errore si dice com'è.

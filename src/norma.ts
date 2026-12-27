@@ -887,6 +887,19 @@ function conversazioniDi(b: { id: string; nome: string }, chat: Grezzo[], sessio
   return fuori.sort((x, y) => (y.quando ?? 0) - (x.quando ?? 0)).slice(0, MASSIMO_CONVERSAZIONI)
 }
 
+/** Le chat aperte di un bot, tutte (vedi `Bot.elencoChat`). `chat` null: `bot chats` non si è letto. */
+function elencoChatDi(chat: Grezzo[] | null, sessioni: Grezzo[], casa: string): NonNullable<Bot['elencoChat']> {
+  const vive = new Map(sessioni.map((g) => [sessioneDiAgente(g), g]))
+  const righe: Grezzo[] = chat ?? [...vive].map(([id, g]) => ({ id, title: g?.conversationName || g?.activity?.title }))
+  return righe
+    .filter((c) => c?.closed !== true && ID_CHAT.test(String(c?.id ?? '')))
+    .map((c) => {
+      const g = vive.get(String(c.id))
+      return { id: String(c.id), titolo: corto(c.title, 160, casa), stato: g ? statoAgente(g.state) : 'fermo', quando: Math.max(ms(c.lastActivityAt) ?? 0, ms(g?.stateStartedAt) ?? 0) || null, ...(c.home === true ? { home: true as const } : {}) }
+    })
+    .sort((x, y) => (y.quando ?? 0) - (x.quando ?? 0))
+}
+
 export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
   const riconosci = riconosciAutomazioni(letta.automazioni, letta.corse)
   // Le automazioni di questo computer possono scrivere anche ai bot di un server: se non si sanno, vale per tutti.
@@ -1035,6 +1048,7 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
       return u?.from === 'person' && u.text && riconosci(u.text, c.title, u, c.id) === undefined ? u.text : ''
     }
     const chatHome = chat.find((c) => c?.home === true && c.id)
+    const elencoChat = elencoChatDi(Array.isArray(dati.chat?.chats) ? chat : null, grezzeSue, casa)
     // Le chat di gruppo in cui sta: il titolo è quello del gruppo, uguale per i suoi membri.
     const gruppi = [...new Set(chat.filter((c) => chatDiGruppo(c) && c.closed !== true).map((c) => rigaPulita(c.title, 40)).filter(Boolean))].slice(0, 8)
     return {
@@ -1053,6 +1067,7 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
       ...(chatHome ? { chatHome: { id: String(chatHome.id), vuota: chatHome.lastAsked === null && chatHome.lastSaid === null, ultima: ms(chatHome.lastActivityAt), ...(typeof dati.chatAlle === 'number' ? { letta: dati.chatAlle } : {}) } } : {}),
       ...(casaBot?.percorso ? { casaPercorso: casaBot.percorso } : {}),
       ...(Array.isArray(dati.chat?.chats) ? { chatAperte: [...new Set([...chat.filter((c) => c?.closed !== true).map((c) => String(c?.id ?? '')), ...grezzeSue.map(sessioneDiAgente)])].filter((id) => ID_CHAT.test(id)) } : {}),
+      ...(elencoChat.length ? { elencoChat } : {}),
       ...(esiti ? { esiti } : {}),
       ...(gruppi.length ? { gruppi } : {}),
       chat: chat.slice(0, 1).map((c) => ({
@@ -2075,6 +2090,9 @@ export function componi(x: Ingressi): Quadro {
     }))
   }
   // Gli agenti che ogni bot ha avviato: worker, agenti nei suoi spazi di lavoro, sub-agenti delle sue sessioni.
+  // Lo spazio di lavoro di ogni agente, col nome che ha in Orca: la scheda dell'Office lo scrive.
+  const spazi = new Map((cli?.schede ?? []).flatMap((s) => s.agenti.filter((g) => g.terminale && s.nome).map((g) => [g.terminale as string, s.nome])))
+  if (spazi.size) progetti = progetti.map((p) => ({ ...p, agenti: p.agenti.map((a) => (!a.bot && a.terminale && spazi.has(a.terminale) ? { ...a, spazio: spazi.get(a.terminale) } : a)) }))
   // `worktree ps` non dice mai «errore»: di un agente fermo la cui consegna è fallita lo dice `worker-list`, e vale anche nell'Office.
   const falliti = new Set((cli?.operai ?? []).filter((o) => o.stato === 'errore').map((o) => o.terminale))
   if (falliti.size) progetti = progetti.map((p) => ({ ...p, agenti: p.agenti.map((a) => (!a.bot && a.terminale && falliti.has(a.terminale) && (a.stato === 'finito' || a.stato === 'fermo') ? { ...a, stato: 'errore' } : a)) }))

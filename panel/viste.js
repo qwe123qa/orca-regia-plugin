@@ -152,8 +152,6 @@ const inChat = (b) => String(b?.terminale ?? '').startsWith('orca_session_id:')
 const versoWorker = (dove, b) => (inChat(dove) && b.id ? { ...dove, bot: b.id, chat: dove.terminale } : dove)
 /** C'è dove andare: una cartella, un terminale, un bot di un server abbinato (la sua casa la trova il worker), o una chat di un bot. */
 const siApre = (b) => Boolean(b && (b.percorso || b.terminale || (b.bot && (b.server || b.chat || b.item))))
-/** Si voleva un terminale e Orca ha aperto solo la sua scheda: il terminale non c'è più. Una chat si apre sempre così. */
-export const senzaTerminale = (b, esito) => esito?.come === 'scheda' && Boolean(b?.terminale) && !inChat(b)
 /** Attributi di un elemento che, cliccato, porta Orca su una scheda o un terminale. */
 const apri = (bersaglio) =>
   siApre(bersaglio)
@@ -2350,16 +2348,13 @@ function avatar(p, stanza, id, dati) {
   // Nella sandbox: il lucchetto sull'angolo, che si preme e apre la prova (col numero dei tentativi bloccati).
   const prove = a.esce ? null : a.sbx, pv = prove ? provaInVista(prove) : null
   const bloccati = prove ? prove.reduce((n, pr) => n + pr.bloccati, 0) : 0
-  // Un agente che non è un bot si apre al primo clic, dove porta il tasto della sua scheda: il terminale, o lo spazio di
-  // lavoro se è una chat (Orca non ha un modo di portarne davanti la linguetta). Se non c'è dove andare resta la scheda.
-  const porta = a.bot || a.esce || a.ospite || !a.terminale ? '' : !inChat(a) ? T.hover.itsTalk : a.cartella ? T.hover.itsWorkspace : ''
   // Su cosa gira (models.js) entra nel fumetto solo con un modello o uno sforzo: la piattaforma da sola è già nella prima riga.
-  const dice = [`${a.nome} · ${tipo}`, nomeServer(a) ? T.server.livesOn(nomeServer(a)) : '', a.esce || a.ospite || !(a.modello || a.sforzo) ? '' : suCosaInfo(a, dati.q), a.esce ? T.figlio.gone : ins ? T.stato.both(ins.lavora, ins.aspetta) : `${dici(a.stato)}${secondi === null ? '' : T.tempo.forDur(durata(secondi))}`, pv ? T.sandbox.hover(pv.comando || pv.nome, bloccati) : '', a.stato === 'aspetta te' && a.domanda ? a.domanda : pv ? '' : a.dettaglio, ctx ? CTX.riga1(ctx, a) : '', a.subAttivi ? (a.vecchio !== undefined ? T.fermo.subsThen(plurale(a.subAttivi, ...T.n.subAgent)) : plurale(a.subAttivi, ...T.n.subAgentWorking)) : '', a.vecchio !== undefined && !a.esce ? T.fermo.avatar(Boolean(a.statoVecchio), oraDi(a.vecchio)) : '', a.esce ? '' : a.ospite ? T.sandbox.clickRun : pv ? (porta ? porta + T.sandbox.orLock : T.sandbox.clickCardOrLock) : porta || T.hover.itsCard]
+  const dice = [`${a.nome} · ${tipo}`, nomeServer(a) ? T.server.livesOn(nomeServer(a)) : '', a.esce || a.ospite || !(a.modello || a.sforzo) ? '' : suCosaInfo(a, dati.q), a.esce ? T.figlio.gone : ins ? T.stato.both(ins.lavora, ins.aspetta) : `${dici(a.stato)}${secondi === null ? '' : T.tempo.forDur(durata(secondi))}`, pv ? T.sandbox.hover(pv.comando || pv.nome, bloccati) : '', a.stato === 'aspetta te' && a.domanda ? a.domanda : pv ? '' : a.dettaglio, ctx ? CTX.riga1(ctx, a) : '', a.subAttivi ? (a.vecchio !== undefined ? T.fermo.subsThen(plurale(a.subAttivi, ...T.n.subAgent)) : plurale(a.subAttivi, ...T.n.subAgentWorking)) : '', a.vecchio !== undefined && !a.esce ? T.fermo.avatar(Boolean(a.statoVecchio), oraDi(a.vecchio)) : '', a.esce ? '' : a.ospite ? T.sandbox.clickRun : pv ? T.sandbox.clickCardOrLock : T.hover.itsCard]
   const mossa = mossaDi(a, dati), esp = parolaEspressione(a.esp, durata, a.stato === 'aspetta te')
   if (esp) dice.splice(4, 0, esp)
   const presa = `<rect class="presa" x="${x - 3}" y="${y - (p.seduto ? 15 : 2)}" width="${s + 6}" height="${s + (p.seduto ? 28 : 4)}"/>`
   const lucch = pv ? `<g class="lucch-m${bloccati ? ' blk' : ''}" data-prova="${e(pv.id)}"><rect x="${x + s - 6}" y="${y + s - 7}" width="12" height="12"/>${lucchetto(` x="${x + s - 4}" y="${y + s - 5}" width="8" height="8"`)}<rect class="lampo-b" data-blocchi="${e(pv.id)}" x="${x + s - 6}" y="${y + s - 7}" width="12" height="12"/></g>` : ''
-  const cosaApre = a.ospite ? ` data-prova="${e(pv.id)}"${premibile('av:' + a.chiave, T.sandbox.guestAria(a.nome))}` : ` data-scegli="${e(a.chiave)}"${porta ? azApri(versoAgente(a, null)) : ''}${premibile('av:' + a.chiave, T.ufficio.avatarAria(a.nome, tipo, `${ins ? T.stato.both(ins.lavora, ins.aspetta) : dici(a.stato)}${esp ? `, ${esp}` : ''}`, stanza.nome) + (porta ? `. ${porta}` : ''))}`
+  const cosaApre = a.ospite ? ` data-prova="${e(pv.id)}"${premibile('av:' + a.chiave, T.sandbox.guestAria(a.nome))}` : ` data-scegli="${e(a.chiave)}"${premibile('av:' + a.chiave, T.ufficio.avatarAria(a.nome, tipo, `${ins ? T.stato.both(ins.lavora, ins.aspetta) : dici(a.stato)}${esp ? `, ${esp}` : ''}`, stanza.nome))}`
   return `<g class="avatar c-${k}${viva ? ' viva' : ' quieta'}${ins ? ' anche-lavoro' : ''}${a.statoVecchio ? ' stato-vecchio' : ''}${a.esp ? ` ${a.esp.k}` : ''}${mossa}${dati.scelto === a.chiave ? ' scelto' : ''}"${a.esce ? ' aria-hidden="true"' : cosaApre}${info(dice)}>${tavolo}<rect class="sfondo" x="${x}" y="${y}" width="${s}" height="${s}"/>${faccia}<rect class="anello" x="${x}" y="${y}" width="${s}" height="${s}"/>${metro}${altrove}${nuvola}${sub}${nome}${presa}${lucch}</g>`
 }
 
@@ -2436,22 +2431,57 @@ function mappa(stanze, largo, tutto) {
   return `<svg class="${largo ? 'largo' : 'stretto'}" viewBox="0 0 ${pi.W} ${pi.H}" role="group" aria-label="${e(T.ufficio.mapAria(plurale(pi.stanze.length, ...T.n.room), plurale(quanti, ...T.n.agent)))}"><defs><pattern id="pav-${id}" width="8" height="8" patternUnits="userSpaceOnUse"><rect class="punto-p" x="3.5" y="3.5" width="1" height="1"/></pattern></defs>${pi.stanze.map(stanza).join('')}${impulsi}${tutti.join('')}</svg><div class="strato sopra ${largo ? 'largo' : 'stretto'}" data-g="w:${pi.W}" aria-hidden="true"><div class="effetti">${pi.stanze.filter(brucia).map((st) => fiamme(st, dati.provaFuoco ? 3 : undefined)).join('')}</div><div class="effetti">${dati.feste.map((f) => fuochi(f, pi.stanze)).join('')}</div>${luci}${vivi}</div>`
 }
 
-/** La scheda dell'avatar scelto: chi è, cosa sta facendo, le sue statistiche, e il tasto per andare da lui. */
+/**
+ * L'elenco in fondo alla scheda: una riga per ogni cosa che si apre, e si preme tutta. `dove` null: la riga si legge soltanto.
+ * Il fumetto porta il titolo intero e dice cosa apre il clic.
+ */
+const elencoDaAprire = (nome, chi, righe, ora) => `<p class="da-aprire-t"><b>${nome}</b> <span class="num">${righe.length}</span></p>
+    <ul class="da-aprire" data-scorre="scheda:${e(chi)}" aria-label="${nome}">${righe.map((r) => {
+      const k = chiave(r.stato), quando = fa(r.quando, ora), va = siApre(r.dove)
+      const dentro = `${segno(k)}<span class="titolo-a taglia">${e(r.titolo)}</span>${r.segna ? `<span class="segna">${r.segna}</span>` : ''}<span class="q">${r.dentro ? `<span class="taglia">${e(r.dentro)}</span>` : ''}<span class="c-${k}">${e(dici(r.stato))}</span>${quando ? `<span>${quando}</span>` : ''}</span>`
+      const dice = info(r.titolo, r.dentro, `${dici(r.stato)}${quando ? ` · ${quando}` : ''}`, va ? r.apre : T.ufficio.noTab)
+      return `<li${r.questo ? ' class="questo" aria-current="true"' : ''}>${va ? `<button type="button" class="riga-apri" data-k="apri:${e(r.id)}"${azApri(r.dove)}${dice}>${dentro}</button>` : `<span class="riga-apri"${dice}>${dentro}</span>`}</li>`
+    }).join('')}</ul>`
+
+/** Le chat aperte di un bot, dalla più recente (`elencoChat`). Se non se ne sa nessuna, la sua Home, o la sua casa. */
+function chatDelBot(a, bot, ora) {
+  const note = bot?.elencoChat || []
+  const righe = note.map((c) => ({ id: c.id, titolo: c.titolo || T.contesto.untitled, stato: c.stato, quando: c.quando, segna: c.home ? T.ufficio.mainChat : '', dove: chatDi(bot, c.id), apre: T.hover.itsChat }))
+  const dove = versoAgente(a, bot)
+  return elencoDaAprire(T.ufficio.openChats, a.chiave, righe.length ? righe : [{ id: 'casa', titolo: a.nome, stato: a.stato, quando: a.da, dove, apre: dove.chat ? T.hover.itsChat : T.hover.itsWorkspace }], ora)
+}
+
+/** Chi non è un bot sta con gli altri della sua stanza che non lo sono: prima lui, segnato, poi dal più recente. */
+function compagni(a, dati) {
+  const suo = (p, x) => !x.bot && chiaveAgente(x, p.nome) === a.chiave
+  const stanza = dati.q.progetti.find((p) => p.agenti.some((x) => suo(p, x)))
+  const da = (x) => x.da ?? (typeof x.daSecondi === 'number' ? dati.ora - x.daSecondi * 1000 : null)
+  const righe = (stanza?.agenti || []).filter((x) => !x.bot).map((x) => {
+    const chat = inChat(x), questo = suo(stanza, x)
+    return {
+      id: chiaveAgente(x, stanza.nome), titolo: x.nome, dentro: x.spazio || String(x.cartella || '').split(/[\\/]/).pop(), stato: x.stato, quando: da(x), questo, segna: questo ? T.ufficio.thisOne : '',
+      // Di una chat Orca apre solo lo spazio di lavoro: senza una cartella non c'è dove andare.
+      dove: chat && !x.cartella ? null : versoAgente(x, null),
+      apre: x.terminale && !chat ? T.hover.itsTerminal : T.hover.itsWorkspace
+    }
+  })
+  return elencoDaAprire(T.ufficio.inThisRoom, a.chiave, righe.sort((x, y) => y.questo - x.questo || (y.quando ?? 0) - (x.quando ?? 0)), dati.ora)
+}
+
+/** La scheda dell'avatar scelto: chi è, cosa sta facendo, le sue statistiche, e l'elenco di quello che si può aprire da lì. */
 function schedaAgente(a, stanza, dati) {
   const k = a.insieme ? 'aspetta' : chiave(a.stato)
   const bot = a.bot ? dati.q.bot.find((b) => b.nome.toLowerCase() === a.nome.toLowerCase()) : null
-  const bersaglio = versoAgente(a, bot)
   const secondi = a.daSecondi ?? (a.da ? (dati.ora - a.da) / 1000 : null)
   const fa = a.stato === 'aspetta te' && a.domanda ? a.domanda : a.dettaglio
   const esp = parolaEspressione(a.esp, durata, a.stato === 'aspetta te'), inPiu = esp ? ` · ${e(esp)}` : ''
   const tipo = cheCosa(a, dati.q)
   const figli = bot && (bot.figli || []).length ? `<p class="muto">${T.hover.startedAgents(plurale(bot.figli.length, ...T.n.agent), contaFigli(bot.figli).parole)}</p>` : ''
   const altro = [a.scheda && a.scheda !== a.nome ? T.ufficio.tab(a.scheda) : '', a.inSfondo ? T.ufficio.inBackground : '', !a.inOrca && !a.bot ? T.ufficio.outsideOrca : ''].filter(Boolean)
-  const va = siApre(bersaglio) && (a.bot || a.cartella || !inChat(a)) ? `<button type="button" class="tasto"${azApri(bersaglio)}>${a.bot ? T.ufficio.openChat : inChat(a) ? T.ufficio.openWorkspace : a.terminale ? T.ufficio.openTerminal : T.ufficio.openInOrca} ›</button>` : `<span class="muto">${T.ufficio.noTab}</span>`
   return `<aside class="scheda-agente box c-${k}${SVEGLIO(a) || a.insieme ? ' acceso' : ''}${a.insieme ? ' anche-lavoro' : ''}" id="scheda-agente" aria-label="${e(a.nome)}"><span class="tag">${e(tipo)} · ${e(stanza)}</span><button type="button" class="chiudi" data-scegli="" data-k="scheda:chiudi" aria-label="${T.ufficio.closeCard}" title="${T.ufficio.close}">✕</button>
     <div class="chi">${ritratto({ nome: a.nome, bot: a.bot, ...dati.fotoBot.get(a.nome.toLowerCase()), ...cartDi(a, dati.q), sbx: a.sbx, ctx: ctxDi(a) })}<div><div class="nome taglia">${suServer(a)}${e(nomeBreve(a))}</div>${numeroCtx(a, 'div')}${a.insieme ? `<div class="s">${dueSegni(a.insieme)}${inPiu}</div>` : `<div class="s c-${k}">${segno(k)} ${e(dici(a.stato))}${secondi === null ? '' : T.tempo.forDur(durata(secondi))}${a.statoVecchio ? ` · ${T.fermo.notUpdated}` : ''}${inPiu}</div>`}${suCosa(a, dati.q)}${tastiSandbox(a.sbx, 'scheda')}${fa ? `<div class="fa">${e(fa)}</div>` : `<div class="fa muto">${T.ufficio.nothingToReport}</div>`}</div></div>
     ${dati.q.fonti.motore.spento ? statisticheSenzaStato(a) : statistiche(a, dati.ora)}${figli}${altro.length ? `<p class="meta">${altro.map((t) => `<span>${e(t)}</span>`).join('')}</p>` : ''}
-    <p class="azioni">${va}</p></aside>`
+    ${a.bot ? chatDelBot(a, bot, dati.ora) : compagni(a, dati)}</aside>`
 }
 
 // ---------- la vista chiesta da un comando di Orca ----------

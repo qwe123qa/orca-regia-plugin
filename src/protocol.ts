@@ -126,6 +126,11 @@ export type Bot = {
   /** Gli id di tutte le sue chat aperte: una che non c'è è chiusa. Assente: non si sono lette. */
   chatAperte?: string[]
   /**
+   * Le sue chat aperte, tutte, dalla più recente, per la scheda dell'Office: quelle di `bot chats` (che le chiuse non le dà), con lo
+   * stato di `worktree ps` (una che lì non c'è è ferma). Finché `bot chats` non si è letto, solo quelle di `worktree ps`.
+   */
+  elencoChat?: { id: string; titolo: string; stato: string; quando: number | null; home?: true }[]
+  /**
    * Com'è finito ogni suo item che non è tra gli aperti (`bot item list --all`, gli ultimi 50): lo stato come lo dà Orca
    * (`done`, `canceled`; un altro: la lettura è di prima che si chiudesse) e quando. Niente titoli. Assente: non si sono letti.
    */
@@ -221,6 +226,8 @@ export type Agente = {
   inOrca: boolean
   terminale: string | null
   cartella: string
+  /** Il nome del suo spazio di lavoro in Orca. Assente: la CLI non lo elenca. */
+  spazio?: string
   domanda: string
   tocca: string[]
   subAttivi: number

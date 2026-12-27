@@ -767,7 +767,19 @@ html.light .scoppio .brilla b { background: var(--c); }
 .scheda-agente p.muto { font-size: 11px; }
 .scheda-agente .chiudi { position: absolute; top: 6px; right: 8px; color: var(--tenue); padding: 2px 5px; }
 .scheda-agente .chiudi:hover { color: var(--testo); }
-.scheda-agente .azioni { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+/* L'elenco di quello che si apre da lì: scorre dentro la scheda, che resta sotto la mappa anche con trenta chat. */
+.da-aprire-t { font-size: 11px; color: var(--tenue); }
+.da-aprire { max-height: min(232px, 38vh); overflow: hidden auto; overscroll-behavior: contain; border-top: 1px dashed var(--riga); }
+.da-aprire li + li { border-top: 1px dashed var(--riga); }
+.riga-apri { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1px 8px; align-items: baseline; width: 100%; padding: 5px 6px 5px 4px; text-align: left; font-size: 12px; }
+.riga-apri .titolo-a { grid-column: 2; color: var(--testo); }
+.riga-apri .segna { font-size: 10.5px; color: var(--menta); white-space: nowrap; }
+.riga-apri .q { grid-column: 2 / -1; display: flex; gap: 0 10px; min-width: 0; font-size: 10.5px; color: var(--tenue); }
+.riga-apri .q > * { flex: none; }
+.riga-apri .q > .taglia { flex: 0 1 auto; min-width: 0; }
+.riga-apri .q > [class^='c-'] { color: var(--c); }
+.da-aprire .questo, button.riga-apri:hover { background: var(--pan2); }
+.da-aprire button:focus-visible { outline-offset: -2px; }
 
 /* Incroci */
 .esito { padding: 9px 12px; }

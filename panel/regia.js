@@ -503,7 +503,6 @@ async function apriPagina(d) {
   disegna()
 }
 
-/** Vero se quello che si voleva è venuto davanti: non se Orca non lo trova, o se di un terminale si è aperta solo la scheda. */
 async function apriInOrca(d) {
   let esito
   try {
@@ -513,12 +512,11 @@ async function apriInOrca(d) {
   }
   if (esito.aperto) {
     if (esito.motivo) avviso(V.motivo(esito.motivo))
-    return !V.senzaTerminale(JSON.parse(d.apri), esito)
+    return
   }
   // Orca non lo trova: se l'elemento ha un ripiego (la scheda del bot qui nel pannello) si va lì.
   if (d.ripiego && vai(d.ripiego)) avviso(T.pannello.openChatFallback)
   else avviso(V.motivo(esito.motivo) || T.pannello.cannotOpen)
-  return false
 }
 
 /** Ridisegna e salva quali schede dei bot sono aperte e quali richiuse. */
@@ -690,13 +688,6 @@ document.addEventListener('click', async (evento) => {
     scrollTo(0, 0)
   } else if (d.vai) {
     vai(d.vai)
-  } else if ('scegli' in d && d.apri) {
-    // Un agente della mappa con una conversazione: ci si va subito. Se non viene davanti, si apre la sua scheda.
-    if (await apriInOrca(d)) return
-    scelte.scelto = d.scegli
-    scelte.prova = ''
-    disegna()
-    $('scheda-agente')?.scrollIntoView({ block: 'nearest', behavior: fermo ? 'auto' : 'smooth' })
   } else if ('scegli' in d) {
     // Un clic su un avatar apre la sua scheda sotto la mappa; un altro clic, o la ✕, la chiude.
     scelte.scelto = scelte.scelto === d.scegli ? '' : d.scegli
