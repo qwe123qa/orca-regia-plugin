@@ -28,7 +28,7 @@ export type Scheda = {
   bot: string | null
   terminali: number
   ultimaAttivita: number | null
-  pr: { numero: number | null; titolo: string; stato: string; controlli: string } | null
+  pr: { numero: number | null; titolo: string; controlli: string } | null
   agenti: AgenteScheda[]
 }
 
@@ -101,9 +101,6 @@ export type Bot = {
   /** In Orca ha un'immagine caricata che da qui non si può leggere (sta su un altro computer, o il file manca): porta le iniziali. */
   fotoManca?: true
   inPausa: boolean
-  /** Il tipo di agente del bot, in parole («Claude Code»). Vuoto: non si sa. */
-  agente: string
-  specialita: string
   /** La sessione del bot nella sua casa, se Orca la elenca: dice se sta lavorando adesso. */
   sessione: { stato: string; da: number | null; percorso: string; terminale: string | null } | null
   /** Una sua chat, qualunque, sta rispondendo adesso, e da quando: `sessione` può essere un'altra, che aspetta una risposta. Assente: nessuna. */
@@ -132,7 +129,6 @@ export type Bot = {
   esiti?: Record<string, [stato: string, quando: number | null]>
   /** I titoli delle chat di gruppo in cui sta (`bot chats`, id «bot-group-member-…»): due bot nello stesso gruppo sono un team. Assente: nessuna. */
   gruppi?: string[]
-  chat: { ultimaAttivita: number | null; ultimoDetto: string; ultimaRichiesta: string; /** Come in `Conversazione`. */ nascosta?: true }[]
   item: {
     uid: string
     numero: number
@@ -159,9 +155,6 @@ export type Bot = {
    * chi lavora, chi ha finito. Vuoto: nessuno (o non si sa: senza CLI restano solo i sub-agenti).
    */
   figli?: Figlio[]
-  /** Quanti sub-agenti delle sue sessioni hanno già finito. Null: non si sa. */
-  subConclusi?: number | null
-  automazioni: Quadro['automazioni']
   /** Riconosciuto solo dal Motore, perché la CLI non risponde: niente item né worker. */
   soloMotore?: boolean
   /** Vive su un server abbinato: quello che lo riguarda si legge e si manda lì, o non si manda. Senza: questo computer. */
@@ -181,10 +174,6 @@ export type Figlio = {
   stato: 'lavoro' | 'aspetta' | 'finito' | 'errore' | 'fermo'
   /** Il tipo di agente in parole («Claude Code»). Vuoto: non si sa. */
   agente: string
-  /** Il modello, da `orchestration worker-list`. Assente: non si sa. */
-  modello?: string
-  /** Lo sforzo, da `orchestration worker-show`. Assente: non si sa. */
-  sforzo?: string
   /** Un sub-agente visto nell'ultimo file di stato, che ora è fermo: c'era allora, adesso non si sa. */
   vecchio?: boolean
   da: number | null

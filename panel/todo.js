@@ -325,7 +325,7 @@ function collegata(chat, q) {
   if (!chat) return ''
   if (scaduta(chat, q)) return `<span class="todo-chat scaduta"><span class="taglia">${e(nomeChat(chat))}</span> <b>${T.todo.linkGone}</b></span>`
   const b = q.bot.find((x) => x.id === chat.bot), adesso = legameDi(q, chat.id)
-  return `<button type="button" class="collega todo-chat taglia"${azApri(chatDi(b, chat.id), 'bot:' + (b?.nome ?? chat.nome))} title="${T.tabellone.openChat}">${e(nomeChat(adesso ?? chat))} ›</button>`
+  return `<button type="button" class="collega todo-chat taglia"${azApri(chatDi(b, chat.id))} title="${T.tabellone.openChat}">${e(nomeChat(adesso ?? chat))} ›</button>`
 }
 /** Le voci del menu delle chat, uguali per una cosa nuova e per una che si riscrive: nessuna, i gruppi, e sempre quella scelta. */
 function opzioni(q, scelta, chat, chiusa) {

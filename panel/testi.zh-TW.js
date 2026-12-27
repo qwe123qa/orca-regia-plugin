@@ -62,7 +62,6 @@ export const ZH_TW = {
     worker: due('個工作者'),
     room: due('個房間'),
     subAgentWorking: due('個子代理程式工作中'),
-    automationOff: due('個自動化已關閉'),
     providerAgent: (nome) => due(`個 ${nome} 代理程式`)
   },
 
@@ -180,8 +179,6 @@ export const ZH_TW = {
     subAgents: '子代理程式',
     subAgent: '子代理程式',
     subMore: (n) => `還有 ${n} 個`,
-    agent: '代理程式',
-    session: '工作階段',
     of: (w) => `共 ${w}`,
     contextUsed: (usati, finestra) => `已用上下文：${usati} / ${finestra} token`,
     expiresIn: '距離到期 ',
@@ -198,7 +195,6 @@ export const ZH_TW = {
     queueView: CLICK + '佇列檢視',
     officeView: CLICK + '辦公室檢視',
     officeViewWaiting: CLICK + '辦公室檢視，只看等待中的',
-    botCard: (nome) => `${CLICK}${nome} 的卡片`,
     toYou: (nome) => `${nome} → 你`,
     tasksWaitingAnswer: (x) => `${x}在等你回答`,
     inQueueOverall: (n) => `佇列中共 ${n} 項`,
@@ -276,7 +272,7 @@ export const ZH_TW = {
       subAgent: '子代理程式'
     },
     helpDirect: '你直接跟機器人對話，所以連線從你直達每個機器人：機器人或它的工作者在工作時是藍色，有事等你處理時是琥珀色，出錯時是紅色。兩側的「佇列」和「辦公室」只是進入該分頁的捷徑，工作不會經過它們。',
-    help: (nota) => `點擊機器人會開啟等你處理的聊天（有好幾個時開等最久的），沒有的話開啟動了出錯工作者的聊天，再來是它正在工作的聊天，再沒有才開 Home 聊天；點擊工作者會開啟它的終端機，點擊辦公室會進入該檢視。將滑鼠移到上面可查看數字：${nota}左上角的實心數字是它啟動且目前有活動（工作中、等待中或失敗）的代理程式數量。每個工作者有自己的卡片，以連線接到它的機器人；掛在卡片下方的小圓點是子代理程式：工作時閃爍，完成後變淡。如果機器人有事等你處理，同時又在工作，兩種狀態都會顯示，琥珀色卡片會帶有藍色邊框。虛線流向接收工作的一方；在安靜的連線上，小方塊標出接收方。`,
+    help: (nota) => `點擊機器人會開啟你和它最後的對話；點擊工作者會開啟它的終端機，點擊辦公室會進入該檢視。將滑鼠移到上面可查看數字：${nota}左上角的實心數字是它啟動且目前有活動（工作中、等待中或失敗）的代理程式數量。每個工作者有自己的卡片，以連線接到它的機器人；掛在卡片下方的小圓點是子代理程式：工作時閃爍，完成後變淡。如果機器人有事等你處理，同時又在工作，兩種狀態都會顯示，琥珀色卡片會帶有藍色邊框。虛線流向接收工作的一方；在安靜的連線上，小方塊標出接收方。`,
     helpMsg: (lead) => `機器人右上角的「N 則」是今天與 ${lead} 之間的訊息數；`
   },
 
@@ -285,7 +281,6 @@ export const ZH_TW = {
     kindOf: (nome, tipo, padre) => `${nome} · ${padre} 的${tipo}`,
     gone: '已離開',
     moreStartedBy: (x, padre) => `由 ${padre} 啟動的 ${x}`,
-    listedBelow: '它們列在辦公室裡它的卡片上',
     startedBy: (x, padre) => `${padre} 啟動了 ${x}`
   },
 
@@ -301,17 +296,16 @@ export const ZH_TW = {
     answerInOrca: '在 Orca 回答',
     answerInOrcaHint: '在 Orca 開啟這個項目，在那裡寫的就是你本人的回答。',
     answerItem: (dove, titolo) => `${dove}：${titolo}`,
-    goCard: (nome) => `前往 ${nome} 的卡片`,
     details: (cosa) => `顯示問題：${cosa}`,
     createBotBadge: '建立機器人的卡片',
     createBotBody: (nome, bot, server, chat) => `這個項目提到一張${nome ? `為 ${nome} ` : ''}建立機器人的卡片。Orca 只會在${server ? ` ${server} 上` : ''} ${bot} 的聊天裡顯示它${chat ? `，可能在「${chat}」中` : ''}。`,
+    noChat: (nome) => `Orca 沒有可以為 ${nome} 開啟的聊天`,
     openBotInOrca: (bot) => `在 Orca 中開啟 ${bot}`,
     open: (da) => `已開啟 ${da}`,
     nothing: { decidere: '沒有待決定的項目', corso: '目前沒有進行中的項目', attesa: '沒有等待中的項目', previste: '沒有已規劃的項目', '': '佇列是空的' },
     clearFilter: '清除篩選',
     showOnly: '只顯示這些',
     fourNumbers: '用四個數字看佇列',
-    today: '今天',
     toDecide: '待決定',
     empty: '佇列是空的',
     noBotItem: '沒有機器人有未完成項目。',
@@ -338,12 +332,7 @@ export const ZH_TW = {
     noCli: (laCoda) => `Orca CLI 沒有回應：恢復後，${laCoda}就會回來。`,
     noBots: 'Orca 還沒有列出任何機器人：只要有機器人出現未完成項目，佇列就會開始有內容。',
     botNotFound: (bot) => `「${bot}」不是 Orca 的機器人：沒有佇列。請檢查「Bot that holds the queue」設定，或留空以查看所有機器人的項目。`,
-    outside: (chi, dove) => `佇列之外：<b>${chi}</b>（${dove}）在等你。`,
-    inShort: (laCoda) => `${laCoda}摘要`,
-    noBotItemYet: '還沒有機器人有未完成項目。',
-    botNoTasks: (bot) => `${bot} 的佇列裡還沒有任務。`,
-    briefNothing: '今天沒有待決定的事。',
-    openQueue: '開啟佇列 ›'
+    outside: (chi, dove) => `佇列之外：<b>${chi}</b>（${dove}）在等你。`
   },
 
   server: {
@@ -384,47 +373,12 @@ export const ZH_TW = {
     num: (n) => `PR #${n}`,
     checks: (x) => `檢查：${x}`,
     none: '無',
-    state: { errore: '未通過', finito: '已通過', lavoro: '執行中', fermo: '無' },
-    parole: { open: '開啟中', draft: '草稿', merged: '已合併', closed: '已關閉', passing: '已通過', success: '已通過', failing: '未通過', failure: '未通過', pending: '執行中', neutral: '中性' }
+    state: { errore: '未通過', finito: '已通過', lavoro: '執行中', fermo: '無' }
   },
 
   bot: {
-    collapse: (n) => `收合 ${n}`,
-    collapseShort: '收合',
-    expandAll: '全部展開',
-    collapseAll: '全部收合',
     tag: '機器人',
-    openChat: '開啟聊天 ›',
-    openChatNamed: (titolo) => `開啟聊天「${titolo}」`,
-    stateNotUpdated: '狀態檔沒有在更新',
-    stateNoSession: '狀態檔裡沒有這個機器人的工作階段',
-    cannotRead: (perche) => `${perche}：無法讀取模型、推理強度、上下文和快取。`,
-    cliDown: 'Orca CLI 沒有回應：只顯示狀態檔回報的這個機器人的工作階段。CLI 恢復後，項目、工作者和自動化就會回來。',
-    rows: { now: '目前', items: '項目', spawned: '已啟動', next: '接下來', said: '最近說' },
-    failedWorker: (nome) => `${nome} 出錯，還沒恢復`,
-    followingWorker: (titolo, dur) => `正在跟進工作者「${titolo}」${dur ? `，已 ${dur}` : ''}`,
-    inProgressTitle: (titolo) => `進行中：${titolo}`,
-    lastRequest: (ago) => `<span class="muto">上一個要求${ago ? `（${ago}）` : ''}：</span>`,
-    answering: (dur) => `正在回答${dur ? `，已 ${dur}` : ''}`,
-    listeningNoRequest: '待命，最近沒有要求',
-    handoffsClosed: (fatte, x) => `${x}中有 ${fatte} 次已關閉`,
-    goQueue: '前往佇列 ›',
-    andMore: (n) => `還有 ${n} 項`,
-    noOpenItems: '沒有未完成項目',
-    started: '已啟動',
-    subFinished: (x) => `${x}先前已完成`,
-    andIdleTabs: (x) => `另有 ${x}`,
-    noAgents: '沒有執行中的代理程式',
-    runsOnlyIfNeeded: '僅在需要時執行',
-    noAutomations: '沒有自動化',
-    nothingRecent: '最近沒有內容',
-    comingSoonTag: '即將加入',
-    notBotYetLong: '還不是 Orca 的機器人。成為機器人之後，它在做什麼、它的項目、工作者和自動化都會顯示在這裡。',
-    title: '機器人在做什麼',
-    nActive: (n) => `${n} 個活動中`,
-    nComing: (n) => `，${n} 個即將加入`,
-    noBots: '沒有機器人：Orca CLI 沒有列出任何機器人。',
-    noCli: 'Orca CLI 沒有回應：恢復後，機器人就會回來。'
+    runsOnlyIfNeeded: '僅在需要時執行'
   },
 
   panoramica: {
@@ -778,8 +732,7 @@ export const ZH_TW = {
     workerDown: (motivo) => `外掛的背景程式沒有回應（${motivo}）。請試試「重新整理」。`,
     errorWord: '錯誤',
     workerDownStale: '外掛的背景程式沒有回應：你看到的是上次讀取的資料。',
-    openChatFallback: '無法在 Orca 中開啟聊天：已帶你前往它的卡片。',
-    cannotOpen: '無法在 Orca 中開啟。',
+    cannotOpen: '無法在 Orca 中開啟。'
   },
 
   prefs: {

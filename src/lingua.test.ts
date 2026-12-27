@@ -12,9 +12,7 @@ const forma = (x: any, dove = ''): string[] =>
 
 test('the Traditional Chinese tables have every key of the English ones, with the same kind of value', async () => {
   const { TABELLE } = await import('../panel/testi.js')
-  // `pr.parole` is a dictionary of words that English leaves as GitHub writes them.
-  const senzaParole = (t: any) => forma({ ...t, pr: { ...t.pr, parole: 0 } }).sort()
-  assert.deepEqual(senzaParole(TABELLE['zh-TW']), senzaParole(TABELLE.en))
+  assert.deepEqual(forma(TABELLE['zh-TW']).sort(), forma(TABELLE.en).sort())
   const senzaFrasi = (lingua: 'en' | 'zh-TW') => forma({ ...parole(lingua), frasi: {} }).sort()
   assert.deepEqual(senzaFrasi('zh-TW'), senzaFrasi('en'))
 })

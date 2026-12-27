@@ -557,7 +557,6 @@ export function normaSchede(worktrees: Grezzo[], casa = '', modelli?: ModelliWor
         ? {
             numero: pr.number ?? null,
             titolo: corto(pr.title, 90),
-            stato: String(pr.state ?? ''),
             controlli: String(pr.checksStatus ?? pr.checks ?? '')
           }
         : null,
@@ -1061,13 +1060,6 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
     }
     const buio = alBuio(server?.via ?? '')
     conversazioni.push(...conversazioniDi({ id: String(b.id), nome }, chat, grezzeSue, riconosci, (id) => chatDi.get(id), casa, buio))
-    // L'ultima richiesta di una chat, se si può mostrare: se quella che c'è può essere di un'automazione, vale quella che Orca
-    // dice scritta da una persona, o niente.
-    const richiestaDi = (c: Grezzo): unknown => {
-      const u = grezzeSue.find((g) => sessioneDiAgente(g) === String(c.id))?.botLatestRequest
-      if (!buio && u?.from !== 'automation' && riconosci(c.lastAsked, c.title, undefined, c.id) === undefined) return c.lastAsked
-      return u?.from === 'person' && u.text && riconosci(u.text, c.title, u, c.id) === undefined ? u.text : ''
-    }
     const chatHome = chat.find((c) => c?.home === true && c.id)
     const ultimaChat = ultimaChatDi(Array.isArray(dati.chat?.chats) ? chat : null, grezzeSue, diGiro, casa)
     // Le chat di gruppo in cui sta: il titolo è quello del gruppo, uguale per i suoi membri.
@@ -1080,8 +1072,6 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
       emoji: null,
       fotoSua: null,
       inPausa: Boolean(b.paused),
-      agente: nomeAgente(b.agent),
-      specialita: corto(b.specialty, 150, casa),
       sessione: casaBot && sessione ? { stato: sessione.stato, da: sessione.da, percorso: casaBot.percorso, terminale: sessione.terminale } : null,
       ...(alLavoro.length ? { risponde: { da: alLavoro.some((d) => d !== null) ? Math.max(...alLavoro.map((d) => d ?? 0)) : null } } : {}),
       // Vuota solo se la CLI lo dice (`null` in tutti e due i campi): una che non li dà non toglie niente.
@@ -1091,15 +1081,8 @@ export function normaCli(letta: CliGrezza, casa = ''): ParteCli {
       ...(ultimaChat ? { ultimaChat } : {}),
       ...(esiti ? { esiti } : {}),
       ...(gruppi.length ? { gruppi } : {}),
-      chat: chat.slice(0, 1).map((c) => ({
-        ...(buio && c.lastAsked && !richiestaDi(c) && riconosci(c.lastAsked, c.title, undefined, c.id) === undefined ? { nascosta: true as const } : {}),
-        ultimaAttivita: ms(c.lastActivityAt),
-        ultimoDetto: primaRiga(c.lastSaid, 130, casa).replace(/\*\*/g, ''),
-        ultimaRichiesta: primaRiga(richiestaDi(c), 130, casa).replace(/\*\*/g, '')
-      })),
       item,
       worker: [],
-      automazioni: automazioni.filter((a) => a.botId === b.id),
       ...(server ? { server } : {})
     }
   })
@@ -1244,7 +1227,7 @@ const STATO_FIGLIO: Record<string, Figlio['stato']> = { 'al lavoro': 'lavoro', '
  * list` e `worktree ps`; quelli con un compito sono worker di orchestrazione, e `orchestration worker-list`
  * dice se la consegna è fallita o riuscita) e i sub-agenti di Claude Code delle sue sessioni (dal Motore).
  */
-export function figliDi(bot: Bot, progetti: Progetto[], operai: Operaio[] = []): { figli: Figlio[]; subConclusi: number | null } {
+export function figliDi(bot: Bot, progetti: Progetto[], operai: Operaio[] = []): Figlio[] {
   const perTerminale = new Map(operai.map((o) => [o.terminale, o]))
   const figli: Figlio[] = []
   for (const s of bot.worker) {
@@ -1257,21 +1240,19 @@ export function figliDi(bot: Bot, progetti: Progetto[], operai: Operaio[] = []):
       if (consegna?.stato === 'errore') stato = 'errore'
       else if (consegna?.stato === 'finito' && suo !== 'lavoro' && suo !== 'aspetta') stato = 'finito'
       else if (consegna?.stato === 'aspetta' && suo !== 'lavoro') stato = 'aspetta'
-      figli.push({ chiave: `t:${g.terminale ?? `${s.percorso}#${i}`}`, nome: corto(g.titolo || s.nome, 60), tipo: g.worker || consegna ? 'worker' : 'agente', stato, agente: nomeAgente(g.tipo), ...suCosaGira(g), da: g.da, apri: { percorso: s.percorso, terminale: g.terminale, ...(s.server ? { server: s.server } : {}) } })
+      figli.push({ chiave: `t:${g.terminale ?? `${s.percorso}#${i}`}`, nome: corto(g.titolo || s.nome, 60), tipo: g.worker || consegna ? 'worker' : 'agente', stato, agente: nomeAgente(g.tipo), da: g.da, apri: { percorso: s.percorso, terminale: g.terminale, ...(s.server ? { server: s.server } : {}) } })
     })
   }
   // Le sessioni del bot, come le vede il Motore: ogni sub-agente al lavoro è un figlio.
-  let conclusi: number | null = null
   const sessioni = progetti.flatMap((p) => p.agenti).filter((a) => a.bot && a.server === bot.server?.via && a.nome.toLowerCase() === bot.nome.toLowerCase())
   sessioni.forEach((a, n) => {
-    if (a.subConclusi !== null) conclusi = (conclusi ?? 0) + a.subConclusi
     // Di un sub-agente si sa solo che c'è: cosa fa non esce dal worker.
     for (let i = 0; i < a.subAttivi; i++) {
       figli.push({ chiave: `s:${bot.id}:${n}:${i}`, nome: `sub-agent ${i + 1}`, tipo: 'sub', stato: 'lavoro', agente: 'Claude Code', da: null, apri: null, ...(a.vecchio ? { vecchio: true } : {}) })
     }
   })
   figli.sort((x, y) => PESO_FIGLIO[x.stato] - PESO_FIGLIO[y.stato])
-  return { figli, subConclusi: conclusi }
+  return figli
 }
 
 // ---------- il file di stato facoltativo (il «Motore») ----------
@@ -2044,13 +2025,9 @@ export function componi(x: Ingressi): Quadro {
         emoji: null,
         fotoSua: null,
         inPausa: false,
-        agente: a.agente,
-        specialita: a.dettaglio,
         sessione: null,
-        chat: [],
         item: [],
         worker: [],
-        automazioni: [],
         soloMotore: true
       }))
       // Una volta per bot, non una per sessione.
@@ -2082,9 +2059,9 @@ export function componi(x: Ingressi): Quadro {
   const falliti = new Set((cli?.operai ?? []).filter((o) => o.stato === 'errore').map((o) => o.terminale))
   if (falliti.size) progetti = progetti.map((p) => ({ ...p, agenti: p.agenti.map((a) => (!a.bot && a.terminale && falliti.has(a.terminale) && (a.stato === 'finito' || a.stato === 'fermo') ? { ...a, stato: 'errore' } : a)) }))
   bot = bot.map((b) => {
-    const sua = figliDi(b, progetti, cli?.operai ?? [])
-    const errori = sua.figli.filter((f) => f.stato === 'errore').length + progetti.flatMap((p) => p.agenti).filter((a) => a.bot && a.stato === 'errore' && a.server === b.server?.via && a.nome.toLowerCase() === b.nome.toLowerCase()).length
-    return { ...b, ...sua, ...(errori ? { errori } : {}) }
+    const figli = figliDi(b, progetti, cli?.operai ?? [])
+    const errori = figli.filter((f) => f.stato === 'errore').length + progetti.flatMap((p) => p.agenti).filter((a) => a.bot && a.stato === 'errore' && a.server === b.server?.via && a.nome.toLowerCase() === b.nome.toLowerCase()).length
+    return { ...b, figli, ...(errori ? { errori } : {}) }
   })
   const automazioni = cli?.automazioni ?? (x.api.automazioni ? normaAutomazioni(x.api.automazioni) : [])
 

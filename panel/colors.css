@@ -45,7 +45,6 @@
   --alone1: transparent; --alone2: transparent;
   --mono: var(--orca-font-mono, ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", monospace;
   --ombra: #000000b3; --scansione: transparent; --tinta: transparent; --inverti: none;
-  --sem1: #ff6568; --sem2: #eab308; --sem3: #86efac;
   color-scheme: dark;
 }
 :root[data-colori="orca"].light {
@@ -69,7 +68,6 @@
   --blu: #1d4ed8; --ambra: #9a5b00; --verde: #0f766e; --rosso: #8f0014;
   --p0: #8f0014; --p1: #b13a0b; --p2: #9a5b00;
   --ombra: #0000002e; --inverti: invert(1);
-  --sem1: #e40014; --sem2: #ca8a04; --sem3: #147638;
   color-scheme: light;
 }
 
@@ -86,7 +84,6 @@
   --guasto-f: #3a0a0a66; --avviso-f: #3a250566; --alone1: #0f3a1c55; --alone2: transparent;
   --mono: "Cascadia Mono", "Cascadia Code", ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", monospace;
   --ombra: #000000cc; --scansione: #0000005c; --tinta: #2bff88; --inverti: none;
-  --sem1: #ff5c5c; --sem2: #ff9f1a; --sem3: #2bff88;
   color-scheme: dark;
 }
 
@@ -103,7 +100,6 @@
   --p0: #9b0000; --p1: #a35200; --p2: #7a5c00;
   --guasto-f: #9b000014; --avviso-f: #a3520014; --alone1: transparent; --alone2: transparent;
   --ombra: #00000059; --scansione: transparent; --tinta: transparent; --inverti: invert(1);
-  --sem1: #9b0000; --sem2: #a35200; --sem3: #00703c;
   color-scheme: light;
 }
 :root[data-colori="contrast"].dark {
@@ -116,7 +112,6 @@
   --p0: #ff8a8a; --p1: #ffa64d; --p2: #fff35c;
   --guasto-f: #ff8a8a1f; --avviso-f: #ffc2331a;
   --ombra: #000000; --inverti: none;
-  --sem1: #ff8a8a; --sem2: #ffc233; --sem3: #5cff8a;
   color-scheme: dark;
 }
 

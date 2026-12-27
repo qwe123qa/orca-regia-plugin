@@ -2,7 +2,7 @@
    Token, bordi, barre, cartellini e animazioni vengono da lì. Il design system è scuro: il pannello
    resta in questi colori anche col tema chiaro di Orca, quindi qui non si leggono le variabili --orca-*.
    Questo è il template di colore «Classic»; gli altri (Orca, Terminal, High contrast) ridefiniscono gli
-   stessi token in colors.css. I pochi colori che i template cambiano e Classic no (ombre, semaforo, righe
+   stessi token in colors.css. I pochi colori che i template cambiano e Classic no (ombre, righe
    delle foto, tinta delle foto, segno di Grok) sono `var(--x, <valore di Classic>)`: senza template, sono quelli di prima. */
 :root {
   --bg: #050c0a; --pan: #08130f; --pan2: #0b1a15; --riga: #1b4638; --riga2: #12312a;
@@ -55,9 +55,10 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 /* Barra della finestra e schede */
 .testa { position: sticky; top: 0; z-index: 5; background: var(--fondo); }
 .barra { display: flex; align-items: center; gap: 7px; padding: 8px 12px; background: var(--testata); color: var(--spento); font-size: 11.5px; }
-.barra i { width: 10px; height: 10px; border-radius: 50%; background: var(--sem1, #f25f57); flex: none; }
-.barra i:nth-child(2) { background: var(--sem2, #f8bc2f); } .barra i:nth-child(3) { background: var(--sem3, #2bc840); }
-.barra h1 { flex: 1; min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Il titolo sta al centro di tutta la barra: a sinistra c'è un vuoto largo quanto i due tasti a destra. Se non ci sta, il vuoto
+   si stringe per primo, e solo dopo il titolo si tronca. */
+.barra::before { content: ""; flex: 0 9999 55px; }
+.barra h1 { flex: 1 1 auto; min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .aggiorna { color: var(--tenue); flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; margin: -5px -3px; }
 .aggiorna svg { width: 17px; height: 17px; fill: currentColor; }
 .aggiorna:hover { color: var(--menta); }
@@ -140,7 +141,6 @@ svg.su-server { color: var(--c, var(--menta2)); }
 .subs.vecchi circle { fill: none; stroke: var(--spento); stroke-width: 1.2; }
 .scrivania.stato-vecchio .chi { opacity: 0.6; }
 .figlio.vecchio .pip { stroke-dasharray: 2 2; }
-.righe li.vecchio .nome-figlio { color: var(--tenue); }
 .avviso { margin: 6px 12px 0; border: 1px solid var(--ambra); color: var(--ambra); padding: 4px 9px; background: var(--avviso-f); font-size: 11.5px; }
 
 main { padding: 14px 12px 12px; flex: 1; min-width: 0; width: 100%; max-width: 1240px; margin: 0 auto; }
@@ -261,7 +261,7 @@ h2 small.num { margin-left: auto; color: var(--testo); font-weight: 600; font-si
 .stat .sub-uno .su { flex: 1; min-width: 0; }
 .stat .sub-uno .v { color: var(--tenue); flex: none; }
 
-/* Panoramica: il diagramma in cima, poi le schede dei bot; nella scheda del bot che tiene la coda c'è la coda in breve */
+/* Panoramica: il diagramma in cima, poi i messaggi recenti */
 .diagramma { border: 1px solid var(--riga); background: var(--velo); padding: 10px 6px 6px; }
 .diagramma svg { display: block; width: 100%; height: auto; overflow: visible; }
 .diagramma > .largo { display: none; }
@@ -331,7 +331,6 @@ h2 small.num { margin-left: auto; color: var(--testo); font-weight: 600; font-si
 @keyframes esce { from { opacity: 0.9; } to { opacity: 0; transform: translateY(4px) scale(0.5); } }
 .pip-l { width: 8px; height: 8px; background: var(--c); display: inline-block; flex: none; }
 .pip-l.tondo { border-radius: 50%; }
-.nome-figlio { color: var(--testo); font-weight: 700; }
 
 /* I fili: niente frecce. Sono trattini che scorrono da chi passa il lavoro a chi lo riceve
    (il bagliore è del colore di stato). --passo è il tempo di un trattino, --alone il bagliore: v1, v2, v3 crescono coi messaggi di oggi.
@@ -361,8 +360,7 @@ h2 small.num { margin-left: auto; color: var(--testo); font-weight: 600; font-si
 .mosso.v2 { --passo: 0.55s; --alone: 6.5; }
 .mosso.v3 { --passo: 0.36s; --alone: 8; }
 /* La striscia di un tratto dritto: parte da (--x, --y), è lunga --l e girata di --a gradi; è alta quanto il
-   trattino più il bagliore sopra e sotto, e ritaglia quello che ci scorre dentro. Solo gli <i> dei fili: nelle
-   schede dei bot «pezzo» è anche ogni riga di «now» (uno <span>), che deve restare dov'è. */
+   trattino più il bagliore sopra e sotto, e ritaglia quello che ci scorre dentro. Solo gli <i> dei fili. */
 i.pezzo { --alta: calc(var(--tr) + 2 * var(--alone)); position: absolute; left: calc(var(--x) * var(--u)); top: calc((var(--y) - var(--alta) / 2) * var(--u)); width: calc(var(--l) * var(--u)); height: calc(var(--alta) * var(--u)); transform-origin: 0 50%; transform: rotate(calc(var(--a) * 1deg)); overflow: hidden; }
 i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 /* I trattini (7 pieni, 5 vuoti), ognuno col suo bagliore; --o è dove riprendono dopo i tratti prima. */
@@ -496,65 +494,21 @@ ul.opzioni { display: grid; gap: 5px; min-width: 0; margin: 0; padding: 0; list-
 .quieto b { color: var(--testo); font-weight: 700; }
 .quieto span { color: var(--tenue); font-size: 11.5px; }
 
-/* La coda in breve, dentro la scheda del bot che la tiene, nella Panoramica: i tre numeri, le decisioni in una riga, il tasto. */
-.coda { min-width: 0; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--riga2); }
-.coda-testa { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-bottom: 4px; }
-.breve-numeri { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 11.5px; color: var(--tenue); margin-bottom: 7px; }
-.breve-numeri .vivo b { color: var(--c); }
-.breve-numeri b { color: var(--spento); font-weight: 700; }
-.breve { border-top: 1px solid var(--riga2); margin-bottom: 9px; }
-.breve li { display: flex; align-items: center; gap: 9px; padding: 5px 2px; border-bottom: 1px solid var(--riga2); min-width: 0; }
-.breve .cosa { flex: 1; color: var(--testo); font-size: 11.5px; }
-.breve.con-pal .cosa:first-child { padding-left: 18px; }
-.breve .prog { margin-right: 4px; }
-.breve-niente { margin-bottom: 9px; }
 .fuori { margin-top: 8px; display: grid; gap: 4px; font-size: 11.5px; color: var(--tenue); }
 .fuori li { display: flex; gap: 7px; align-items: baseline; overflow-wrap: anywhere; min-width: 0; }
 .fuori b { color: var(--ambra); font-weight: 700; }
 .fuori .tasto { margin-left: 4px; }
 
-.bots { display: grid; gap: 9px 14px; grid-template-columns: 1fr; padding-top: 4px; align-items: start; }
-.bot { min-width: 0; padding: 12px 12px 9px; }
-.bot.previsto { position: relative; border: 1.5px dashed var(--riga); --c: var(--tenue); background: transparent; opacity: 0.85; }
-.bot-testa { display: flex; gap: 11px; align-items: flex-start; min-width: 0; margin-bottom: 14px; }
-.bot-testa .pfp { --lato: 60px; }
-.bot.previsto .pfp { border-style: dashed; border-color: var(--riga); background: transparent; --lato: 44px; }
-.bot.previsto .pfp .cart { border-color: var(--riga); border-style: dashed; }
-.bot.previsto .bot-testa { margin-bottom: 10px; }
-.bot-chi { flex: 1; min-width: 0; }
-.bot-riga { display: flex; gap: 4px 9px; align-items: baseline; flex-wrap: wrap; min-width: 0; }
-.bot-nome { font-size: 13.5px; font-weight: 700; color: var(--testo); }
-.bot-riga .stato { margin-left: auto; }
-.bot-cosa { color: var(--tenue); margin-top: 3px; font-size: 11.5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.bot .stat { padding-top: 7px; border-top: 1px dashed var(--riga2); }
 .senza { margin-top: 5px; font-size: 11.5px; }
-.bot-chi .chat { font-size: 11.5px; margin-top: 3px; }
-/* La scheda con la coda: nel pannello stretto la coda sta sotto la scheda e sopra la tabella. */
-.bot.con-coda { display: flex; flex-direction: column; }
-.bot-sx { display: contents; }
-.bot.con-coda .coda { order: 1; }
-.bot.con-coda .tab, .bot.con-coda .bot-sx > .blocco { order: 2; }
-.bot.con-coda .tab { margin-top: 10px; }
-.bot:focus { outline: none; }
-.blocco { margin-top: 8px; padding-top: 7px; border-top: 1px dashed var(--riga2); }
-.blocco.muto, .blocco .muto { font-size: 11.5px; }
-.blocco-titolo { color: var(--c, var(--menta)); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 3px; display: flex; gap: 6px; }
 .tab { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout: fixed; }
 .tab th, .tab td { vertical-align: baseline; text-align: left; padding: 5px 0; border-top: 1px dashed var(--riga2); font-weight: 400; overflow-wrap: anywhere; }
 .tab th { width: 68px; color: var(--menta); font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; padding-right: 8px; white-space: nowrap; }
 .tab td { color: var(--testo); font-size: 11.5px; }
 .tab td b { font-weight: 700; }
-.tab .pezzo { display: block; }
-.tab .pezzo + .pezzo { margin-top: 2px; }
 .righe { display: grid; gap: 3px; margin-top: 3px; }
 .righe li { display: grid; grid-template-columns: 1.2ch minmax(0, 1fr); gap: 0 7px; align-items: baseline; }
 .righe .m { color: var(--c, var(--spento)); }
-.etichette { display: flex; flex-wrap: wrap; gap: 3px 6px; margin-top: 2px; }
 .etichetta.vivo { border-color: var(--c); }
-.collega.nome { color: var(--testo); font-weight: 700; }
-.collega.nome:hover { color: var(--menta); }
-.collega.item { color: var(--testo); overflow-wrap: anywhere; text-decoration: underline dotted var(--spento); text-underline-offset: 3px; }
-.collega.item:hover { color: var(--menta); }
 
 /* Flussi: lo stesso diagramma, poi i messaggi */
 .posta { border: 1px solid var(--riga); padding: 4px 10px; }
@@ -824,26 +778,13 @@ main { padding-top: 18px; }
 
 /* --- Overview --- */
 .legenda.fili { font-size: 10.5px; gap: 2px 12px; margin-top: 8px; opacity: 0.85; }
-.bots { gap: 9px 16px; }
-.bot { padding: 16px 14px 12px; }
-.bot:not(.previsto, .chiusa) { padding-top: 13px; }
-.bot-nome { font-size: 15px; }
-.bot-cosa { color: var(--tenue); font-size: 11px; -webkit-line-clamp: 2; }
-/* La scheda tecnica: una nota, non il centro. Etichette grigie, valori chiari, niente righe vuote. */
-.bot .stat { font-size: 11px; padding-top: 9px; margin-top: 2px; }
-.bot .stat .k { color: var(--tenue); }
-.bot .stat .r.sub.zero { display: none; }
-/* Le righe della tabella: l'etichetta è una nota grigia, il valore è il testo. «now» è la riga che conta. */
+/* Le righe della tabella: l'etichetta è una nota grigia, il valore è il testo. */
 .tab { margin-top: 12px; }
 .tab th { color: var(--tenue); font-weight: 400; letter-spacing: 0.04em; }
 .tab th, .tab td { padding: 7px 0; border-top-color: transparent; }
 .tab tr:first-child th, .tab tr:first-child td { border-top: 1px solid var(--riga2); padding-top: 10px; }
 .tab tr:first-child td { font-size: 12.5px; }
-.tab tr:first-child td .pezzo:first-child { font-weight: 600; }
 .tab td .muto { color: var(--tenue); }
-/* La coda in breve dentro la scheda del bot che tiene la coda: il titolo neutro, i numeri restano di stato. */
-.coda-testa .t { color: var(--testo); }
-
 /* --- Queue --- */
 /* Le decisioni: carte staccate invece di una colonna di righe; in testa il titolo, il resto è nota. */
 .decidi { display: grid; gap: 10px; border: 0; background: none; }
@@ -906,7 +847,6 @@ details.nota p { margin-top: 6px; font-size: 11.5px; color: var(--testo2); }
 .posta li.nuova .testo, .posta li.nuova .stanza-chat { font-weight: 700; color: var(--testo); }
 .filtri button i.tondo { border-radius: 50%; background: var(--menta); }
 h2 small.nuovi { color: var(--menta); font-weight: 700; }
-.tutte-schede + .num { margin-left: 0; }
 
 /* --- Office --- */
 .filtri.legenda { margin-bottom: 10px; }
@@ -924,7 +864,7 @@ h2 small.nuovi { color: var(--menta); font-weight: 700; }
 .zona .mono { color: var(--testo); }
 
 /* --- Testo che era «spento»: ora è una nota leggibile --- */
-.fredda, .manca, .breve-numeri b, .conto-coda.zero b { color: var(--tenue); }
+.fredda, .manca, .conto-coda.zero b { color: var(--tenue); }
 
 /* --- La sandbox degli audit (0.7.6) ---
    Chi sta eseguendo codice di terzi porta un lucchetto, e nell'Office entra nella stanza recintata.
@@ -1030,22 +970,17 @@ html.light .scheda-prova.acceso { box-shadow: 0 0 0 1px var(--menta) inset, 0 -8
   .viste button:not(.amb) .conta { display: none; }
   .viste { letter-spacing: 0.02em; gap: 3px; font-size: 11px; }
   .conto-coda b { font-size: 22px; } .conto-coda { padding: 8px 6px 7px; } .conto-coda span:lang(en) { white-space: normal; }
-  .pfp { --lato: 48px; } .bot-testa .pfp { --lato: 52px; }
+  .pfp { --lato: 48px; }
   .stat .lungo { display: none; }
   main { padding-left: 10px; padding-right: 10px; }
 }
 @container app (min-width: 620px) {
   .viste { gap: 6px 22px; font-size: 12.5px; letter-spacing: 0.08em; }
-  .bots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .scrivanie { grid-template-columns: repeat(auto-fill, minmax(264px, 1fr)); gap: 22px 14px; }
   .diagramma > .stretto { display: none; } .diagramma > .largo { display: block; }
   .mappa > .stretto { display: none; } .mappa > .largo { display: block; }
   .arco-testo { font-size: 11px; } .nodo .ruolo:not([font-size]), .pillola text { font-size: 10.5px; }
   .su-misura > .stretto .arco-testo, .su-misura > .stretto .pillola text { font-size: 9.5px; }
-  /* La scheda del bot che tiene la coda prende tutta la riga: la scheda a sinistra, la coda accanto. */
-  .bot.con-coda { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0 20px; align-items: start; }
-  .bot-sx { display: block; min-width: 0; }
-  .bot.con-coda .coda { margin-top: 0; padding-top: 0; border-top: 0; }
 }
 @container app (min-width: 760px) {
   /* Nel pannello largo: le decisioni a sinistra, tutta la coda a destra. */
@@ -1053,7 +988,6 @@ html.light .scheda-prova.acceso { box-shadow: 0 0 0 1px var(--menta) inset, 0 -8
 }
 @container app (min-width: 980px) {
   main { padding: 18px 22px; }
-  .bots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .uffici { columns: 2; column-gap: 14px; } .stanza { break-inside: avoid; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1134,31 +1068,14 @@ button.fin:hover { background: var(--pan2); }
 /* Due stati insieme: chi ha qualcosa che aspetta una risposta e intanto lavora. Resta ambra (aspetta te), e il
    lavoro si vede in blu: una parola in più («working») e un bordo blu a sinistra, dritto come le foto quadrate.
    Nell'Office è alla scrivania, coi tasti che battono e lo schermo acceso, e ha la nuvoletta col punto di domanda. */
-.stati { display: inline-flex; gap: 2px 10px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
-.bot-riga .stati .stato { margin-left: 0; }
 .due-stati { display: inline-flex; gap: 0 9px; flex-wrap: wrap; }
 .due-stati .segno { color: inherit; }
-.box.acceso.anche-lavoro { box-shadow: 4px 0 0 0 var(--blu) inset, 0 0 0 1px var(--c, var(--menta)) inset, 0 0 18px -4px var(--c, var(--menta)); }
 .carta.anche-lavoro, .carta.viva.anche-lavoro { box-shadow: 4px 0 0 0 var(--blu) inset, 0 0 0 1px var(--c) inset, 0 0 20px -5px var(--c); }
 .nodo rect.anche-l, .nodo.acceso rect.anche-l { fill: var(--blu); stroke: none; filter: none; pointer-events: none; }
 .nodo .ruolo.anche, .nodo.acceso .ruolo.anche { fill: var(--blu); font-weight: 600; }
 .nodo .ruolo.anche.c-errore, .nodo.acceso .ruolo.anche.c-errore { fill: var(--rosso); }
 .avatar.anche-lavoro .schermo { fill: var(--blu); filter: drop-shadow(0 0 3px var(--blu)); }
 .pip-l.anche-l { box-shadow: -3px 0 0 var(--blu); margin-left: 3px; }
-
-/* Le schede dei bot richiuse: una riga sola, tutta da premere. */
-.tutte-schede { margin-left: auto; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; }
-.bot.chiusa { padding: 0; }
-.bot-breve { display: grid; grid-template-columns: 1ch auto minmax(0, 1fr) auto; grid-template-areas: "a f n s" "a f d d"; gap: 0 9px; align-items: center; width: 100%; padding: 7px 10px; text-align: left; }
-.bot-breve:hover { background: var(--pan2); }
-.bot-breve .apre { grid-area: a; color: var(--tenue); }
-.bot-breve:hover .apre { color: var(--menta); }
-.bot-breve .pfp { grid-area: f; --lato: 32px; }
-.bot-breve .bot-nome { grid-area: n; }
-.bot-breve .stati { grid-area: s; }
-.bot-breve .frase { grid-area: d; color: var(--testo2); font-size: 11.5px; }
-.bot-chiudi { position: absolute; right: 10px; top: -9px; padding: 0 6px; font-size: 10.5px; line-height: 16px; background: var(--sup); color: var(--tenue); border: 1px solid var(--riga); z-index: 1; }
-.bot-chiudi:hover { color: var(--menta); border-color: var(--menta2); }
 
 /* Senza un bot che tiene la coda: la coda e l'Office ai lati di chi usa il pannello, scorciatoie senza fili. */
 .nodo.scorciatoia:not(.acceso) > rect:first-child { stroke: var(--riga); stroke-width: 1; }

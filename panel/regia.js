@@ -36,11 +36,8 @@ let vista = 'panoramica'
 // Dell'Office: `lista` (l'elenco di schede al posto della mappa).
 // Della sandbox: `prova`, l'id della prova di cui è aperta la scheda (da qualsiasi vista).
 // Della coda anche `pagine`: per uid, perché la pagina dell'item in Orca non si è aperta, fino al prossimo tentativo.
-// Dell'Office anche `schedeBot`, le schede dei bot aperte o richiuse a mano (per id, nello storage del plugin: la chiave ha ancora il nome di quando stavano nella Overview), e `mostra`,
-// la scheda a cui si è appena arrivati dal diagramma.
-const scelte = { pagine: {}, scavalco: '', lista: false, tipo: '', fonte: '', nuovi: false, auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', schedeBot: {}, mostra: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false }
+const scelte = { pagine: {}, scavalco: '', lista: false, tipo: '', fonte: '', nuovi: false, auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false }
 const CHIAVE_CHIUSE = 'coda.corsieChiuse'
-const CHIAVE_SCHEDE = 'panoramica.schedeBot'
 // Le cose da fare: solo nello storage del plugin (todo.js: `cassettoTodo`), montate in fondo.
 let todo = null
 // I messaggi letti: anche loro solo nello storage del plugin (viste.js: `lettiDa`).
@@ -432,7 +429,7 @@ async function carica(nome = 'regia.quadro') {
 }
 
 
-// ---------- andare a una scheda: si scorre fin lì e la si evidenzia un attimo ----------
+// ---------- andare a un punto del pannello: si scorre fin lì e lo si evidenzia un attimo ----------
 const spegni = new WeakMap()
 function lampo(el) {
   clearTimeout(spegni.get(el))
@@ -447,7 +444,7 @@ function sottoTestata() {
   const testa = document.querySelector('.testa')
   return (getComputedStyle(testa).position === 'sticky' ? testa.offsetHeight : 0) + 12
 }
-/** `dove`: «coda» (la vista Queue, da capo e senza filtri), «recenti» (i messaggi recenti nella Overview) o «bot:Nome» (la sua scheda nell'Office). */
+/** `dove`: «coda» (la vista Queue, da capo e senza filtri) o «recenti» (i messaggi recenti nella Overview). */
 function vai(dove) {
   if (dove === 'coda') {
     vista = 'coda'
@@ -475,18 +472,7 @@ function vai(dove) {
     titolo.focus({ preventScroll: true })
     return true
   }
-  const nome = dove.startsWith('bot:') ? dove.slice(4) : ''
-  // Le schede dei bot stanno nell'Office, sotto le stanze.
-  vista = 'ufficio'
-  // Se la sua scheda è richiusa si apre: ci si è andati per leggerla.
-  scelte.mostra = quadro?.bot.find((b) => b.nome === nome)?.id ?? ''
-  disegna()
-  const scheda = [...document.querySelectorAll('[data-bot]')].find((x) => x.dataset.bot === nome)
-  if (!scheda) return false
-  scrollTo({ top: Math.max(0, scheda.getBoundingClientRect().top + scrollY - sottoTestata()), behavior: fermo ? 'auto' : 'smooth' })
-  lampo(scheda)
-  scheda.focus({ preventScroll: true })
-  return true
+  return false
 }
 
 /** «Answer in Orca»: la pagina dell'item. Se si apre altro, o niente, lo dice la sua carta. */
@@ -516,15 +502,7 @@ async function apriInOrca(d) {
     if (esito.motivo) avviso(V.motivo(esito.motivo))
     return
   }
-  // Orca non lo trova: se l'elemento ha un ripiego (la scheda del bot qui nel pannello) si va lì.
-  if (d.ripiego && vai(d.ripiego)) avviso(T.pannello.openChatFallback)
-  else avviso(V.motivo(esito.motivo) || T.pannello.cannotOpen)
-}
-
-/** Ridisegna e salva quali schede dei bot sono aperte e quali richiuse. */
-function ricordaSchede() {
-  disegna()
-  void api.storage?.set(CHIAVE_SCHEDE, scelte.schedeBot).catch(() => {})
+  avviso(V.motivo(esito.motivo) || T.pannello.cannotOpen)
 }
 
 // ---------- le cose da fare ----------
@@ -704,15 +682,6 @@ document.addEventListener('click', async (evento) => {
     disegna()
     // Le corsie richiuse si ricordano. Se lo storage non risponde, valgono fino alla chiusura del pannello.
     void api.storage?.set(CHIAVE_CHIUSE, scelte.chiuse).catch(() => {})
-  } else if ('schedaBot' in d) {
-    // La scheda di un bot si apre o si richiude, e si ricorda (se lo storage non risponde, fino alla chiusura del pannello).
-    scelte.mostra = ''
-    scelte.schedeBot = { ...scelte.schedeBot, [d.schedaBot]: el.getAttribute('aria-expanded') !== 'true' }
-    ricordaSchede()
-  } else if ('schedeBot' in d) {
-    scelte.mostra = ''
-    scelte.schedeBot = Object.fromEntries((quadro?.bot ?? []).map((b) => [b.id, Boolean(d.schedeBot)]))
-    ricordaSchede()
   } else if (d.voce) {
     scelte.aperte = scelte.aperte.includes(d.voce) ? scelte.aperte.filter((u) => u !== d.voce) : [...scelte.aperte, d.voce]
     disegna()
@@ -970,14 +939,6 @@ try {
 } catch {
   // Lo storage non risponde: le corsie partono tutte aperte.
 }
-// Le schede dei bot aperte o richiuse a mano l'ultima volta.
-try {
-  const salvate = await api.storage?.get(CHIAVE_SCHEDE)
-  if (salvate && typeof salvate === 'object' && !Array.isArray(salvate)) scelte.schedeBot = Object.fromEntries(Object.entries(salvate).filter(([, v]) => typeof v === 'boolean').slice(0, 200))
-} catch {
-  // Lo storage non risponde: aperte solo quelle di chi lavora o aspetta.
-}
-
 // L'ingranaggio della barra: una sezione per argomento (prefs.js), ognuna con le sue preferenze salvate.
 const sezModelli = await sezioneModelli({ storage: api.storage, cambiate: (p, daFuori) => { prefModelli = p; disegna(); if (daFuori) prefs?.ridisegna() } })
 prefModelli = sezModelli.pref

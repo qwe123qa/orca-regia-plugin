@@ -8,9 +8,7 @@
 .su-cosa.a-capo { white-space: normal; overflow-wrap: anywhere; }
 /* Nelle schede dell'Office la foto occupa le prime righe della colonna di sinistra: la riga resta a destra. */
 .carta .chi > .su-cosa, .carta .chi > .su-cosa ~ * { grid-column: 2; }
-/* Tra le etichette dei figli di un bot (`.etichetta` di regia.css: qui restano il bordo e il testo di questa), e
-   accanto allo stato di una voce della coda: in linea con quello che c'è intorno. */
-.su-cosa.etichetta { display: inline-block; margin-top: 0; font-size: 11.5px; border-color: var(--menta2); color: var(--testo2); }
+/* Accanto allo stato di una voce della coda: in linea con quello che c'è intorno. */
 .voce .sotto .su-cosa, .dec-piede .su-cosa { display: inline-block; margin: 0; }
 /* In fondo a una carta di «Decide now», su uno schermo stretto, va a capo il resto della riga: l'etichetta resta intera. */
 .dec-piede:has(.su-cosa) { flex-wrap: wrap; }

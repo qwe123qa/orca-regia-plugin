@@ -44,7 +44,6 @@ const TESTI = {
     worker: ['worker', 'workers'],
     room: ['room', 'rooms'],
     subAgentWorking: ['sub-agent working', 'sub-agents working'],
-    automationOff: ['automation off', 'automations off'],
     providerAgent: (nome) => [`${nome} agent`, `${nome} agents`]
   },
 
@@ -174,8 +173,6 @@ const TESTI = {
     // One sub-agent at work whose kind the state file does not say, and how many more are at work than the lines shown.
     subAgent: 'sub-agent',
     subMore: (n) => `+${n} more`,
-    agent: 'agent',
-    session: 'session',
     of: (w) => `of ${w}`,
     contextUsed: (usati, finestra) => `Context used: ${usati} of ${finestra} tokens`,
     expiresIn: 'expires in ',
@@ -193,7 +190,6 @@ const TESTI = {
     queueView: CLICK + 'the Queue view',
     officeView: CLICK + 'the Office view',
     officeViewWaiting: CLICK + 'the Office view, on who is waiting',
-    botCard: (nome) => `${CLICK}${nome}'s card`,
     toYou: (nome) => `${nome} → YOU`,
     tasksWaitingAnswer: (x) => `${x} waiting on your answer`,
     inQueueOverall: (n) => `${n} in the queue overall`,
@@ -272,7 +268,7 @@ const TESTI = {
       subAgent: 'sub-agent'
     },
     helpDirect: 'Lines go straight from you to each bot, because you talk to them directly: blue while the bot or its workers are at work, amber when something of that bot waits on you, red when something failed. The Queue and the Office at the sides are shortcuts to their views: no work passes through them.',
-    help: (nota) => `Click a bot for the chat that waits on you (the one waiting longest), else the one that started a failed worker, else the one it is working in, else its Home chat; a worker for its terminal, the Office for its view. Hover for the numbers: ${nota}the filled number at its top left counts the agents it started that are active now (working, waiting or failed). Each worker has its own card, on a line from its bot; the small dots hanging under a card are its sub-agents: they pulse while working and fade when done. A bot that has something waiting on you and is working meanwhile says both, with a blue edge on its amber card. Dashes flow toward whoever receives the work; on a quiet wire the small square marks the receiver.`,
+    help: (nota) => `Click a bot for the chat you last had with it; a worker for its terminal, the Office for its view. Hover for the numbers: ${nota}the filled number at its top left counts the agents it started that are active now (working, waiting or failed). Each worker has its own card, on a line from its bot; the small dots hanging under a card are its sub-agents: they pulse while working and fade when done. A bot that has something waiting on you and is working meanwhile says both, with a blue edge on its amber card. Dashes flow toward whoever receives the work; on a quiet wire the small square marks the receiver.`,
     helpMsg: (lead) => `«N msg» at a bot's top right counts today's messages with ${lead}; `
   },
 
@@ -282,7 +278,6 @@ const TESTI = {
     kindOf: (nome, tipo, padre) => `${nome} · ${tipo} of ${padre}`,
     gone: 'gone',
     moreStartedBy: (x, padre) => `${x} started by ${padre}`,
-    listedBelow: 'they are listed in its card, in the Office',
     startedBy: (x, padre) => `${x} started by ${padre}`
   },
 
@@ -299,17 +294,16 @@ const TESTI = {
     answerInOrca: 'Answer in Orca',
     answerInOrcaHint: 'Opens this item in Orca. What you write there is your own answer.',
     answerItem: (dove, titolo) => `${dove}: ${titolo}`,
-    goCard: (nome) => `go to ${nome}'s card`,
     details: (cosa) => `Show the question: ${cosa}`,
     createBotBadge: 'Create bot card',
     createBotBody: (nome, bot, server, chat) => `This item mentions a Create bot card${nome ? ` for ${nome}` : ''}. Orca shows that card only in ${bot}'s chat${server ? ` on ${server}` : ''}${chat ? `, perhaps in “${chat}”` : ''}.`,
+    noChat: (nome) => `Orca has no chat to open for ${nome}`,
     openBotInOrca: (bot) => `Open ${bot} in Orca`,
     open: (da) => `open ${da}`,
     nothing: { decidere: 'Nothing to decide', corso: 'Nothing in progress right now', attesa: 'Nothing waiting', previste: 'Nothing planned', '': 'Nothing in the queue' },
     clearFilter: 'Clear the filter',
     showOnly: 'Show only these',
     fourNumbers: 'The queue in four numbers',
-    today: 'today',
     toDecide: 'to decide',
     empty: 'The queue is empty',
     noBotItem: 'No bot has an open item.',
@@ -336,12 +330,7 @@ const TESTI = {
     noCli: (laCoda) => `The Orca CLI is not answering: ${laCoda} comes back as soon as it does.`,
     noBots: 'Orca lists no bots yet: the queue fills in as soon as a bot has an open item.',
     botNotFound: (bot) => `“${bot}” is not one of Orca's bots: there is no queue. Check the “Bot that holds the queue” setting, or leave it empty to see every bot's items.`,
-    outside: (chi, dove) => `Outside the queue: <b>${chi}</b> (${dove}) is waiting on you.`,
-    inShort: (laCoda) => `${laCoda}, in short`,
-    noBotItemYet: 'No bot has an open item yet.',
-    botNoTasks: (bot) => `${bot} has no tasks in the queue yet.`,
-    briefNothing: 'Nothing to decide today.',
-    openQueue: 'open the queue ›'
+    outside: (chi, dove) => `Outside the queue: <b>${chi}</b> (${dove}) is waiting on you.`
   },
 
   // Due dates, in words.
@@ -387,49 +376,13 @@ const TESTI = {
     num: (n) => `PR #${n}`,
     checks: (x) => `checks: ${x}`,
     none: 'none',
-    state: { errore: 'failing', finito: 'passed', lavoro: 'running', fermo: 'none' },
-    // What GitHub calls the state of a PR and of its checks: a language that has a word here shows it.
-    parole: {}
+    state: { errore: 'failing', finito: 'passed', lavoro: 'running', fermo: 'none' }
   },
 
-  // The bot cards (Office).
+  // What a bot is called, and an automation that runs a check first.
   bot: {
-    collapse: (n) => `Collapse ${n}`,
-    collapseShort: 'collapse',
-    expandAll: 'Expand all',
-    collapseAll: 'Collapse all',
     tag: 'bot',
-    openChat: 'open chat ›',
-    openChatNamed: (titolo) => `open chat “${titolo}”`,
-    stateNotUpdated: 'The state file is not being updated',
-    stateNoSession: 'The state file has no session for this bot',
-    cannotRead: (perche) => `${perche}: model, effort, context and cache cannot be read.`,
-    cliDown: 'The Orca CLI is not answering: only this bot\'s session shows, as the state file reports it. Items, workers and automations come back as soon as the CLI answers.',
-    rows: { now: 'now', items: 'items', spawned: 'spawned', next: 'next', said: 'said' },
-    failedWorker: (nome) => `${nome} ended with an error`,
-    followingWorker: (titolo, dur) => `following worker «${titolo}»${dur ? `, for ${dur}` : ''}`,
-    inProgressTitle: (titolo) => `in progress: ${titolo}`,
-    lastRequest: (ago) => `<span class="muto">last request${ago ? ` (${ago})` : ''}:</span>`,
-    answering: (dur) => `answering${dur ? ` for ${dur}` : ''}`,
-    listeningNoRequest: 'listening, no recent request',
-    handoffsClosed: (fatte, x) => `${fatte} of ${x} closed`,
-    goQueue: 'go to the queue ›',
-    andMore: (n) => `and ${n} more`,
-    noOpenItems: 'no open items',
-    started: 'started',
-    subFinished: (x) => `${x} finished earlier`,
-    andIdleTabs: (x) => `and ${x}`,
-    noAgents: 'no agents running',
-    runsOnlyIfNeeded: 'runs only if needed',
-    noAutomations: 'no automations',
-    nothingRecent: 'nothing recent',
-    comingSoonTag: 'coming soon',
-    notBotYetLong: 'Not an Orca bot yet. Once it is, what it is doing, its items, workers and automations show up here.',
-    title: 'What the bots are doing',
-    nActive: (n) => `${n} active`,
-    nComing: (n) => `, ${n} coming soon`,
-    noBots: 'No bots: the Orca CLI lists none.',
-    noCli: 'The Orca CLI is not answering: the bots come back as soon as it does.'
+    runsOnlyIfNeeded: 'runs only if needed'
   },
 
   // Overview.
@@ -798,8 +751,7 @@ const TESTI = {
     workerDown: (motivo) => `The plugin’s worker is not answering (${motivo}). Try Refresh.`,
     errorWord: 'error',
     workerDownStale: 'The worker is not answering: what you see is the last data read.',
-    openChatFallback: 'Cannot open the chat in Orca: taking you to its card.',
-    cannotOpen: 'Cannot open it in Orca.',
+    cannotOpen: 'Cannot open it in Orca.'
   },
 
   // What an agent runs on: platform and model (models.js), and the panel preferences for it.

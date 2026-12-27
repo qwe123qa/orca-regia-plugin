@@ -138,16 +138,6 @@ export const scheda = (q) => {
   return q.falliteNuove ? ['automazioni', T.schede.automations, `✗ ${q.falliteNuove}`, 'guasto'] : ['automazioni', T.schede.automations, accese.length, '']
 }
 
-/**
- * La riga «next» della scheda di un bot: la prossima a orario, o quella che un evento fa partire. Null: niente di acceso.
- */
-export function prossimaDelBot(b, ora) {
-  const accese = b.automazioni.filter((a) => a.attiva)
-  const a = accese.filter((x) => x.prossima).sort((x, y) => x.prossima - y.prossima)[0] || accese[0]
-  if (!a) return null
-  return `${e(a.nome)}${a.prossima ? ` <b class="num">${tra(a.prossima, ora)}</b>` : ''} <span class="muto">· ${e(a.unaVolta ? T.automazioni.once : a.regola ? regola(a.regola) : comeParte(a))}${a.controlloPrima ? ` · ${T.bot.runsOnlyIfNeeded}` : ''}${accese.length > 1 ? ` · ${T.bot.andMore(accese.length - 1)}` : ''}</span>`
-}
-
 /** Com'è andato un giro: il segno e la parola, col suo colore. */
 function andato(x) {
   const A = T.automazioni

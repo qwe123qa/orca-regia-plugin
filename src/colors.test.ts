@@ -103,7 +103,7 @@ test('every colour template sets every token Classic sets, so nothing of Classic
   const nomi = [...new Set([...Object.keys(CLASSIC), ...Object.keys(CLASSIC_CHIARO)])].filter((n) => n !== 'mono')
   for (const [nome, t] of Object.entries(TEMPLATE)) {
     for (const n of nomi) assert.ok(t[n] !== undefined, `${nome} does not set --${n}`)
-    for (const n of ['ombra', 'scansione', 'tinta', 'sem1', 'sem2', 'sem3']) assert.ok(t[n] !== undefined, `${nome} does not set --${n}`)
+    for (const n of ['ombra', 'scansione', 'tinta']) assert.ok(t[n] !== undefined, `${nome} does not set --${n}`)
   }
 })
 

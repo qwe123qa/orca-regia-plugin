@@ -52,14 +52,14 @@ export function etichettaModello(x, lunga = false) {
 
 /**
  * L'etichetta «su cosa gira» di una scheda: la forma scelta a schermo, la lunga nel `title`. Niente, se le
- * preferenze dicono di non mostrarlo o se non si sa niente (mai un bordo vuoto). `classe`: dove sta (`etichetta` tra le etichette dei figli di un bot).
+ * preferenze dicono di non mostrarlo o se non si sa niente (mai un bordo vuoto).
  */
-export function suCosa(x, q, classe = '') {
+export function suCosa(x, q) {
   const p = prefDi(q)
   const lunga = etichettaModello(x, true)
   const mostrata = etichettaModello(x, p.lunga)
   if (!p.vedi || !mostrata) return ''
-  return `<span class="su-cosa${p.lunga ? ' a-capo' : ''}${classe ? ' ' + classe : ''}" title="${e(lunga)}">${e(mostrata)}</span>`
+  return `<span class="su-cosa${p.lunga ? ' a-capo' : ''}" title="${e(lunga)}">${e(mostrata)}</span>`
 }
 
 /** Per i fumetti (`data-info`): sempre la lunga, che dice tutto. Vuota se le preferenze dicono di non mostrarlo. */
