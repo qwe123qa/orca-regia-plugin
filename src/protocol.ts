@@ -273,6 +273,8 @@ export type Conversazione = {
   inCorso?: true
   /** La sua sessione è ferma su una domanda o un permesso. */
   aspetta?: true
+  /** Fino a che ora Orca dice che è già stata letta lì. Assente: non lo dice, o dice che è da leggere. */
+  vistaFino?: number
 }
 
 export type Messaggio = {

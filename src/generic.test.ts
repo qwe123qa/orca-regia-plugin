@@ -3187,6 +3187,109 @@ test('fresh install: the worker sets the unread starting point once, and neither
   assert.deepEqual([d.scritti, d.dati.letti], [[], { da: 5, voci: { 'c:a': 7 } }])
 })
 
+/** A chat of Uno as `bot chats` gives it, and its agent as `worktree ps` does, with what Orca says of it. */
+const chatVista = (quando: number) => [{ id: S1, title: 'Home', home: true, lastActivityAt: quando, lastAsked: 'a', lastSaid: 'b' }]
+const inOrca = (quando: number, unread: boolean, state = 'done', altro: object = {}) => [agenteGrezzo(S1, state, { stateStartedAt: quando, prompt: 'a', lastAssistantMessage: 'b', activity: { listed: true, status: state, unread, sortAt: quando, title: 'Home' }, ...altro })]
+
+test('a chat opened in Orca is read here too: in the Overview, in its filter, at the bottom and in the status bar', async () => {
+  const V = await leViste(), T1 = NOW - 5 * MIN, letti = { da: NOW - 60 * MIN, voci: {} }
+  const q = (casa: object[], quando = T1) => quadroDi(cliDiUnBot({ chat: chatVista(quando), casa }))
+  const numeri = (x: any, l: any = letti) => {
+    const pan = V.panoramica(x, NOW, { letti: l })
+    return [V.nonLetti(x, l), Number(/data-vai="recenti"[^>]*>(\d+) unread</.exec(V.piede(x, NOW, l))?.[1] ?? 0), Number(/class="nuovi">(\d+) unread</.exec(pan)?.[1] ?? 0), Number(/data-solo-nuovi=.*?<b>(\d+)<\/b>/.exec(pan)?.[1] ?? 0), pan.split('class="punto"').length - 1]
+  }
+  assert.deepEqual(numeri(q(inOrca(T1, true))), [1, 1, 1, 1, 1])
+  assert.deepEqual(numeri(q(inOrca(T1, false))), [0, 0, 0, 0, 0])
+  // While it answers nothing is said: neither unread nor read.
+  assert.equal(q(inOrca(T1, false, 'working')).conversazioni[0].vistaFino, undefined)
+  // Read here, by a click or all at once, while Orca still says unread: it stays read.
+  const daLeggere = q(inOrca(T1, true))
+  for (const l of [V.segnaLetti(letti, [['c:' + S1, T1]]), V.segnaTutti(daLeggere, letti)]) {
+    assert.equal(V.nonLetti(daLeggere, l), 0)
+    assert.equal(V.nonLetti(daLeggere, V.lettiAlGiro(daLeggere, l)), 0)
+  }
+  // Kept: the chat leaves `worktree ps`, and it is still read.
+  const tenuti = V.lettiAlGiro(q(inOrca(T1, false)), letti)
+  assert.deepEqual(tenuti, { da: letti.da, voci: { ['c:' + S1]: T1 } })
+  assert.equal(V.nonLetti(q([]), letti), 1)
+  assert.equal(V.nonLetti(q([]), tenuti), 0)
+  // Before the starting point is set nothing is written.
+  const vuoto = V.lettiDa(null)
+  assert.equal(V.segnaVisteInOrca(q(inOrca(T1, false)), vuoto), vuoto)
+})
+
+test('a new answer after a look in Orca is unread, whichever of the two lists is late', async () => {
+  const V = await leViste(), T1 = NOW - 5 * MIN, T2 = NOW - MIN, letti = { da: NOW - 60 * MIN, voci: {} }
+  const conta = (quando: number, casa: object[]) => {
+    const q = quadroDi(cliDiUnBot({ chat: chatVista(quando), casa })), dopo = V.lettiAlGiro(q, letti)
+    return [V.nonLetti(q, letti), V.nonLetti(q, dopo), V.nonLetti(quadroDi(cliDiUnBot({ chat: chatVista(T2), casa: inOrca(T2, true) })), dopo)]
+  }
+  // `bot chats` already has the new answer, `worktree ps` still speaks of the one before.
+  assert.deepEqual(conta(T2, inOrca(T1, false)), [1, 1, 1])
+  // `worktree ps` has the new answer but Orca judged the one before (`sortAt`).
+  assert.deepEqual(conta(T1, inOrca(T2, false, 'done', { activity: { listed: true, unread: false, sortAt: T1 } })), [1, 1, 1])
+  // Read, then a new one.
+  assert.deepEqual(conta(T1, inOrca(T1, false)), [0, 0, 1])
+  // And read again in Orca.
+  assert.deepEqual(conta(T2, inOrca(T2, false)), [0, 0, 0])
+})
+
+test('an Orca that does not say what is unread, or does not answer, changes nothing', async () => {
+  const V = await leViste(), T1 = NOW - 5 * MIN, letti = { da: NOW - 60 * MIN, voci: {} }
+  for (const activity of [undefined, null, {}, { listed: false }, { listed: true, unread: null }, { unread: 'false' }]) {
+    const q = quadroDi(cliDiUnBot({ chat: chatVista(T1), casa: inOrca(T1, false, 'done', { activity }) }))
+    assert.equal('vistaFino' in q.conversazioni[0], false)
+    assert.equal(V.nonLetti(q, letti), 1)
+    assert.equal(V.lettiAlGiro(q, letti), letti)
+  }
+  // `worktree ps` failed: no agents at all.
+  const g = cliDiUnBot({ chat: chatVista(T1) })
+  delete g.schede
+  const q = quadroDi(g)
+  assert.deepEqual([V.nonLetti(q, letti), V.lettiAlGiro(q, letti) === letti], [1, true])
+})
+
+test('worker: with the panel closed, what was read in Orca leaves the status bar and is kept; with it open the panel keeps it', async () => {
+  const f = finte(), ps = f.cli['worktree ps --limit 300'], dati: Record<string, any> = { letti: { da: 1, voci: {} } }, scritti: any[] = []
+  let ora = NOW, rotto = false
+  f.dip.adesso = () => ora
+  const storage = {
+    get: async (k: string) => { if (rotto && k === 'letti') throw new Error('storage down'); return structuredClone(dati[k] ?? null) },
+    set: async (k: string, x: any) => { if (k === 'letti') scritti.push(structuredClone(x)); dati[k] = structuredClone(x) },
+    delete: async (k: string) => void delete dati[k]
+  }
+  const host = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false }, 'notifications.show': { delivered: true }, 'statusBar.update': { ok: true } } })
+  const worker = await mountWorker({ default: (orca: any) => avvia(Object.create(orca, { storage: { value: storage } }), f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: COMANDI_MANIFEST })
+  attivo = worker
+  const q = (await checked(worker).request('regia.aggiorna')) as any
+  const nBarra = () => Number(/(\d+) unread/.exec((host.callsOf('statusBar.update').at(-1) as any).text)?.[1] ?? 0)
+  const prima = nBarra()
+  // Orca now says that one answer was read.
+  const V = await leViste(), da = V.daLeggere(q, dati.letti).map(([k]: any) => k.slice(2))
+  const a = ps.worktrees.flatMap((w: any) => w.agents ?? []).find((g: any) => g.state === 'done' && da.includes(String(g.orcaSessionId ?? g.address).replace('orca_session_id:', '')))
+  assert.ok(a)
+  const id = String(a.orcaSessionId ?? a.address).replace('orca_session_id:', ''), quando = q.conversazioni.find((c: any) => c.id === id).quando
+  Object.assign(a, { stateStartedAt: quando, activity: { listed: true, unread: false, sortAt: quando } })
+  const giro = async () => { f.timer.at(-1)!.fn(); await new Promise((r) => setTimeout(r, 60)) }
+  ora += 5000
+  await giro()
+  assert.deepEqual([nBarra(), scritti], [prima - 1, []])
+  // The panel is closed. A register that cannot be read is not written over.
+  ora += 60_000
+  rotto = true
+  await giro()
+  assert.deepEqual(scritti, [])
+  rotto = false
+  ora += 60_000
+  await giro()
+  assert.deepEqual(scritti, [{ da: 1, voci: { ['c:' + id]: quando } }])
+  // Closed in Orca: gone from the list, still read, and nothing is written again.
+  for (const w of ps.worktrees) w.agents = (w.agents ?? []).filter((g: any) => g !== a)
+  ora += 60_000
+  await giro()
+  assert.deepEqual([nBarra(), scritti.length], [prima - 1, 1])
+})
+
 test('no bots: the Overview says to create one; with the CLI silent the Office says it cannot read, not that there are none', async () => {
   const V = await leViste(), dove: string = '../panel/testi.js', T = (await import(dove)) as any
   const vuoto = { ...(quadro() as any), bot: [], botInArrivo: [], progetti: [], conversazioni: [], messaggi: [] }

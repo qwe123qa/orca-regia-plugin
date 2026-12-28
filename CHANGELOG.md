@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Unread**: a chat you read in Orca is read here too, in the recent messages, in the line at the bottom and in the status bar. A new answer makes it unread again.
+
 ## Regia Office 1.0.8
 
 - **Overview and Office**: a click on a bot opens the last conversation you had with it, not always its main chat. Chats an automation opens for its runs, group chats and chats never used do not count. The tooltip says which chat opens.

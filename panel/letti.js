@@ -22,9 +22,11 @@ export function lettiDa(x) {
 const nuova = (letti, k, quando) => Boolean(letti && letti.da !== null && oraBuona(quando) && quando > Math.max(letti.da, letti.voci[k] ?? 0))
 /** L'ultima parola di quella chat è del bot: non sta rispondendo, e una risposta c'è. */
 const parlaIlBot = (c) => Boolean(c.risposta) && !c.inCorso
-/** Le voci da leggere, `[chiave, ora]`: le chat dove ha parlato per ultimo il bot. */
+/** Le chat già lette in Orca, `[chiave, ora]`: fino a quell'ora non c'è niente da leggere. */
+const visteInOrca = (q) => (q?.conversazioni || []).filter((c) => oraBuona(c.vistaFino)).map((c) => ['c:' + c.id, c.vistaFino])
+/** Le voci da leggere, `[chiave, ora]`: le chat dove ha parlato per ultimo il bot, e che non si sono lette né qui né in Orca. */
 export const daLeggere = (q, letti) => (q?.conversazioni || [])
-  .filter(parlaIlBot)
+  .filter((c) => parlaIlBot(c) && !(oraBuona(c.vistaFino) && c.quando <= c.vistaFino))
   .map((c) => ['c:' + c.id, c.quando])
   .filter(([k, quando]) => nuova(letti, k, quando))
 
@@ -35,13 +37,15 @@ export function segnaLetti(letti, coppie) {
   const mancano = coppie.filter(([k, quando]) => oraBuona(quando) && quando > Math.max(letti.da ?? 0, letti.voci[k] ?? 0))
   return mancano.length ? accorcia({ da: letti.da, voci: { ...letti.voci, ...Object.fromEntries(mancano) } }) : letti
 }
+/** Il registro con quello che si è letto in Orca: così resta letto anche quando la chat esce da `worktree ps`. */
+export const segnaVisteInOrca = (q, letti) => (letti.da === null ? letti : segnaLetti(letti, visteInOrca(q)))
 export const segnaTutti = (q, letti) => segnaLetti(letti, daLeggere(q, letti))
 /**
  * A ogni quadro nuovo. La prima volta che Orca risponde si parte da lì: quello che c'è già è letto. Poi, dove l'ultima
- * parola è di chi usa il pannello, quella chat è letta fin lì.
+ * parola è di chi usa il pannello, quella chat è letta fin lì; e così quelle lette in Orca.
  */
 export function lettiAlGiro(q, letti) {
   const chat = q.conversazioni || []
   if (letti.da === null) return q.fonti.cli.ok ? accorcia({ da: Math.max(q.quando, ...[...chat, ...q.messaggi].map((x) => x.quando ?? 0)), voci: letti.voci }) : letti
-  return segnaLetti(letti, chat.filter((c) => c.origine === 'persona' && !parlaIlBot(c)).map((c) => ['c:' + c.id, c.quando]))
+  return segnaLetti(segnaVisteInOrca(q, letti), chat.filter((c) => c.origine === 'persona' && !parlaIlBot(c)).map((c) => ['c:' + c.id, c.quando]))
 }

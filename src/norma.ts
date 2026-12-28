@@ -880,10 +880,21 @@ function conversazioniDi(b: { id: string; nome: string }, chat: Grezzo[], sessio
     const risposta = riga(g?.lastAssistantMessage || c.lastSaid)
     if (!richiesta && !risposta && !nascosta && origine !== 'automazione') continue
     const inCorso = g?.state === 'working', aspetta = STATI[String(g?.state)] === 'aspetta te'
-    const quando = Math.max(ms(c.lastActivityAt) ?? 0, ms(g?.stateStartedAt) ?? 0) || null
-    fuori.push({ id, bot: b.id, nome: b.nome, titolo, quando, origine, ...(daNome ? { daNome } : {}), richiesta, risposta, ...(nascosta ? { nascosta: true as const } : {}), ...(inCorso ? { inCorso: true as const } : {}), ...(aspetta ? { aspetta: true as const } : {}) })
+    const quando = Math.max(ms(c.lastActivityAt) ?? 0, ms(g?.stateStartedAt) ?? 0) || null, vistaFino = vistaFinoDi(g)
+    fuori.push({ id, bot: b.id, nome: b.nome, titolo, quando, origine, ...(daNome ? { daNome } : {}), richiesta, risposta, ...(nascosta ? { nascosta: true as const } : {}), ...(inCorso ? { inCorso: true as const } : {}), ...(aspetta ? { aspetta: true as const } : {}), ...(vistaFino ? { vistaFino } : {}) })
   }
   return fuori.sort((x, y) => (y.quando ?? 0) - (x.quando ?? 0)).slice(0, MASSIMO_CONVERSAZIONI)
+}
+
+/**
+ * Fino a che ora Orca dice già letta la chat di `g` (`activity.unread` false). `bot chats` e `worktree ps` si leggono in due
+ * momenti, e anche dentro Orca il giudizio può essere di un attimo prima della risposta: vale solo per la risposta di cui
+ * parla (`stateStartedAt`), e non oltre l'ora in cui è stato dato (`sortAt`). Una risposta più nuova resta da leggere.
+ */
+function vistaFinoDi(g: Grezzo): number | null {
+  if (g?.activity?.unread !== false || g.state === 'working') return null
+  const risposta = ms(g.stateStartedAt), giudizio = ms(g.activity.sortAt)
+  return risposta === null ? null : Math.min(risposta, giudizio ?? risposta)
 }
 
 /** Un titolo che Orca dà a una chat aperta da un giro di un'automazione: «<nome> run <n>». */
