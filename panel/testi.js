@@ -159,8 +159,14 @@ const TESTI = {
     dueOn: (data) => `due ${data}`,
     today: 'Today',
     tomorrow: 'Tomorrow',
+    dayAfter: 'Day after tomorrow',
     thisFriday: 'This Friday',
     nextMonday: 'Next Monday',
+    nextFriday: 'Next Friday',
+    inAWeek: 'In a week',
+    monthEnd: 'End of month',
+    // The small date on those choices: `mese` counts from 1.
+    shortDay: (mese, giorno) => `${giorno} ${MONTHS[mese - 1]}`,
     pickDate: 'Pick a date',
     pickTime: 'Time (optional)',
     setIt: 'Set',
@@ -168,6 +174,7 @@ const TESTI = {
     dropDate: 'Not a due date: keep the sentence as it is',
     someOverdue: 'Something is overdue',
     someToday: 'Something is due today',
+    someTomorrow: 'Something is due tomorrow',
     // Next to an entry the panel added by itself, on the word «planned».
     autoAdded: 'Added by itself: this item is planned, and nobody has started it yet',
     edit: 'Edit',

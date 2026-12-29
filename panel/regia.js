@@ -260,8 +260,9 @@ function disegna() {
   // Le poche frasi fisse che il worker scrive nei dati vanno nella lingua scelta; i clic lavorano sul quadro com'è.
   disegnaQuadro(V.nellaLingua(quadro), Date.now())
 }
-// Nella scheda «To do» una scadenza colora solo il numero.
-const CLASSE_SCHEDA = { guasto: 'amb guasto', passata: 'n-passata', oggi: 'n-oggi' }
+// Nella scheda «To do» una scadenza colora nome e numero.
+const CLASSE_SCHEDA = { guasto: 'amb guasto', passata: 'n-passata', oggi: 'n-oggi', domani: 'n-domani' }
+const DICE_SCHEDA = { passata: 'someOverdue', oggi: 'someToday', domani: 'someTomorrow' }
 function disegnaQuadro(quadro, ora) {
   // Se il file di stato è stato tolto, una vista che non ha più la sua scheda torna alla Overview. Se per un giro non si
   // legge, o non porta più il dato di nessuno, no: la vista resta e dice perché, e torna com'era quando torna lui.
@@ -274,7 +275,7 @@ function disegnaQuadro(quadro, ora) {
   metti(
     $('schede'),
     schede
-      .map(([id, nome, n, tono]) => `<button role="tab" type="button" data-vista="${id}" class="${CLASSE_SCHEDA[tono] ?? (tono ? 'amb' : '')}" aria-selected="${id === vista}"${tono === 'passata' || tono === 'oggi' ? ` title="${tono === 'oggi' ? T.todo.someToday : T.todo.someOverdue}"` : ''}>${nome}<span class="conta">${n}</span></button>`)
+      .map(([id, nome, n, tono]) => `<button role="tab" type="button" data-vista="${id}" class="${CLASSE_SCHEDA[tono] ?? (tono ? 'amb' : '')}" aria-selected="${id === vista}"${DICE_SCHEDA[tono] ? ` title="${T.todo[DICE_SCHEDA[tono]]}"` : ''}>${nome}<span class="conta">${n}</span></button>`)
       .join('<span class="p" aria-hidden="true">·</span>'),
     'schede'
   )

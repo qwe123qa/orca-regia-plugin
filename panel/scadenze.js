@@ -29,20 +29,23 @@ export function scadenzaDa(x) {
   return { giorno, ...(typeof x.ore === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x.ore) ? { ore: x.ore } : {}) }
 }
 
-/** Quanto manca: `giorni` di calendario (meno di zero: passata), e `tono`: `passata`, `oggi` o niente. Con un'ora, oggi è passata quando passa l'ora. */
+/** Quanto manca: `giorni` di calendario (meno di zero: passata), e `tono`: `passata`, `oggi`, `domani` o niente. Con un'ora, oggi è passata quando passa l'ora. */
 export function mancano(scade, ora) {
   const giorni = numero(scade.giorno) - numero(oggiDi(ora)), d = new Date(ora)
   const [h, m] = (scade.ore ?? '24:00').split(':').map(Number)
   const tardi = giorni === 0 && d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() > h * 3600 + m * 60
-  return { giorni, tono: giorni < 0 || tardi ? 'passata' : giorni === 0 ? 'oggi' : '' }
+  return { giorni, tono: giorni < 0 || tardi ? 'passata' : giorni === 0 ? 'oggi' : giorni === 1 ? 'domani' : '' }
 }
 
 /** Il lunedì della settimana di un giorno: la settimana va dal lunedì alla domenica. */
 const lunedi = (giorno) => tra(giorno, -((settimana(giorno) + 6) % 7))
-/** Le scelte pronte: oggi, domani, il venerdì di questa settimana (se deve ancora venire), il lunedì della prossima. */
+/** Le scelte pronte, in ordine di data. Un giorno si dice una volta sola, col primo dei nomi in quest'ordine; uno già passato non c'è. */
 export function pronte(ora) {
-  const oggi = oggiDi(ora), venerdi = tra(lunedi(oggi), 4)
-  return [['today', oggi], ['tomorrow', tra(oggi, 1)], ...(venerdi > oggi ? [['thisFriday', venerdi]] : []), ['nextMonday', tra(lunedi(oggi), 7)]]
+  const oggi = oggiDi(ora), lun = lunedi(oggi), [anno, mese] = oggi.split('-').map(Number)
+  // Il giorno zero del mese dopo è l'ultimo di questo.
+  const fineMese = daNumero(Date.UTC(anno, mese, 0) / GIORNO_MS)
+  const tutte = [['today', oggi], ['tomorrow', tra(oggi, 1)], ['dayAfter', tra(oggi, 2)], ['thisFriday', tra(lun, 4)], ['nextMonday', tra(lun, 7)], ['nextFriday', tra(lun, 11)], ['inAWeek', tra(oggi, 7)], ['monthEnd', fineMese]]
+  return tutte.filter(([, g], i) => g >= oggi && tutte.findIndex((x) => x[1] === g) === i).sort((x, y) => numero(x[1]) - numero(y[1]))
 }
 
 // ---------- leggere una data ----------

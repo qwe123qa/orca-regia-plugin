@@ -94,7 +94,7 @@ const contrasto = (a: Rgba, b: Rgba): number => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
 
-const TESTI = ['testo', 'testo2', 'tenue', 'spento', 'registro', 'menta', 'menta2', 'ambra', 'blu', 'rosso', 'verde', 'p0', 'p1', 'p2']
+const TESTI = ['testo', 'testo2', 'tenue', 'spento', 'registro', 'menta', 'menta2', 'ambra', 'giallo', 'blu', 'rosso', 'verde', 'p0', 'p1', 'p2']
 const SUPERFICI = ['bg', 'fondo', 'pan', 'pan2', 'sup', 'carta', 'velo', 'fumetto', 'testata', 'sopra', 'riga-piede']
 const PIENI = ['menta', 'menta2', 'ambra', 'blu', 'rosso', 'verde', 'p0']
 const STATI = ['ambra', 'blu', 'rosso', 'verde', 'p0', 'p1']
@@ -136,6 +136,22 @@ test('colour templates: text is at least 4.5:1 on every surface, fills under --i
       const r = contrasto(colore(t[x], t), colore(t.bg, t))
       assert.ok(r >= 7, `${nome}: --${x} is ${r.toFixed(2)}:1`)
     }
+  }
+})
+
+test('a due date of tomorrow is yellow: readable on the to-do list and its menu, and not the orange of today, in every template', () => {
+  const tono = ([r, g, b]: Rgba): number => {
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min
+    return 60 * (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4)
+  }
+  for (const [nome, t] of Object.entries({ classic: CLASSIC, 'classic light': { ...CLASSIC, ...CLASSIC_CHIARO }, ...TEMPLATE })) {
+    const fondo = sopra(colore(t.fondo, t), [255, 255, 255, 1])
+    for (const f of [fondo, sopra(colore(t.alone1, t), fondo), sopra(colore(t.alone2, t), fondo), sopra(colore(t.pan2, t), fondo)]) {
+      const r = contrasto(colore(t.giallo, t), f)
+      assert.ok(r >= 4.5, `${nome}: --giallo is ${r.toFixed(2)}:1`)
+    }
+    const [g, a] = [tono(colore(t.giallo, t)), tono(colore(t.ambra, t))]
+    assert.ok(g >= 48 && g <= 65 && g - a >= 15, `${nome}: hue ${g.toFixed(0)} against ${a.toFixed(0)}`)
   }
 })
 

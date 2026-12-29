@@ -5363,17 +5363,22 @@ test('due dates: the days left follow the calendar, not the hours; a time makes 
   const S = await leScadenze()
   const alle = (g: number, h: number, m = 0, s = 0) => new Date(2026, 11, g, h, m, s).getTime()
   const m = (giorno: string, ora: number, ore?: string) => Object.values(S.mancano({ giorno, ore }, ora))
-  assert.deepEqual(m('2027-01-01', alle(31, 23, 59, 59)), [1, ''])
+  assert.deepEqual(m('2027-01-01', alle(31, 23, 59, 59)), [1, 'domani'])
   assert.deepEqual(m('2027-01-01', alle(32, 0)), [0, 'oggi'])
   assert.deepEqual(m('2027-01-01', alle(33, 0)), [-1, 'passata'])
   assert.deepEqual(m('2027-03-01', new Date(2027, 1, 27, 23).getTime()), [2, ''])
   assert.deepEqual(m('2028-03-01', new Date(2028, 1, 28, 1).getTime()), [2, ''])
   assert.deepEqual([alle(30, 14, 59), alle(30, 15), alle(30, 15, 0, 1)].map((t) => m('2026-12-30', t, '15:00')[1]), ['oggi', 'oggi', 'passata'])
-  // The quick choices: this Friday only while it is still to come.
-  const scelte = (g: number) => S.pronte(alle(g, 12)).map((x: any) => x.join(' '))
-  assert.deepEqual(scelte(30), ['today 2026-12-30', 'tomorrow 2026-12-31', 'thisFriday 2027-01-01', 'nextMonday 2027-01-04'])
-  for (const g of [25, 26, 27]) assert.deepEqual(scelte(g).map((x: string) => x.split(' ')[0]), ['today', 'tomorrow', 'nextMonday'])
-  assert.equal(scelte(27).at(-1), 'nextMonday 2026-12-28')
+  // The quick choices: by date, one name for each day, none in the past.
+  const scelte = (a: number, m: number, g: number) => S.pronte(new Date(a, m - 1, g, 23, 59).getTime()).map((x: any) => `${x[0]} ${x[1].slice(5)}`)
+  // A Thursday in the middle of a month, and the one that ends the year.
+  assert.deepEqual(scelte(2027, 1, 14), ['today 01-14', 'tomorrow 01-15', 'dayAfter 01-16', 'nextMonday 01-18', 'inAWeek 01-21', 'nextFriday 01-22', 'monthEnd 01-31'])
+  assert.deepEqual(scelte(2026, 12, 31), ['today 12-31', 'tomorrow 01-01', 'dayAfter 01-02', 'nextMonday 01-04', 'inAWeek 01-07', 'nextFriday 01-08'])
+  // Friday, Sunday, Tuesday, and the last day of a short month.
+  assert.deepEqual(scelte(2027, 1, 1), ['today 01-01', 'tomorrow 01-02', 'dayAfter 01-03', 'nextMonday 01-04', 'nextFriday 01-08', 'monthEnd 01-31'])
+  assert.deepEqual(scelte(2026, 12, 27), ['today 12-27', 'tomorrow 12-28', 'dayAfter 12-29', 'monthEnd 12-31', 'nextFriday 01-01', 'inAWeek 01-03'])
+  assert.deepEqual(scelte(2027, 1, 12), ['today 01-12', 'tomorrow 01-13', 'dayAfter 01-14', 'thisFriday 01-15', 'nextMonday 01-18', 'inAWeek 01-19', 'nextFriday 01-22', 'monthEnd 01-31'])
+  assert.deepEqual(scelte(2027, 2, 28), ['today 02-28', 'tomorrow 03-01', 'dayAfter 03-02', 'nextFriday 03-05', 'inAWeek 03-07'])
 })
 
 test('to do: due dates are kept, bad ones are dropped, old entries stay, the order never changes, and the tab takes the worst tone', async () => {
@@ -5387,11 +5392,15 @@ test('to do: due dates are kept, bad ones are dropped, old entries stay, the ord
   const lista = [v('fra', { giorno: '2027-01-01' }), v('ieri', { giorno: '2026-12-29' }), v('oggi', { giorno: '2026-12-30' }), v('domani', { giorno: '2026-12-31', ore: '15:00' }), v('niente'), v('fatta', { giorno: '2026-12-01' }, MER)]
   const html = D.vistaTodo(quadroDi(cliDiUnBot({})), MER, { todo: lista })
   const tasti = [...html.matchAll(/class="todo-data num([^"]*)"[^>]*>([^<]*)</g)].map((m: any) => [m[1].trim(), m[2]])
-  assert.deepEqual(tasti, [['', '2 days left'], ['passata', '1 day overdue'], ['oggi', 'due today'], ['', 'due tomorrow · 15:00'], ['da-mettere', '+ date'], ['', 'due Tue 1 Dec']])
+  assert.deepEqual(tasti, [['', '2 days left'], ['passata', '1 day overdue'], ['oggi', 'due today'], ['domani', 'due tomorrow · 15:00'], ['da-mettere', '+ date'], ['', 'due Tue 1 Dec']])
   // «added … ago» stays only where there is no due date; elsewhere it is in the tooltip, with the whole date.
   assert.equal(html.split('>added ').length - 1, 1)
   assert.ok(html.includes('title="Fri 1 Jan 2027\nadded 07:00"'))
-  assert.deepEqual(['passata', 'oggi', '', ''], [lista, lista.filter((x) => x.id !== 'ieri'), lista.filter((x) => !['ieri', 'oggi'].includes(x.id)), []].map((l) => D.tonoScadenze(l, MER)))
+  assert.deepEqual(['passata', 'oggi', 'domani', ''], [lista, lista.filter((x) => x.id !== 'ieri'), lista.filter((x) => !['ieri', 'oggi'].includes(x.id)), []].map((l) => D.tonoScadenze(l, MER)))
+  // One due tomorrow colours the tab too; a later one does not, and a completed one has no colour.
+  assert.equal(D.tonoScadenze(lista.slice(3, 4), MER), 'domani')
+  assert.equal(D.tonoScadenze(lista.slice(0, 1), MER), '')
+  assert.ok(!D.vistaTodo(quadroDi(cliDiUnBot({})), MER, { todo: [{ ...lista[3], fatta: MER }] }).includes('num domani'))
   assert.equal(D.tonoScadenze(lista.slice(3, 4), new Date(2026, 11, 31, 0, 0).getTime()), 'oggi')
   const q = quadroDi(cliDiUnBot({}))
   assert.deepEqual(V.schede(q, 5, 'passata').find(([id]: any) => id === 'todo'), ['todo', 'To do', 5, 'passata'])
@@ -5418,7 +5427,7 @@ test('to do: the date read while typing has a preview, a click keeps the sentenc
   assert.deepEqual([v.testo, v.scade], ['交報告', { giorno: '2026-12-31' }])
   // The choices open under their entry, without «this Friday» at the weekend; «clear» only when there is something to clear.
   const aperta = (todo: any, ora: number) => D.vistaTodo(q, ora, { todo, todoData: 'a' })
-  assert.ok(aperta([v], MER).includes('This Friday') && aperta([v], MER).includes('data-todo="senza-data"'))
+  assert.ok(aperta([v], MER).includes('>Next Friday <small class="num">8 Jan</small>') && aperta([v], MER).includes('data-todo="senza-data"'))
   const senza = aperta(D.scadenza([v], 'a', null), new Date(2026, 11, 26, 9).getTime())
   assert.ok(senza.includes('type="date"') && !senza.includes('This Friday') && !senza.includes('data-todo="senza-data"'))
   const { readFileSync } = await import('node:fs')

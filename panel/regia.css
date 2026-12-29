@@ -9,7 +9,7 @@
   --menta: #7fe7c4; --menta2: #4fb596; --tenue: #6c9889; --spento: #3d6a5c; --testo: #d3ece2;
   /* Quello che è solo un registro (la posta tra agenti): grigio e più quieto di --tenue, ma si legge (4.5:1). */
   --registro: #788883;
-  --ambra: #f0a460; --blu: #74c7f7; --rosso: #f2706a; --verde: #6fe3b4;
+  --ambra: #f0a460; --giallo: #eeea72; --blu: #74c7f7; --rosso: #f2706a; --verde: #6fe3b4;
   --fondo: #06100d; --carta: #07120fe6; --inchiostro: #04100c; --testo2: #a8cabd;
   /* Le priorità della coda (rosso, arancio, giallo): passate al validatore di tavolozze sul fondo scuro. */
   --p0: #ec4f5c; --p1: #f79a3c; --p2: #eeea72;
@@ -26,7 +26,7 @@
 html.light {
   --bg: #f3f6f4; --pan: #ffffff; --pan2: #e9f0ed; --riga: #b4cdc3; --riga2: #d5e3dd;
   --menta: #0b6e53; --menta2: #2a7f67; --tenue: #56766b; --spento: #7d9a8f; --testo: #10231c; --registro: #606d68;
-  --ambra: #a85400; --blu: #125f9e; --rosso: #b8302a; --verde: #17754d;
+  --ambra: #a85400; --giallo: #6b6500; --blu: #125f9e; --rosso: #b8302a; --verde: #17754d;
   --fondo: #f3f6f4; --carta: #ffffffe6; --inchiostro: #ffffff; --testo2: #33504a;
   --p0: #c81e3a; --p1: #b85c00; --p2: #8a7a00;
   --sup: #ffffff; --velo: #ffffffd0; --fumetto: #fffffff7; --testata: #e4ece8; --sopra: #e3f1ec; --riga-piede: #e4ece8;
@@ -73,7 +73,9 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 .viste button.amb[aria-selected="true"] { color: var(--ambra); border-color: var(--ambra); }
 .viste .conta { margin-left: 6px; color: var(--testo); font-variant-numeric: tabular-nums; }
 .viste button.amb .conta { color: inherit; }
-.viste .n-oggi .conta { color: var(--ambra); } .viste .n-passata .conta { color: var(--rosso); }
+.viste button.n-domani { --s: var(--giallo); } .viste button.n-oggi { --s: var(--ambra); } .viste button.n-passata { --s: var(--rosso); }
+.viste button:is(.n-domani, .n-oggi, .n-passata), .viste button:is(.n-domani, .n-oggi, .n-passata) .conta { color: var(--s); }
+.viste button:is(.n-domani, .n-oggi, .n-passata)[aria-selected="true"] { border-color: var(--s); }
 .viste button.amb.guasto, .viste button.amb.guasto[aria-selected="true"] { color: var(--rosso); }
 .viste button.amb.guasto[aria-selected="true"] { border-color: var(--rosso); }
 .viste .p { color: var(--spento); }
@@ -967,10 +969,10 @@ html.light .scheda-prova.acceso { box-shadow: 0 0 0 1px var(--menta) inset, 0 -8
 }
 /* Con cinque viste, nel pannello stretto il numero resta solo dove c'è da guardare. */
 @container app (max-width: 460px) {
-  .viste button:not(.amb, .n-oggi, .n-passata) .conta { display: none; }
+  .viste button:not(.amb, .n-domani, .n-oggi, .n-passata) .conta { display: none; }
 }
 @container app (max-width: 350px) {
-  .viste button:not(.amb, .n-oggi, .n-passata) .conta { display: none; }
+  .viste button:not(.amb, .n-domani, .n-oggi, .n-passata) .conta { display: none; }
   .viste { letter-spacing: 0.02em; gap: 3px; font-size: 11px; }
   .conto-coda b { font-size: 22px; } .conto-coda { padding: 8px 6px 7px; } .conto-coda span:lang(en) { white-space: normal; }
   .pfp { --lato: 48px; }
@@ -1176,10 +1178,10 @@ button.fin:hover { background: var(--pan2); }
 .todo-data { font-size: 11px; color: var(--tenue); text-decoration: underline dotted; text-underline-offset: 3px; }
 .todo-data::before { content: ""; position: absolute; inset: -5px -4px; } .todo-data { position: relative; }
 .todo-data.da-mettere { text-decoration: none; } .todo-data:hover, .todo-data[aria-expanded="true"] { color: var(--testo); }
-.todo-data.oggi { color: var(--ambra); } .todo-data.passata { color: var(--rosso); }
+.todo-data.oggi { color: var(--ambra); } .todo-data.passata { color: var(--rosso); } .todo-data.domani { color: var(--giallo); }
 .todo-date { grid-column: 1 / -1; min-width: 0; display: grid; gap: 8px; margin: 8px 0 2px; scroll-margin: 60px 0; padding: 8px 10px; background: var(--fumetto); border: 1px solid var(--menta2); cursor: default; }
 .todo-pronte, .todo-campi { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.todo-date .tasto { font-size: 12px; } .todo-date .tasto[aria-pressed="true"]:not(:hover) { border-color: var(--menta); color: var(--menta); }
+.todo-date .tasto { font-size: 12px; } .todo-pronte small { margin-left: 2px; font-size: 10.5px; color: var(--tenue); } .todo-pronte .tasto:hover small { color: inherit; } .todo-date .tasto[aria-pressed="true"]:not(:hover) { border-color: var(--menta); color: var(--menta); }
 .todo-campi label { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--testo); }
 .todo-campi input { min-width: 0; background: var(--carta); border: 1px solid var(--riga); border-radius: 0; padding: 2px 6px; color: var(--testo); font: inherit; }
 .todo-campi input:focus { border-color: var(--menta); outline: none; }

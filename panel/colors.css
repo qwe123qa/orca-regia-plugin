@@ -39,7 +39,7 @@
   --spento: color-mix(in srgb, var(--orca-muted-foreground, #acacac) 86%, var(--orca-background, #0a0a0a)); --registro: var(--spento);
   --menta: var(--orca-primary, #e5e5e5); --menta2: var(--orca-muted-foreground, #acacac);
   --inchiostro: var(--orca-background, #0a0a0a); --lume: var(--orca-foreground, #f0f0f0);
-  --blu: #4493f8; --ambra: #fdba74; --verde: #86efac; --rosso: #ff6568;
+  --blu: #4493f8; --ambra: #fdba74; --giallo: #fde047; --verde: #86efac; --rosso: #ff6568;
   --p0: #ff6568; --p1: #fb923c; --p2: #eab308;
   --guasto-f: color-mix(in srgb, var(--rosso) 12%, transparent); --avviso-f: color-mix(in srgb, var(--ambra) 10%, transparent);
   --alone1: transparent; --alone2: transparent;
@@ -65,7 +65,7 @@
   --spento: var(--orca-muted-foreground, #696969); --registro: var(--spento);
   --menta: var(--orca-primary, #171717); --menta2: var(--tenue);
   --inchiostro: var(--orca-background, #ffffff); --lume: var(--orca-foreground, #0a0a0a);
-  --blu: #1d4ed8; --ambra: #9a5b00; --verde: #0f766e; --rosso: #8f0014;
+  --blu: #1d4ed8; --ambra: #9a5b00; --giallo: #6b6500; --verde: #0f766e; --rosso: #8f0014;
   --p0: #8f0014; --p1: #b13a0b; --p2: #9a5b00;
   --ombra: #0000002e; --inverti: invert(1);
   color-scheme: light;
@@ -79,7 +79,7 @@
   --riga: #2f8048; --riga2: #164a28; --trama: #1d5a30;
   --testo: #b4f5a2; --testo2: #95e083; --tenue: #77c768; --spento: #5aa34e; --registro: var(--spento);
   --menta: #dcffcf; --menta2: #63c25a; --inchiostro: #030805; --lume: #eaffe4;
-  --blu: #6ea8ff; --ambra: #ff9f1a; --verde: #2bff88; --rosso: #ff5c5c;
+  --blu: #6ea8ff; --ambra: #ff9f1a; --giallo: #f5f06a; --verde: #2bff88; --rosso: #ff5c5c;
   --p0: #ff5c5c; --p1: #ff9f1a; --p2: #f5f06a;
   --guasto-f: #3a0a0a66; --avviso-f: #3a250566; --alone1: #0f3a1c55; --alone2: transparent;
   --mono: "Cascadia Mono", "Cascadia Code", ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", monospace;
@@ -96,7 +96,7 @@
   --riga: #000000; --riga2: #595959; --trama: #8a8a8a;
   --testo: #000000; --testo2: #1a1a1a; --tenue: #333333; --spento: #404040; --registro: var(--spento);
   --menta: #000000; --menta2: #3d3d3d; --inchiostro: #ffffff; --lume: #000000;
-  --blu: #0040c0; --ambra: #a35200; --verde: #00703c; --rosso: #9b0000;
+  --blu: #0040c0; --ambra: #a35200; --giallo: #666000; --verde: #00703c; --rosso: #9b0000;
   --p0: #9b0000; --p1: #a35200; --p2: #7a5c00;
   --guasto-f: #9b000014; --avviso-f: #a3520014; --alone1: transparent; --alone2: transparent;
   --ombra: #00000059; --scansione: transparent; --tinta: transparent; --inverti: invert(1);
@@ -108,7 +108,7 @@
   --riga: #ffffff; --riga2: #a6a6a6; --trama: #737373;
   --testo: #ffffff; --testo2: #f0f0f0; --tenue: #d6d6d6; --spento: #bdbdbd; --registro: var(--spento);
   --menta: #ffffff; --menta2: #c8c8c8; --inchiostro: #000000; --lume: #ffffff;
-  --blu: #7cc4ff; --ambra: #ffc233; --verde: #5cff8a; --rosso: #ff8a8a;
+  --blu: #7cc4ff; --ambra: #ffc233; --giallo: #ffff4d; --verde: #5cff8a; --rosso: #ff8a8a;
   --p0: #ff8a8a; --p1: #ffa64d; --p2: #fff35c;
   --guasto-f: #ff8a8a1f; --avviso-f: #ffc2331a;
   --ombra: #000000; --inverti: none;

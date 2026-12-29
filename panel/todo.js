@@ -35,10 +35,10 @@ export function scadenza(lista, id, scade) {
   const { scade: _, ...resto } = v
   return lista.map((x) => (x === v ? { ...resto, ...conScade(nuova) } : x))
 }
-/** Il tono della scheda «To do»: `passata` se una cosa da fare è scaduta, se no `oggi` se una scade oggi. Le fatte non contano. */
+/** Il tono della scheda «To do»: `passata` se una cosa da fare è scaduta, se no `oggi` se una scade oggi, se no `domani`. Le fatte non contano. */
 export function tonoScadenze(lista, ora) {
   const toni = daFare(lista).filter((v) => v.scade).map((v) => mancano(v.scade, ora).tono)
-  return toni.includes('passata') ? 'passata' : toni.includes('oggi') ? 'oggi' : ''
+  return ['passata', 'oggi', 'domani'].find((t) => toni.includes(t)) ?? ''
 }
 /**
  * La data in quello che si sta scrivendo. `rifiutata`: il pezzo che chi scrive ha tolto premendo l'anteprima. `prima`: il testo
@@ -385,7 +385,7 @@ function tastoData(v, ora, aperto) {
 /** Le scelte della scadenza, sotto la riga e non sopra la pagina: così nessun bordo le taglia. Le pronte tengono l'ora scritta nel campo. */
 function sceltaData(v, ora) {
   const id = e(v.id), oggi = oggiDi(ora)
-  return `<div class="todo-date" role="group" aria-label="${e(`${T.todo.dueDate}: ${v.testo}`)}" data-ferma data-date="${id}"><span class="todo-pronte">${pronte(ora).map(([nome, giorno]) => `<button type="button" class="tasto" data-todo="giorno" data-id="${id}" data-giorno="${giorno}" data-k="todo-giorno:${id}:${nome}" aria-pressed="${v.scade?.giorno === giorno}" title="${e(giornoIntero(giorno, giorno.slice(0, 4) !== oggi.slice(0, 4)))}">${T.todo[nome]}</button>`).join('')}</span>
+  return `<div class="todo-date" role="group" aria-label="${e(`${T.todo.dueDate}: ${v.testo}`)}" data-ferma data-date="${id}"><span class="todo-pronte">${pronte(ora).map(([nome, giorno]) => `<button type="button" class="tasto" data-todo="giorno" data-id="${id}" data-giorno="${giorno}" data-k="todo-giorno:${id}:${nome}" aria-pressed="${v.scade?.giorno === giorno}" title="${e(giornoIntero(giorno, giorno.slice(0, 4) !== oggi.slice(0, 4)))}">${T.todo[nome]} <small class="num">${T.todo.shortDay(...giorno.split('-').slice(1).map(Number))}</small></button>`).join('')}</span>
       <span class="todo-campi"><label><span>${T.todo.pickDate}</span><input type="date" data-campo="giorno" data-k="todo-campo-giorno:${id}" min="2000-01-01" max="2099-12-31" value="${v.scade?.giorno ?? ''}"></label><label><span>${T.todo.pickTime}</span><input type="time" data-campo="ore" data-k="todo-campo-ore:${id}" value="${v.scade?.ore ?? ''}"></label><button type="button" class="tasto" data-todo="giorno" data-id="${id}" data-k="todo-giorno:${id}:campi">${T.todo.setIt}</button>${v.scade ? `<button type="button" class="tasto" data-todo="senza-data" data-id="${id}" data-k="todo-senza:${id}">${T.todo.clearDate}</button>` : ''}</span></div>`
 }
 /** L'anteprima della data letta mentre si scrive: un clic la rifiuta, e la frase resta intera. Il posto c'è sempre. */
