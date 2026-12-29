@@ -94,7 +94,7 @@ const contrasto = (a: Rgba, b: Rgba): number => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
 
-const TESTI = ['testo', 'testo2', 'tenue', 'spento', 'menta', 'menta2', 'ambra', 'blu', 'rosso', 'verde', 'p0', 'p1', 'p2']
+const TESTI = ['testo', 'testo2', 'tenue', 'spento', 'registro', 'menta', 'menta2', 'ambra', 'blu', 'rosso', 'verde', 'p0', 'p1', 'p2']
 const SUPERFICI = ['bg', 'fondo', 'pan', 'pan2', 'sup', 'carta', 'velo', 'fumetto', 'testata', 'sopra', 'riga-piede']
 const PIENI = ['menta', 'menta2', 'ambra', 'blu', 'rosso', 'verde', 'p0']
 const STATI = ['ambra', 'blu', 'rosso', 'verde', 'p0', 'p1']
@@ -135,6 +135,18 @@ test('colour templates: text is at least 4.5:1 on every surface, fills under --i
     for (const x of ['testo', 'testo2', 'tenue', 'spento', 'menta', 'menta2']) {
       const r = contrasto(colore(t[x], t), colore(t.bg, t))
       assert.ok(r >= 7, `${nome}: --${x} is ${r.toFixed(2)}:1`)
+    }
+  }
+})
+
+test('mail between agents is quieter than a conversation, and still readable, in every template', () => {
+  for (const [nome, t] of Object.entries({ classic: CLASSIC, 'classic light': { ...CLASSIC, ...CLASSIC_CHIARO }, ...TEMPLATE })) {
+    const fondo = sopra(colore(t.fondo, t), [255, 255, 255, 1])
+    // The page also has two soft glows over its background.
+    for (const f of [fondo, sopra(colore(t.alone1, t), fondo), sopra(colore(t.alone2, t), fondo)]) {
+      const r = contrasto(colore(t.registro, t), f)
+      assert.ok(r >= 4.5, `${nome}: --registro is ${r.toFixed(2)}:1`)
+      assert.ok(r < contrasto(colore(t.testo, t), f) && r < contrasto(colore(t.menta, t), f), nome)
     }
   }
 })

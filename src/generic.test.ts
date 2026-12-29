@@ -3127,6 +3127,32 @@ test('unread messages: what a bot said last and was not opened; the first run st
   for (const rotto of [null, 'x', [], { da: 'x', voci: [] }, { da: -1, voci: { 'c:a': 'x', altro: 3 } }]) assert.deepEqual(V.lettiDa(rotto), { da: null, voci: {} })
 })
 
+test('mail between agents looks like a record: no state colour, nothing to click, and one line that says so among the agents', async () => {
+  const V = await leViste(), dove: string = '../panel/testi.js', T = (await import(dove)) as any
+  const m = (tipo: string, i: number) => ({ id: 'm' + i, tipo, da: { nome: 'w', ruolo: 'worker' }, a: { nome: 'x', ruolo: 'bot' }, oggetto: 'Subject', primaRiga: 'line', quando: NOW - i })
+  const q = { ...(quadro() as any), messaggi: ['handoff', 'question', 'status', 'worker_done', 'escalation', 'other'].map(m) }
+  for (const [lingua, nota] of [['en', 'nothing for you to do'], ['zh-TW', '機器人之間的往來紀錄，只能看，不用你處理']]) {
+    T.impostaLingua(lingua)
+    try {
+      const agenti = V.recenti(q, NOW, { fonte: 'agenti' }) as string, righe = [...agenti.matchAll(/<li[^>]*>.*?<\/li>/gs)].map((x) => x[0])
+      assert.equal(righe.length, 6)
+      for (const r of righe) assert.ok(r.startsWith('<li class="registro">') && !/\bc-|<button|data-(apri|nessuno|vai|k)=?/.test(r), r)
+      const tipi = [...agenti.matchAll(/<button[^>]*data-filtro-tipo[^>]*>/g)].map((x) => x[0])
+      assert.ok(tipi.length === 5 && tipi.every((x) => !x.includes('class=')))
+      // Once, above the list, and only where the list is mail alone.
+      assert.ok(agenti.split(nota).length === 2 && agenti.indexOf(nota) < agenti.indexOf('<ul class="posta">'))
+      assert.equal((V.recenti(q, NOW, { tipo: 'question' }) as string).split(nota).length, 2)
+      for (const vista of [{}, { fonte: 'chat' }]) assert.ok(!(V.recenti(q, NOW, { ...vista, tutti: true }) as string).includes(nota))
+      assert.ok(!(V.recenti({ ...q, messaggi: [] }, NOW, { fonte: 'agenti' }) as string).includes(nota))
+    } finally {
+      T.impostaLingua('en')
+    }
+  }
+  // The conversations keep their button and their colour.
+  const chat = V.recenti(q, NOW, { fonte: 'chat' }) as string
+  assert.ok(/<li class="conv[^>]*><button type="button" class="conv-r"/.test(chat) && /class="chi taglia c-/.test(chat) && !chat.includes('registro'))
+})
+
 test('fresh install: the worker sets the unread starting point once, and neither a panel nor a later round moves it', async () => {
   const V = await leViste()
   const avvio = async (iniziali: Record<string, any>, muta = false) => {

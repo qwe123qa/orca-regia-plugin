@@ -36,7 +36,7 @@
   --testo: var(--orca-foreground, #f0f0f0);
   --testo2: color-mix(in srgb, var(--orca-foreground, #f0f0f0) 70%, var(--orca-muted-foreground, #acacac));
   --tenue: var(--orca-muted-foreground, #acacac);
-  --spento: color-mix(in srgb, var(--orca-muted-foreground, #acacac) 86%, var(--orca-background, #0a0a0a));
+  --spento: color-mix(in srgb, var(--orca-muted-foreground, #acacac) 86%, var(--orca-background, #0a0a0a)); --registro: var(--spento);
   --menta: var(--orca-primary, #e5e5e5); --menta2: var(--orca-muted-foreground, #acacac);
   --inchiostro: var(--orca-background, #0a0a0a); --lume: var(--orca-foreground, #f0f0f0);
   --blu: #4493f8; --ambra: #fdba74; --verde: #86efac; --rosso: #ff6568;
@@ -62,7 +62,7 @@
   /* Un po' più scuro del muted-foreground di Orca (anche --menta2): le legende e le schede «coming soon» stanno
      a opacità 0.85. */
   --tenue: color-mix(in srgb, var(--orca-muted-foreground, #696969) 80%, var(--orca-foreground, #0a0a0a));
-  --spento: var(--orca-muted-foreground, #696969);
+  --spento: var(--orca-muted-foreground, #696969); --registro: var(--spento);
   --menta: var(--orca-primary, #171717); --menta2: var(--tenue);
   --inchiostro: var(--orca-background, #ffffff); --lume: var(--orca-foreground, #0a0a0a);
   --blu: #1d4ed8; --ambra: #9a5b00; --verde: #0f766e; --rosso: #8f0014;
@@ -77,7 +77,7 @@
   --bg: #030805; --fondo: #030805; --pan: #06100a; --pan2: #0a1a10; --sup: #040a06;
   --carta: #040a06e6; --velo: #040a06d0; --fumetto: #050d08f7; --testata: #07120b; --sopra: #0c2014; --riga-piede: #07120b;
   --riga: #2f8048; --riga2: #164a28; --trama: #1d5a30;
-  --testo: #b4f5a2; --testo2: #95e083; --tenue: #77c768; --spento: #5aa34e;
+  --testo: #b4f5a2; --testo2: #95e083; --tenue: #77c768; --spento: #5aa34e; --registro: var(--spento);
   --menta: #dcffcf; --menta2: #63c25a; --inchiostro: #030805; --lume: #eaffe4;
   --blu: #6ea8ff; --ambra: #ff9f1a; --verde: #2bff88; --rosso: #ff5c5c;
   --p0: #ff5c5c; --p1: #ff9f1a; --p2: #f5f06a;
@@ -94,7 +94,7 @@
   --bg: #ffffff; --fondo: #ffffff; --pan: #ffffff; --pan2: #f5f5f5; --sup: #ffffff;
   --carta: #ffffff; --velo: #ffffff; --fumetto: #ffffff; --testata: #f5f5f5; --sopra: #f0f0f0; --riga-piede: #f5f5f5;
   --riga: #000000; --riga2: #595959; --trama: #8a8a8a;
-  --testo: #000000; --testo2: #1a1a1a; --tenue: #333333; --spento: #404040;
+  --testo: #000000; --testo2: #1a1a1a; --tenue: #333333; --spento: #404040; --registro: var(--spento);
   --menta: #000000; --menta2: #3d3d3d; --inchiostro: #ffffff; --lume: #000000;
   --blu: #0040c0; --ambra: #a35200; --verde: #00703c; --rosso: #9b0000;
   --p0: #9b0000; --p1: #a35200; --p2: #7a5c00;
@@ -106,7 +106,7 @@
   --bg: #000000; --fondo: #000000; --pan: #000000; --pan2: #1a1a1a; --sup: #000000;
   --carta: #000000; --velo: #000000; --fumetto: #000000; --testata: #1a1a1a; --sopra: #1f1f1f; --riga-piede: #1a1a1a;
   --riga: #ffffff; --riga2: #a6a6a6; --trama: #737373;
-  --testo: #ffffff; --testo2: #f0f0f0; --tenue: #d6d6d6; --spento: #bdbdbd;
+  --testo: #ffffff; --testo2: #f0f0f0; --tenue: #d6d6d6; --spento: #bdbdbd; --registro: var(--spento);
   --menta: #ffffff; --menta2: #c8c8c8; --inchiostro: #000000; --lume: #ffffff;
   --blu: #7cc4ff; --ambra: #ffc233; --verde: #5cff8a; --rosso: #ff8a8a;
   --p0: #ff8a8a; --p1: #ffa64d; --p2: #fff35c;

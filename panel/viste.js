@@ -1866,11 +1866,11 @@ export function panoramica(q, ora, vista = {}) {
 
 // ---------- i messaggi recenti ----------
 export const TIPI = vive(() => ({
-  handoff: [T.flussi.type.handoff, 'lavoro', '→'],
-  question: [T.flussi.type.question, 'aspetta', '?'],
-  status: [T.flussi.type.status, 'fermo', '·'],
-  worker_done: [T.flussi.type.worker_done, 'finito', SEGNI.finito],
-  escalation: [T.flussi.type.escalation, 'errore', SEGNI.errore]
+  handoff: [T.flussi.type.handoff, '→'],
+  question: [T.flussi.type.question, '?'],
+  status: [T.flussi.type.status, '·'],
+  worker_done: [T.flussi.type.worker_done, SEGNI.finito],
+  escalation: [T.flussi.type.escalation, SEGNI.errore]
 }))
 
 /** Di chi è la richiesta di una chat: «tu» solo se Orca dice che l'ha scritta una persona. */
@@ -1879,7 +1879,7 @@ const chiChiede = (c) => ({ persona: TU() ? TU().nome : T.diagramma.you, automaz
 /**
  * I messaggi recenti in un elenco solo, dal più nuovo, nella Overview sotto il diagramma. Ci stanno le chat aperte dei bot
  * (`q.conversazioni`: l'ultima richiesta e l'ultima risposta di ognuna, un clic apre quella chat) e la posta tra agenti
- * (`q.messaggi`). `vista.letti`: il registro dei letti; chi non lo è ha il punto e il testo in grassetto. `vista.fonte`: «chat», «agenti» o tutto. Nella seconda fila: `vista.tipo`, un tipo di posta solo, e allora le chat non ci sono; `vista.nuovi`, solo i non letti, tutti (non tra gli agenti: la posta non lo è mai).
+ * (`q.messaggi`), che si legge e basta: spenta, senza colori di stato. `vista.letti`: il registro dei letti; chi non lo è ha il punto e il testo in grassetto. `vista.fonte`: «chat», «agenti» o tutto. Nella seconda fila: `vista.tipo`, un tipo di posta solo, e allora le chat non ci sono; `vista.nuovi`, solo i non letti, tutti (non tra gli agenti: la posta non lo è mai).
  */
 export function recenti(q, ora, vista = {}) {
   const tipo = vista.tipo || '', fonte = tipo ? 'agenti' : ['chat', 'agenti'].includes(vista.fonte) ? vista.fonte : ''
@@ -1889,10 +1889,10 @@ export function recenti(q, ora, vista = {}) {
   const punto = (k) => (nuove.has(k) ? `<i class="punto" role="img" aria-label="${T.flussi.unread}" title="${T.flussi.unread}"></i>` : '')
   const letta = (k) => (nuove.has(k) ? ` data-letta="${e(k)}" data-letta-ora="${nuove.get(k)}"` : '')
   const rigaPosta = (m) => {
-    const [nome, k, d] = TIPI[m.tipo] || [m.tipo, 'fermo', SEGNI.fermo]
+    const [nome, d] = TIPI[m.tipo] || [m.tipo, SEGNI.fermo]
     const oggetto = /^(Re: )?Question$/.test(m.oggetto) ? '' : m.oggetto
-    return `<li><span class="segno c-${k}" role="img" aria-label="${e(nome)}" title="${e(nome)}">${d}</span>
-      <span class="chi taglia c-${k}">${e(m.da.nome)}<span class="freccia">→</span>${e(m.a.nome)}</span><span class="ora">${giornoOra(m.quando, ora)}</span>
+    return `<li class="registro"><span class="segno" role="img" aria-label="${e(nome)}" title="${e(nome)}">${d}</span>
+      <span class="chi taglia">${e(m.da.nome)}<span class="freccia">→</span>${e(m.a.nome)}</span><span class="ora">${giornoOra(m.quando, ora)}</span>
       <span class="testo">${oggetto ? `<b>${e(oggetto)}.</b> ` : ''}${e(m.primaRiga)}</span></li>`
   }
   const rigaChat = (c) => {
@@ -1911,7 +1911,8 @@ export function recenti(q, ora, vista = {}) {
   const tipi = Object.keys(TIPI).map((t) => [t, q.messaggi.filter((m) => m.tipo === t).length]).filter(([, n]) => n)
   return `<h2 id="recenti" tabindex="-1">${T.flussi.recent} ${nuove.size ? `<small class="nuovi">${T.flussi.nUnread(nuove.size)}</small><button type="button" class="tasto tutte-schede" data-letti-tutti data-k="letti-tutti">${T.flussi.markAll}</button>` : ''}<small class="num">${quanti}</small></h2>
     ${quanti ? `<div class="filtri legenda" role="group" aria-label="${T.flussi.sourceLabel}">${tasto('', T.flussi.all, quanti)}${tasto('chat', T.flussi.chats, chat.length)}${tasto('agenti', T.flussi.agents, q.messaggi.length)}</div>
-    ${fonte !== 'agenti' || tipi.length ? `<div class="filtri legenda tipi-posta" role="group" aria-label="${fonte === 'agenti' ? T.flussi.typeLabel : T.flussi.narrowLabel}">${fonte === 'agenti' ? '' : `<button type="button" data-solo-nuovi="${soloNuovi ? '' : '1'}" data-k="solo-nuovi" aria-pressed="${soloNuovi}"><i class="tondo"></i>${T.flussi.unread} <b>${nuove.size}</b></button>`}${fonte === 'chat' ? '' : tipi.map(([t, n]) => `<button type="button" class="c-${TIPI[t][1]}" data-filtro-tipo="${tipo === t ? '' : t}" data-k="tipo:${t}" aria-pressed="${tipo === t}"><i></i>${TIPI[t][0]} <b>${n}</b></button>`).join('')}</div>` : ''}
+    ${fonte !== 'agenti' || tipi.length ? `<div class="filtri legenda tipi-posta" role="group" aria-label="${fonte === 'agenti' ? T.flussi.typeLabel : T.flussi.narrowLabel}">${fonte === 'agenti' ? '' : `<button type="button" data-solo-nuovi="${soloNuovi ? '' : '1'}" data-k="solo-nuovi" aria-pressed="${soloNuovi}"><i class="tondo"></i>${T.flussi.unread} <b>${nuove.size}</b></button>`}${fonte === 'chat' ? '' : tipi.map(([t, n]) => `<button type="button" data-filtro-tipo="${tipo === t ? '' : t}" data-k="tipo:${t}" aria-pressed="${tipo === t}"><i></i>${TIPI[t][0]} <b>${n}</b></button>`).join('')}</div>` : ''}
+    ${fonte === 'agenti' && tutte.length ? `<p class="posta-nota">${T.flussi.agentsNote}</p>` : ''}
     ${tutte.length ? `<ul class="posta">${mostrate.map((x) => x.html()).join('')}</ul>` : `<p class="niente">${soloNuovi ? T.flussi.noUnread : T.flussi.noneHere}</p>`}
     ${tutte.length > 8 && !soloNuovi ? `<button class="piu tasto" type="button" data-tutti="${vista.tutti ? '' : '1'}">${vista.tutti ? T.flussi.showLast8 : T.flussi.showAll(tutte.length)}</button>` : ''}` : `<p class="niente">${q.fonti.cli.ok ? T.flussi.noMessages : T.flussi.cliSilent}</p>`}
     ${comeSiLegge(T.flussi.note)}`

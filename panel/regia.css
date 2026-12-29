@@ -7,6 +7,8 @@
 :root {
   --bg: #050c0a; --pan: #08130f; --pan2: #0b1a15; --riga: #1b4638; --riga2: #12312a;
   --menta: #7fe7c4; --menta2: #4fb596; --tenue: #6c9889; --spento: #3d6a5c; --testo: #d3ece2;
+  /* Quello che è solo un registro (la posta tra agenti): grigio e più quieto di --tenue, ma si legge (4.5:1). */
+  --registro: #788883;
   --ambra: #f0a460; --blu: #74c7f7; --rosso: #f2706a; --verde: #6fe3b4;
   --fondo: #06100d; --carta: #07120fe6; --inchiostro: #04100c; --testo2: #a8cabd;
   /* Le priorità della coda (rosso, arancio, giallo): passate al validatore di tavolozze sul fondo scuro. */
@@ -23,7 +25,7 @@
    di stato sono più scuri, per restare leggibili (contrasto di almeno 4.5:1 sul fondo). */
 html.light {
   --bg: #f3f6f4; --pan: #ffffff; --pan2: #e9f0ed; --riga: #b4cdc3; --riga2: #d5e3dd;
-  --menta: #0b6e53; --menta2: #2a7f67; --tenue: #56766b; --spento: #7d9a8f; --testo: #10231c;
+  --menta: #0b6e53; --menta2: #2a7f67; --tenue: #56766b; --spento: #7d9a8f; --testo: #10231c; --registro: #606d68;
   --ambra: #a85400; --blu: #125f9e; --rosso: #b8302a; --verde: #17754d;
   --fondo: #f3f6f4; --carta: #ffffffe6; --inchiostro: #ffffff; --testo2: #33504a;
   --p0: #c81e3a; --p1: #b85c00; --p2: #8a7a00;
@@ -1089,6 +1091,13 @@ button.fin:hover { background: var(--pan2); }
 .conv-r .testo.vivo { color: var(--c); }
 .posta li.conv.mia .chi { color: var(--testo); }
 .tipi-posta { font-size: 11px; }
+/* La posta tra agenti si legge e basta: tutta di un colore quieto, senza i colori di stato, senza grassetto e senza niente
+   che risponda al mouse. Le chat, che un clic apre, restano accese. */
+.posta li.registro { --c: var(--registro); cursor: default; }
+.posta li.registro .chi, .posta li.registro .testo b { font-weight: 400; }
+.posta li.registro :is(.segno, .chi, .freccia, .ora, .testo, .testo b) { color: var(--registro); }
+.tipi-posta button[data-filtro-tipo] { --c: var(--registro); }
+.posta-nota { margin-bottom: 8px; color: var(--tenue); font-size: 11px; }
 
 /* Le automazioni: il riassunto in cima, poi una carta per ognuna, sotto il suo bot */
 .auto-somma { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0 0 12px; border: 1px solid var(--riga); background: var(--riga); }

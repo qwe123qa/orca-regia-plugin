@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Unread**: a chat you read in Orca is read here too, in the recent messages, in the line at the bottom and in the status bar. A new answer makes it unread again.
+- **Recent messages**: mail between agents is dimmed, with no warning colours, and a line on top of the agents filter says it is only a record. Conversations, which a click opens, stay bright.
 
 ## Regia Office 1.0.8
 

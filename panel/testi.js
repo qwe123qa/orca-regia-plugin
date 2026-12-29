@@ -398,6 +398,7 @@ const TESTI = {
     agents: 'agents',
     sourceLabel: 'Which messages',
     typeLabel: 'Type of agent mail',
+    agentsNote: 'A record of what the bots write to each other: read only, nothing for you to do.',
     narrowLabel: 'Narrow the list',
     colon: ': ',
     answering: (n) => `${n} is answering…`,

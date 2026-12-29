@@ -459,6 +459,7 @@ export const ZH_TW = {
     agents: '代理程式',
     sourceLabel: '顯示哪些訊息',
     typeLabel: '代理程式郵件類型',
+    agentsNote: '機器人之間的往來紀錄，只能看，不用你處理',
     narrowLabel: '縮小範圍',
     colon: '：',
     answering: (n) => `${n} 正在回答…`,
