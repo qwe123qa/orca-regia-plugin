@@ -5327,3 +5327,100 @@ test('the title bar has no decoration, and its title is centred on the whole bar
   assert.ok(barra.includes('<h1') && !/<i>|<i /.test(barra))
   assert.ok(!/--sem\d/.test(css + readFileSync(new URL('../panel/colors.css', import.meta.url), 'utf8')) && /\.barra::before \{ content: ""; flex: 0 9999 55px; \}/.test(css))
 })
+
+// ---------- to do: due dates ----------
+const leScadenze = async (): Promise<any> => { const dove: string = '../panel/scadenze.js'; return import(dove) }
+// A Wednesday, two days before the year ends.
+const MER = new Date(2026, 11, 30, 10, 0).getTime()
+
+test('due dates: read at the start or at the end of the line, in Chinese and in English, and taken off the title', async () => {
+  const S = await leScadenze()
+  const casi: [string, string, string, string?][] = [
+    ['今天交報告', '交報告', '2026-12-30'], ['交報告 明天', '交報告', '2026-12-31'], ['後天開會', '開會', '2027-01-01'],
+    ['週五交報告', '交報告', '2027-01-01'], ['交報告星期五', '交報告', '2027-01-01'], ['禮拜三買菜', '買菜', '2026-12-30'],
+    ['本週五交稿', '交稿', '2027-01-01'], ['下週一開會', '開會', '2027-01-04'], ['下週五開會', '開會', '2027-01-08'],
+    ['1/5 報稅', '報稅', '2027-01-05'], ['報稅 1月5日', '報稅', '2027-01-05'], ['2027/1/5 報稅', '報稅', '2027-01-05'], ['打掃 12/30', '打掃', '2026-12-30'], ['打掃 12/29', '打掃', '2027-12-29'],
+    ['明天 15:00 開會', '開會', '2026-12-31', '15:00'], ['週五下午3點交報告', '交報告', '2027-01-01', '15:00'], ['開會 明天下午3點半', '開會', '2026-12-31', '15:30'], ['明天早上9點開會', '開會', '2026-12-31', '09:00'],
+    ['today call mom', 'call mom', '2026-12-30'], ['call mom Tomorrow', 'call mom', '2026-12-31'], ['call mom fri', 'call mom', '2027-01-01'], ['friday: call mom', 'call mom', '2027-01-01'],
+    ['pay rent next mon', 'pay rent', '2027-01-04'], ['pay rent by 1/5', 'pay rent', '2027-01-05'], ['call mom fri 3pm', 'call mom', '2027-01-01', '15:00'], ['call mom 3pm tomorrow', 'call mom', '2026-12-31', '15:00'], ['lunch 1/5 at 12am', 'lunch', '2027-01-05', '00:00']
+  ]
+  for (const [scritto, testo, giorno, ore] of casi) {
+    const t = S.trovaData(scritto, MER)
+    assert.deepEqual([t?.testo, t?.scade], [testo, ore ? { giorno, ore } : { giorno }], scritto)
+  }
+  // The same words one minute before and after midnight, across the year.
+  const prima = new Date(2026, 11, 31, 23, 59, 59).getTime()
+  assert.deepEqual([prima, prima + 1000].map((ora) => S.trovaData('x 明天', ora).scade.giorno), ['2027-01-01', '2027-01-02'])
+  assert.deepEqual([prima, prima + 1000].map((ora) => S.trovaData('x 12/31', ora).scade.giorno), ['2026-12-31', '2027-12-31'])
+})
+
+test('due dates: nothing is read in the middle of a line, from a date alone, from a day that does not exist, or from several dates', async () => {
+  const S = await leScadenze()
+  for (const t of ['會議改到明天再說', '整理 1/5 的資料夾', 'the today show notes', '今天', '明天 15:00', 'fri 3pm', '2/30 報稅', '報稅 2/30', '報稅 2027/2/30', '報稅 13/1', '交稿 明天25:00', '每週五開會', '開會上週五', '出差 1/5-1/7', '週六和週日出門', '週六日出門', '明天的會議準備', 'fix v1/2', '24/7 support', '1/5 of the budget', "today's notes", 'every friday sync', 'monitor setup', 'sundays off', '本週一交稿', '', '   ']) assert.equal(S.trovaData(t, MER), null, t)
+})
+
+test('due dates: the days left follow the calendar, not the hours; a time makes today overdue once it passes', async () => {
+  const S = await leScadenze()
+  const alle = (g: number, h: number, m = 0, s = 0) => new Date(2026, 11, g, h, m, s).getTime()
+  const m = (giorno: string, ora: number, ore?: string) => Object.values(S.mancano({ giorno, ore }, ora))
+  assert.deepEqual(m('2027-01-01', alle(31, 23, 59, 59)), [1, ''])
+  assert.deepEqual(m('2027-01-01', alle(32, 0)), [0, 'oggi'])
+  assert.deepEqual(m('2027-01-01', alle(33, 0)), [-1, 'passata'])
+  assert.deepEqual(m('2027-03-01', new Date(2027, 1, 27, 23).getTime()), [2, ''])
+  assert.deepEqual(m('2028-03-01', new Date(2028, 1, 28, 1).getTime()), [2, ''])
+  assert.deepEqual([alle(30, 14, 59), alle(30, 15), alle(30, 15, 0, 1)].map((t) => m('2026-12-30', t, '15:00')[1]), ['oggi', 'oggi', 'passata'])
+  // The quick choices: this Friday only while it is still to come.
+  const scelte = (g: number) => S.pronte(alle(g, 12)).map((x: any) => x.join(' '))
+  assert.deepEqual(scelte(30), ['today 2026-12-30', 'tomorrow 2026-12-31', 'thisFriday 2027-01-01', 'nextMonday 2027-01-04'])
+  for (const g of [25, 26, 27]) assert.deepEqual(scelte(g).map((x: string) => x.split(' ')[0]), ['today', 'tomorrow', 'nextMonday'])
+  assert.equal(scelte(27).at(-1), 'nextMonday 2026-12-28')
+})
+
+test('to do: due dates are kept, bad ones are dropped, old entries stay, the order never changes, and the tab takes the worst tone', async () => {
+  const D = await ilTodo()
+  const V = await import('../panel/viste.js')
+  const v = (id: string, scade?: any, fatta: number | null = null) => ({ id, testo: id, nata: MER - 3 * 3_600_000, fatta, chat: null, ...(scade === undefined ? {} : { scade }) })
+  // As stored: a version before had no field at all; what is not a date is as if it were not set.
+  const lette = D.todoDa([v('vecchia'), v('b', { giorno: '2026-02-30' }), v('c', 'domani'), v('d', { giorno: '2027-01-05', ore: '27:00' }), v('e', { giorno: '2027-01-05', ore: '15:00', altro: 1 })])
+  assert.deepEqual(lette.map((x: any) => x.scade), [undefined, undefined, undefined, { giorno: '2027-01-05' }, { giorno: '2027-01-05', ore: '15:00' }])
+  assert.deepEqual(lette[0], v('vecchia'))
+  const lista = [v('fra', { giorno: '2027-01-01' }), v('ieri', { giorno: '2026-12-29' }), v('oggi', { giorno: '2026-12-30' }), v('domani', { giorno: '2026-12-31', ore: '15:00' }), v('niente'), v('fatta', { giorno: '2026-12-01' }, MER)]
+  const html = D.vistaTodo(quadroDi(cliDiUnBot({})), MER, { todo: lista })
+  const tasti = [...html.matchAll(/class="todo-data num([^"]*)"[^>]*>([^<]*)</g)].map((m: any) => [m[1].trim(), m[2]])
+  assert.deepEqual(tasti, [['', '2 days left'], ['passata', '1 day overdue'], ['oggi', 'due today'], ['', 'due tomorrow · 15:00'], ['da-mettere', '+ date'], ['', 'due Tue 1 Dec']])
+  // «added … ago» stays only where there is no due date; elsewhere it is in the tooltip, with the whole date.
+  assert.equal(html.split('>added ').length - 1, 1)
+  assert.ok(html.includes('title="Fri 1 Jan 2027\nadded 07:00"'))
+  assert.deepEqual(['passata', 'oggi', '', ''], [lista, lista.filter((x) => x.id !== 'ieri'), lista.filter((x) => !['ieri', 'oggi'].includes(x.id)), []].map((l) => D.tonoScadenze(l, MER)))
+  assert.equal(D.tonoScadenze(lista.slice(3, 4), new Date(2026, 11, 31, 0, 0).getTime()), 'oggi')
+  const q = quadroDi(cliDiUnBot({}))
+  assert.deepEqual(V.schede(q, 5, 'passata').find(([id]: any) => id === 'todo'), ['todo', 'To do', 5, 'passata'])
+  // Set, change, clear: same place in the list, and the same list when nothing changes.
+  const dopo = D.scadenza(lista, 'niente', { giorno: '2026-12-01', ore: '' })
+  assert.deepEqual([dopo.map((x: any) => x.id), dopo[4].scade], [lista.map((x) => x.id), { giorno: '2026-12-01' }])
+  assert.deepEqual(D.scadenza(dopo, 'niente', null), lista)
+  assert.equal(D.scadenza(lista, 'niente', null), lista)
+  assert.equal(D.scadenza(lista, 'ieri', { giorno: '2026-12-29' }), lista)
+  assert.ok(D.riscrivi(lista, 'ieri', 'altro')[1].scade)
+})
+
+test('to do: the date read while typing has a preview, a click keeps the sentence, and an edit takes only a date that was not there', async () => {
+  const D = await ilTodo()
+  const q = quadroDi(cliDiUnBot({}))
+  const nuova = (altro: any) => D.vistaTodo(q, MER, { todo: [], ...altro })
+  assert.ok(nuova({ todoNuova: '交報告 週五下午3點' }).includes('Due date: Fri 1 Jan 2027 · 15:00'))
+  assert.ok(!nuova({ todoNuova: '版本 1/2', todoNoData: '>1/2' }).includes('data-todo="rifiuta-data"'))
+  assert.equal(D.dataScritta('版本 1/2', MER, '>1/2'), null)
+  assert.equal(D.dataScritta('版本 1/20', MER, '>1/2').scade.giorno, '2027-01-20')
+  assert.equal(D.dataScritta('新版本 1/2', MER, '', '版本 1/2'), null)
+  assert.equal(D.dataScritta('版本 1/3', MER, '', '版本 1/2').testo, '版本')
+  const [v] = D.aggiungi([], { id: 'a', ...D.dataScritta('交報告 明天', MER) }, MER)
+  assert.deepEqual([v.testo, v.scade], ['交報告', { giorno: '2026-12-31' }])
+  // The choices open under their entry, without «this Friday» at the weekend; «clear» only when there is something to clear.
+  const aperta = (todo: any, ora: number) => D.vistaTodo(q, ora, { todo, todoData: 'a' })
+  assert.ok(aperta([v], MER).includes('This Friday') && aperta([v], MER).includes('data-todo="senza-data"'))
+  const senza = aperta(D.scadenza([v], 'a', null), new Date(2026, 11, 26, 9).getTime())
+  assert.ok(senza.includes('type="date"') && !senza.includes('This Friday') && !senza.includes('data-todo="senza-data"'))
+  const { readFileSync } = await import('node:fs')
+  assert.ok(!/console\.|plugin\.request|\.log\(/.test(readFileSync(new URL('../panel/scadenze.js', import.meta.url), 'utf8')))
+})

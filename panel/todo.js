@@ -2,6 +2,7 @@
 // plugin: il pannello lo legge e lo scrive da sé, il worker non lo vede, non finisce nei log e non arriva a nessun bot.
 // Gli item previsti (planned) ci entrano da soli, se restano fermi e senza un worker: li mette il pannello (`prossimoGiro`), un pannello alla volta (`conTurno`).
 import { T } from './testi.js'
+import { mancano, oggiDi, pronte, scadenzaDa, settimana, trovaData } from './scadenze.js'
 import { azApri, chatDi, e, fa, giornoOra, nomeBreve, titoloPulito } from './viste.js'
 
 export const CHIAVE_TODO = 'todo'
@@ -13,18 +14,40 @@ const MASSIMO_TESTO = 300, MASSIME = 300, CHAT_PER_BOT = 6
 
 const testo = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '')
 const pulito = (x) => testo(x, MASSIMO_TESTO).replace(/\s+/g, ' ').trim()
+/** La scadenza di una voce, se è una data che esiste: una rovinata è come non averla. */
+const conScade = (x) => { const scade = scadenzaDa(x); return scade ? { scade } : {} }
 /** Quello che c'è nello storage, ridotto a voci buone. */
 export const todoDa = (x) => (Array.isArray(x) ? x : []).filter((v) => v && typeof v === 'object' && typeof v.id === 'string' && v.id && pulito(v.testo)).slice(0, MASSIME)
-  .map((v) => ({ id: v.id.slice(0, 60), testo: pulito(v.testo), nata: typeof v.nata === 'number' ? v.nata : 0, fatta: typeof v.fatta === 'number' ? v.fatta : null, chat: v.chat && typeof v.chat === 'object' && typeof v.chat.id === 'string' && v.chat.id ? { id: v.chat.id.slice(0, 120), bot: testo(v.chat.bot, 120), nome: testo(v.chat.nome, 80), titolo: testo(v.chat.titolo, 120) } : null, ...(typeof v.item === 'string' && v.item ? { item: v.item.slice(0, 200) } : {}), ...((v.auto === true || v.auto === REGOLA_AUTO) && typeof v.item === 'string' && v.item ? { auto: v.auto } : {}) }))
+  .map((v) => ({ id: v.id.slice(0, 60), testo: pulito(v.testo), nata: typeof v.nata === 'number' ? v.nata : 0, fatta: typeof v.fatta === 'number' ? v.fatta : null, chat: v.chat && typeof v.chat === 'object' && typeof v.chat.id === 'string' && v.chat.id ? { id: v.chat.id.slice(0, 120), bot: testo(v.chat.bot, 120), nome: testo(v.chat.nome, 80), titolo: testo(v.chat.titolo, 120) } : null, ...(typeof v.item === 'string' && v.item ? { item: v.item.slice(0, 200) } : {}), ...conScade(v.scade), ...((v.auto === true || v.auto === REGOLA_AUTO) && typeof v.item === 'string' && v.item ? { auto: v.auto } : {}) }))
 
 export const daFare = (lista) => lista.filter((v) => v.fatta === null)
 export const fatte = (lista) => lista.filter((v) => v.fatta !== null).sort((x, y) => y.fatta - x.fatta)
 
 // ---------- le modifiche: da una lista alla prossima, la stessa se non cambia niente ----------
-export const aggiungi = (lista, { id, testo: t, chat = null, item = '', auto = false }, ora) => (pulito(t) && lista.length < MASSIME ? [...lista, { id, testo: pulito(t), nata: ora, fatta: null, chat, ...(item ? { item } : {}), ...(item && auto ? { auto: REGOLA_AUTO } : {}) }] : lista)
+export const aggiungi = (lista, { id, testo: t, chat = null, item = '', auto = false, scade = null }, ora) => (pulito(t) && lista.length < MASSIME ? [...lista, { id, testo: pulito(t), nata: ora, fatta: null, chat, ...(item ? { item } : {}), ...conScade(scade), ...(item && auto ? { auto: REGOLA_AUTO } : {}) }] : lista)
 export const riscrivi = (lista, id, t) => (pulito(t) && lista.some((v) => v.id === id && v.testo !== pulito(t)) ? lista.map((v) => (v.id === id ? { ...v, testo: pulito(t) } : v)) : lista)
 /** Un altro collegamento per una voce (null: nessuno). La stessa chat: il collegamento resta com'è. */
 export const ricollega = (lista, id, chat) => (lista.some((v) => v.id === id && (v.chat?.id ?? '') !== (chat?.id ?? '')) ? lista.map((v) => (v.id === id ? { ...v, chat } : v)) : lista)
+/** Un'altra scadenza per una voce (null: nessuna). Il posto nell'elenco non cambia. */
+export function scadenza(lista, id, scade) {
+  const nuova = scadenzaDa(scade), v = lista.find((x) => x.id === id)
+  if (!v || (v.scade?.giorno === nuova?.giorno && v.scade?.ore === nuova?.ore)) return lista
+  const { scade: _, ...resto } = v
+  return lista.map((x) => (x === v ? { ...resto, ...conScade(nuova) } : x))
+}
+/** Il tono della scheda «To do»: `passata` se una cosa da fare è scaduta, se no `oggi` se una scade oggi. Le fatte non contano. */
+export function tonoScadenze(lista, ora) {
+  const toni = daFare(lista).filter((v) => v.scade).map((v) => mancano(v.scade, ora).tono)
+  return toni.includes('passata') ? 'passata' : toni.includes('oggi') ? 'oggi' : ''
+}
+/**
+ * La data in quello che si sta scrivendo. `rifiutata`: il pezzo che chi scrive ha tolto premendo l'anteprima. `prima`: il testo
+ * della voce che si riscrive; una data che c'era già lì, lasciata nel testo, non si prende.
+ */
+export function dataScritta(testo, ora, rifiutata = '', prima = '') {
+  const t = trovaData(pulito(testo), ora)
+  return t && t.pezzo !== rifiutata && t.pezzo !== trovaData(prima, ora)?.pezzo ? t : null
+}
 export const togli = (lista, id) => (lista.some((v) => v.id === id) ? lista.filter((v) => v.id !== id) : lista)
 /** Fatta (`fatta`: quando) o da fare (null). È dove deve arrivare, non un rovescio: rifatta su un elenco già così non cambia niente. */
 export const spunta = (lista, id, fatta) => (lista.some((v) => v.id === id && (v.fatta === null) !== (fatta === null)) ? lista.map((v) => (v.id === id ? { ...v, fatta } : v)) : lista)
@@ -340,6 +363,34 @@ function menuModifica(v, q, vista) {
   const { id, chat } = legameModificato(q, v, vista.todoModificaChat, vista.todoModificaLegame), chiusa = Boolean(id) && (!chat || scaduta(chat, q))
   return `<label class="scegli"><span class="suono">${T.todo.linkTo}</span><select data-todo-chat="modifica" data-id="${e(v.id)}" data-k="todo-chat:${e(v.id)}"${chiusa ? ' class="scaduta"' : ''} data-scelta-di="${e(id)}">${opzioni(q, id, chat, chiusa)}</select></label>`
 }
+// ---------- la scadenza ----------
+const giornoIntero = (giorno, conAnno = true) => {
+  const [anno, mese, g] = giorno.split('-').map(Number)
+  return T.todo.dayOf(T.tempo.date(g, mese - 1, conAnno ? anno : 0), T.todo.weekdays[settimana(giorno)])
+}
+const conOre = (t, scade) => (scade.ore ? `${t} · ${scade.ore}` : t)
+/** «2 days left», «due today · 15:00», «1 day overdue». */
+function quantoManca(scade, ora) {
+  const { giorni, tono } = mancano(scade, ora), t = T.todo
+  return conOre(tono === 'passata' ? (giorni ? t.overdue(-giorni) : t.overdueToday) : giorni === 0 ? t.dueToday : giorni === 1 ? t.dueTomorrow : t.daysLeft(giorni), scade)
+}
+/** Il tasto della scadenza: quanto manca, o quello discreto per metterla. Di una cosa fatta dice solo il giorno, senza colore. */
+function tastoData(v, ora, aperto) {
+  const { scade } = v, fatta = v.fatta !== null, nata = T.todo.added(giornoOra(v.nata, ora))
+  const parole = !scade ? T.todo.setDate : fatta ? conOre(T.todo.dueOn(giornoIntero(scade.giorno, false)), scade) : quantoManca(scade, ora)
+  const intera = scade ? conOre(giornoIntero(scade.giorno), scade) : ''
+  const tono = scade && !fatta ? mancano(scade, ora).tono : ''
+  return `<button type="button" class="todo-data num${scade ? '' : ' da-mettere'}${tono ? ` ${tono}` : ''}" data-todo="data" data-id="${e(v.id)}" data-k="todo-data:${e(v.id)}" aria-expanded="${aperto}" aria-label="${e(`${T.todo.dueDate}: ${scade ? `${parole}, ${intera}` : T.todo.setDate}. ${v.testo}`)}" title="${e(scade ? `${intera}\n${nata}` : T.todo.dueDate)}">${e(parole)}</button>`
+}
+/** Le scelte della scadenza, sotto la riga e non sopra la pagina: così nessun bordo le taglia. Le pronte tengono l'ora scritta nel campo. */
+function sceltaData(v, ora) {
+  const id = e(v.id), oggi = oggiDi(ora)
+  return `<div class="todo-date" role="group" aria-label="${e(`${T.todo.dueDate}: ${v.testo}`)}" data-ferma data-date="${id}"><span class="todo-pronte">${pronte(ora).map(([nome, giorno]) => `<button type="button" class="tasto" data-todo="giorno" data-id="${id}" data-giorno="${giorno}" data-k="todo-giorno:${id}:${nome}" aria-pressed="${v.scade?.giorno === giorno}" title="${e(giornoIntero(giorno, giorno.slice(0, 4) !== oggi.slice(0, 4)))}">${T.todo[nome]}</button>`).join('')}</span>
+      <span class="todo-campi"><label><span>${T.todo.pickDate}</span><input type="date" data-campo="giorno" data-k="todo-campo-giorno:${id}" min="2000-01-01" max="2099-12-31" value="${v.scade?.giorno ?? ''}"></label><label><span>${T.todo.pickTime}</span><input type="time" data-campo="ore" data-k="todo-campo-ore:${id}" value="${v.scade?.ore ?? ''}"></label><button type="button" class="tasto" data-todo="giorno" data-id="${id}" data-k="todo-giorno:${id}:campi">${T.todo.setIt}</button>${v.scade ? `<button type="button" class="tasto" data-todo="senza-data" data-id="${id}" data-k="todo-senza:${id}">${T.todo.clearDate}</button>` : ''}</span></div>`
+}
+/** L'anteprima della data letta mentre si scrive: un clic la rifiuta, e la frase resta intera. Il posto c'è sempre. */
+const anteprima = (quale, trovata, ora) => `<div class="todo-presa" role="status">${trovata ? `<button type="button" data-todo="rifiuta-data" data-id="${quale}" data-k="todo-rifiuta:${quale}" title="${T.todo.dropDate}">${e(`${T.todo.dueDate}: ${conOre(giornoIntero(trovata.scade.giorno, trovata.scade.giorno.slice(0, 4) !== oggiDi(ora).slice(0, 4)), trovata.scade)}`)} <span aria-hidden="true">✕</span><span class="suono">${T.todo.dropDate}</span></button>` : ''}</div>`
+
 const SEGNI = {
   spunta: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.4 13.1 1.5 8.2l1.9-1.9 3 3 6.2-6.2 1.9 1.9z"/></svg>',
   modifica: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.4 1.2l3.4 3.4-8.9 8.9L1.2 14.8l1.3-4.7zM10 4.6l1.4 1.4 1-1L11 3.6z"/></svg>',
@@ -352,14 +403,15 @@ const atto = (azione, v, segno, dice) => `<button type="button" class="atto" dat
 function voce(v, q, ora, vista, i = 0, quante = 0) {
   const fatta = v.fatta !== null, modifica = vista.todoModifica === v.id
   return `<li class="todo-v${fatta ? ' fatta' : ''}"${fatta ? '' : ` data-riga="${e(v.id)}"`}>${fatta ? '' : `<button type="button" class="maniglia" data-maniglia data-id="${e(v.id)}" data-k="todo-maniglia:${e(v.id)}" aria-label="${e(T.todo.moveOf(v.testo, i + 1, quante))}" title="${T.todo.move}">${SEGNI.maniglia}</button>`}<button type="button" class="todo-spunta" role="checkbox" aria-checked="${fatta}" data-todo="spunta" data-id="${e(v.id)}" data-k="todo-spunta:${e(v.id)}" aria-label="${e(v.testo)}">${fatta ? SEGNI.spunta : ''}</button>
-      <div class="todo-c">${modifica ? `<input type="text" class="todo-in" data-todo-in="modifica" data-id="${e(v.id)}" data-k="todo-in:${e(v.id)}" maxlength="${MASSIMO_TESTO}" value="${e(vista.todoBozza ?? v.testo)}" aria-label="${T.todo.edit}" autocomplete="off">` : `<span class="todo-t">${e(v.testo)}</span>`}<span class="todo-s">${modifica ? menuModifica(v, q, vista) : collegata(v.chat, q)}${v.auto && !fatta ? `<span class="todo-previsto" title="${T.todo.autoAdded}">${T.stato.planned}</span>` : ''}<span class="num" title="${giornoOra(v.nata, ora)}">${T.todo.added(fa(v.nata, ora))}</span></span></div>
-      <span class="atti">${modifica ? atto('salva', v, SEGNI.spunta, T.todo.save) + atto('lascia', v, SEGNI.lascia, T.todo.cancel) : atto('modifica', v, SEGNI.modifica, T.todo.edit) + atto('elimina', v, SEGNI.elimina, T.todo.remove)}</span></li>`
+      <div class="todo-c">${modifica ? `<input type="text" class="todo-in" data-todo-in="modifica" data-id="${e(v.id)}" data-k="todo-in:${e(v.id)}" maxlength="${MASSIMO_TESTO}" value="${e(vista.todoBozza ?? v.testo)}" aria-label="${T.todo.edit}" autocomplete="off">${anteprima('modifica', dataScritta(vista.todoBozza ?? v.testo, ora, vista.todoBozzaNoData, v.testo), ora)}` : `<span class="todo-t">${e(v.testo)}</span>`}<span class="todo-s">${modifica ? menuModifica(v, q, vista) : collegata(v.chat, q)}${v.auto && !fatta ? `<span class="todo-previsto" title="${T.todo.autoAdded}">${T.stato.planned}</span>` : ''}${v.scade ? '' : `<span class="num" title="${giornoOra(v.nata, ora)}">${T.todo.added(fa(v.nata, ora))}</span>`}${tastoData(v, ora, vista.todoData === v.id)}</span></div>
+      <span class="atti">${modifica ? atto('salva', v, SEGNI.spunta, T.todo.save) + atto('lascia', v, SEGNI.lascia, T.todo.cancel) : atto('modifica', v, SEGNI.modifica, T.todo.edit) + atto('elimina', v, SEGNI.elimina, T.todo.remove)}</span>${vista.todoData === v.id ? sceltaData(v, ora) : ''}</li>`
 }
 
 /**
  * La vista «To do». Tre pezzi sempre presenti (la riga per scrivere, quelle da fare, quelle fatte): un ridisegno mentre si
  * scrive tocca solo i pezzi cambiati, e il testo a metà resta. `vista`: `todo` (l'elenco), `todoNuova` e `todoBozza` (i testi a
- * metà), `todoChat` (la chat scelta nel menu) e `todoLegame` (com'era), `todoModifica` (quale si sta riscrivendo), `todoModificaChat` e `todoModificaLegame` (la chat scelta per quella), `todoChiuse` (le fatte, richiuse).
+ * metà), `todoChat` (la chat scelta nel menu) e `todoLegame` (com'era), `todoModifica` (quale si sta riscrivendo), `todoModificaChat` e `todoModificaLegame` (la chat scelta per quella), `todoChiuse` (le fatte, richiuse),
+ * `todoData` (di quale si sceglie la scadenza), `todoNoData` e `todoBozzaNoData` (la data letta e rifiutata).
  */
 export function vistaTodo(q, ora, vista = {}) {
   const lista = vista.todo ?? [], aperte = daFare(lista), finite = fatte(lista), scelta = chatScelta(q, vista.todoChat)
@@ -367,7 +419,7 @@ export function vistaTodo(q, ora, vista = {}) {
   return `<section class="todo-nuova" aria-label="${T.todo.add}"><h2>${T.todo.title} <small class="num">${aperte.length}</small></h2>
       <div class="todo-riga"><input type="text" class="todo-in" id="todo-nuova" data-todo-in="nuova" data-k="todo-nuova" maxlength="${MASSIMO_TESTO}" value="${e(vista.todoNuova ?? '')}" placeholder="${T.todo.placeholder}" aria-label="${T.todo.placeholder}" autocomplete="off">
       <label class="scegli"><span class="suono">${T.todo.linkTo}</span><select id="todo-chat" data-todo-chat data-k="todo-chat"${nuova.scaduta ? ' class="scaduta" aria-invalid="true"' : ''} data-scelta-di="${e(scelta)}">${opzioni(q, scelta, nuova.chat, nuova.scaduta)}</select></label>
-      <button type="button" class="tasto" data-todo="aggiungi" data-k="todo-aggiungi">${T.todo.add}</button></div><p class="todo-avviso" role="status">${nuova.scaduta ? T.todo.pickAgain : ''}</p></section>
+      <button type="button" class="tasto" data-todo="aggiungi" data-k="todo-aggiungi">${T.todo.add}</button></div>${anteprima('nuova', dataScritta(vista.todoNuova ?? '', ora, vista.todoNoData), ora)}<p class="todo-avviso" role="status">${nuova.scaduta ? T.todo.pickAgain : ''}</p></section>
     <section class="todo-aperte" aria-label="${T.todo.title}">${aperte.length ? `<ol class="todo-l">${aperte.map((v, i) => voce(v, q, ora, vista, i, aperte.length)).join('')}</ol>` : `<div class="quieto"><b>${T.todo.empty}</b><span>${T.todo.emptyHint}</span></div>`}</section>
     <section class="todo-fatte" aria-label="${T.todo.completed}">${finite.length ? `<div class="todo-ft"><button type="button" class="corsia-testa" data-todo="fatte" data-k="todo-fatte" aria-expanded="${!vista.todoChiuse}"><span class="apre" aria-hidden="true">${vista.todoChiuse ? '▸' : '▾'}</span><span class="nome">${T.todo.completed}</span><span class="quanti num">${finite.length}</span></button><button type="button" class="collega" data-todo="pulisci" data-k="todo-pulisci">${T.todo.clear}</button></div>${vista.todoChiuse ? '' : `<ul class="todo-l">${finite.map((v) => voce(v, q, ora, vista)).join('')}</ul>`}` : ''}</section>`
 }

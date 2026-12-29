@@ -459,13 +459,13 @@ export function piede(q, ora = q.quando, letti = undefined) {
   ].filter(Boolean).join(' · ')
 }
 
-/** Il numero sulla scheda «Coda» conta le cose di «Decidi adesso», come la barra di stato: in ambra se ce ne sono. `daFare`: quante cose da fare restano. */
-export function schede(q, daFare = 0) {
+/** Il numero sulla scheda «Coda» conta le cose di «Decidi adesso», come la barra di stato: in ambra se ce ne sono. `daFare`: quante cose da fare restano; `scadenze`: il tono del loro numero (todo.js: `tonoScadenze`). */
+export function schede(q, daFare = 0, scadenze = '') {
   return [
     ['panoramica', T.schede.overview, q.bot.length, ''],
     ['coda', T.schede.queue, q.coda.decidi.length, q.coda.decidi.length ? 'aspetta' : ''],
     ['ufficio', T.schede.office, contiTabellone(q).agenti, ''],
-    ['todo', T.schede.todo, daFare, ''],
+    ['todo', T.schede.todo, daFare, scadenze],
     AUTO.scheda(q),
     ...CTX.schede(q),
     // Gli incroci li sa solo il file di stato facoltativo: senza, la scheda non c'è.

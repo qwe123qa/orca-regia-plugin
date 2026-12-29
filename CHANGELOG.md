@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **To do**: entries can have a due date. Write it at the start or at the end of the line (`call mom fri 3pm`, `週五下午3點交報告`): a preview shows the date it found, and a click on the preview keeps the sentence as it is. Or click the date of an entry and pick today, tomorrow, this Friday, next Monday or any day, with an optional time. The entry says how many days are left, in orange on the day and in red once overdue, and the number on the To do tab takes the same colour. The order does not change.
+
 ## Regia Office 1.0.9
 
 - **Unread**: a chat you read in Orca is read here too, in the recent messages, in the line at the bottom and in the status bar. A new answer makes it unread again.

@@ -36,7 +36,7 @@ let vista = 'panoramica'
 // Dell'Office: `lista` (l'elenco di schede al posto della mappa).
 // Della sandbox: `prova`, l'id della prova di cui è aperta la scheda (da qualsiasi vista).
 // Della coda anche `pagine`: per uid, perché la pagina dell'item in Orca non si è aperta, fino al prossimo tentativo.
-const scelte = { pagine: {}, scavalco: '', lista: false, tipo: '', fonte: '', nuovi: false, auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false }
+const scelte = { pagine: {}, scavalco: '', lista: false, tipo: '', fonte: '', nuovi: false, auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false, todoData: '', todoNoData: '', todoBozzaNoData: '' }
 const CHIAVE_CHIUSE = 'coda.corsieChiuse'
 // Le cose da fare: solo nello storage del plugin (todo.js: `cassettoTodo`), montate in fondo.
 let todo = null
@@ -260,10 +260,13 @@ function disegna() {
   // Le poche frasi fisse che il worker scrive nei dati vanno nella lingua scelta; i clic lavorano sul quadro com'è.
   disegnaQuadro(V.nellaLingua(quadro), Date.now())
 }
+// Nella scheda «To do» una scadenza colora solo il numero.
+const CLASSE_SCHEDA = { guasto: 'amb guasto', passata: 'n-passata', oggi: 'n-oggi' }
 function disegnaQuadro(quadro, ora) {
   // Se il file di stato è stato tolto, una vista che non ha più la sua scheda torna alla Overview. Se per un giro non si
   // legge, o non porta più il dato di nessuno, no: la vista resta e dice perché, e torna com'era quando torna lui.
-  const schede = V.schede(quadro, TODO.daFare(todo?.valore ?? []).length)
+  const cose = todo?.valore ?? []
+  const schede = V.schede(quadro, TODO.daFare(cose).length, TODO.tonoScadenze(cose, ora))
   if (quadro.fonti.motore.spento && !schede.some(([id]) => id === vista)) vista = 'panoramica'
   // Intanto la sua scheda resta, al suo posto: se no nessuna è selezionata, e Overlaps scivola dove stava Context.
   if (vista === 'contesto' && !schede.some(([id]) => id === vista)) schede.splice(5, 0, ['contesto', T.contesto.tab, 0, ''])
@@ -271,7 +274,7 @@ function disegnaQuadro(quadro, ora) {
   metti(
     $('schede'),
     schede
-      .map(([id, nome, n, tono]) => `<button role="tab" type="button" data-vista="${id}" class="${tono === 'guasto' ? 'amb guasto' : tono ? 'amb' : ''}" aria-selected="${id === vista}">${nome}<span class="conta">${n}</span></button>`)
+      .map(([id, nome, n, tono]) => `<button role="tab" type="button" data-vista="${id}" class="${CLASSE_SCHEDA[tono] ?? (tono ? 'amb' : '')}" aria-selected="${id === vista}"${tono === 'passata' || tono === 'oggi' ? ` title="${tono === 'oggi' ? T.todo.someToday : T.todo.someOverdue}"` : ''}>${nome}<span class="conta">${n}</span></button>`)
       .join('<span class="p" aria-hidden="true">·</span>'),
     'schede'
   )
@@ -521,7 +524,18 @@ async function aggiungiTodo(voce) {
 }
 /** Un tasto della vista «To do», o «aggiungi» da un'altra vista. Il testo resta qui: niente va al worker, ai log o a un bot. */
 const cambiaTodo = async (fai) => { if (!(await todo?.cambia(fai))) avviso(T.todo.notSaved) }
-async function faTodo(azione, id) {
+const rimettiFuoco = (k) => [...document.querySelectorAll('[data-k]')].find((x) => x.dataset.k === k)?.focus()
+/** La scadenza scelta per una voce (null: nessuna): si chiudono le scelte, e il fuoco torna al suo tasto. */
+async function mettiData(id, scade) {
+  scelte.todoData = ''
+  disegna()
+  rimettiFuoco(`todo-data:${id}`)
+  await cambiaTodo((l) => TODO.scadenza(l, id, scade))
+}
+/** La data letta in quello che si sta scrivendo, com'è adesso. */
+const lettaNuova = () => TODO.dataScritta(scelte.todoNuova, Date.now(), scelte.todoNoData)
+const lettaBozza = () => TODO.dataScritta(scelte.todoBozza ?? '', Date.now(), scelte.todoBozzaNoData, todo?.valore.find((v) => v.id === scelte.todoModifica)?.testo)
+async function faTodo(azione, id, giorno) {
   if (!todo || !quadro) return
   const cambia = cambiaTodo
   if (azione === 'aggiungi') {
@@ -535,12 +549,14 @@ async function faTodo(azione, id) {
       $('todo-chat')?.focus()
       return
     }
-    scelte.todoNuova = casella.value = ''
-    if (!(await aggiungiTodo({ testo, chat }))) {
+    const presa = TODO.dataScritta(testo, Date.now(), scelte.todoNoData), rifiutata = scelte.todoNoData
+    scelte.todoNuova = casella.value = scelte.todoNoData = ''
+    if (!(await aggiungiTodo({ testo, ...presa, chat }))) {
       // Non è entrata: il testo torna dov'era, se intanto non se n'è scritto un altro.
       const adesso = $('todo-nuova')
-      if (!scelte.todoNuova) scelte.todoNuova = testo
+      if (!scelte.todoNuova) Object.assign(scelte, { todoNuova: testo, todoNoData: rifiutata })
       if (adesso && !adesso.value) adesso.value = testo
+      disegna()
     }
   } else if (azione === 'da-voce' || azione === 'da-chat') {
     const v = TODO.daAltrove(V.nellaLingua(quadro), azione.slice(3), id)
@@ -550,6 +566,25 @@ async function faTodo(azione, id) {
     // Quello che si vuole si decide qui, da quello che si vede: se intanto si è spuntata da sola, resta fatta.
     const fatta = todo.valore.find((v) => v.id === id)?.fatta === null ? Date.now() : null
     await cambia((l) => TODO.spunta(l, id, fatta))
+  } else if (azione === 'data') {
+    scelte.todoData = scelte.todoData === id ? '' : id
+    disegna()
+    const scelta = document.querySelector('[data-date]')
+    scelta?.scrollIntoView({ block: 'nearest' })
+    ;(scelta?.querySelector('[aria-pressed="true"]') ?? scelta?.querySelector('button'))?.focus({ preventScroll: true })
+  } else if (azione === 'giorno') {
+    // Le scelte pronte portano il loro giorno; «imposta» quello scritto nel campo. L'ora è sempre quella del campo, e può mancare.
+    const campo = (nome) => document.querySelector(`[data-date] [data-campo="${nome}"]`)
+    const scelto = giorno ?? campo('giorno')?.value
+    // Un campo riempito a metà ha valore vuoto: lo dice il browser, e si resta lì.
+    if (!scelto || (giorno === undefined && !campo('giorno').reportValidity()) || !campo('ore').reportValidity()) return void (scelto ? null : campo('giorno')?.focus())
+    await mettiData(id, { giorno: scelto, ore: campo('ore').value })
+  } else if (azione === 'senza-data') await mettiData(id, null)
+  else if (azione === 'rifiuta-data') {
+    const nuova = id === 'nuova', trovata = nuova ? lettaNuova() : lettaBozza()
+    scelte[nuova ? 'todoNoData' : 'todoBozzaNoData'] = trovata?.pezzo ?? ''
+    disegna()
+    document.querySelector(`[data-todo-in="${id}"]`)?.focus()
   } else if (azione === 'elimina') await cambia((l) => TODO.togli(l, id))
   else if (azione === 'pulisci') await cambia(TODO.pulisciFatte)
   else if (azione === 'fatte') {
@@ -557,6 +592,7 @@ async function faTodo(azione, id) {
     disegna()
   } else if (azione === 'modifica') {
     scelte.todoModifica = id
+    scelte.todoData = scelte.todoBozzaNoData = ''
     scelte.todoBozza = scelte.todoModificaChat = scelte.todoModificaLegame = undefined
     disegna()
     const casella = document.querySelector('[data-todo-in="modifica"]')
@@ -574,10 +610,14 @@ async function faTodo(azione, id) {
       document.querySelector('[data-todo-chat="modifica"]')?.focus()
       return
     }
-    scelte.todoModifica = ''
+    const presa = voce ? TODO.dataScritta(testo, Date.now(), scelte.todoBozzaNoData, voce.testo) : null
+    scelte.todoModifica = scelte.todoBozzaNoData = ''
     scelte.todoBozza = scelte.todoModificaChat = scelte.todoModificaLegame = undefined
     disegna()
-    if (azione === 'salva') await cambia((l) => TODO.ricollega(TODO.riscrivi(l, id, testo), id, nuovo ? nuovo.chat : null))
+    if (azione === 'salva') await cambia((l) => {
+      const scritta = TODO.ricollega(TODO.riscrivi(l, id, presa?.testo ?? testo), id, nuovo ? nuovo.chat : null)
+      return presa ? TODO.scadenza(scritta, id, presa.scade) : scritta
+    })
     ;[...document.querySelectorAll('[data-todo="modifica"]')].find((x) => x.dataset.id === id)?.focus()
   }
 }
@@ -588,11 +628,35 @@ document.addEventListener('keydown', (evento) => {
   evento.preventDefault()
   void cambiaTodo((l) => TODO.sposta(l, maniglia.dataset.id, evento.key === 'ArrowUp' ? -1 : 1))
 })
-// Il testo a metà si tiene da parte: se il riquadro si riscrive, torna.
-document.addEventListener('input', (evento) => {
+// Il testo a metà si tiene da parte: se il riquadro si riscrive, torna. Si ridisegna solo se cambia la data che vi si legge, e
+// non a metà di una parola in un metodo di scrittura.
+let presa = ''
+function testoScritto(evento) {
   const quale = evento.target instanceof HTMLInputElement ? evento.target.dataset.todoIn : ''
   if (quale === 'nuova') scelte.todoNuova = evento.target.value
   else if (quale === 'modifica') scelte.todoBozza = evento.target.value
+  if (!quale || evento.isComposing) return
+  // Tolta la data che si era rifiutata, se si riscrive la si propone di nuovo.
+  if (quale === 'nuova' && scelte.todoNoData && TODO.dataScritta(scelte.todoNuova, Date.now())?.pezzo !== scelte.todoNoData) scelte.todoNoData = ''
+  const adesso = JSON.stringify([lettaNuova(), lettaBozza()])
+  if (adesso !== presa) disegna()
+  presa = adesso
+}
+document.addEventListener('input', testoScritto)
+document.addEventListener('compositionend', testoScritto)
+// Le scelte della scadenza: Esc le chiude (prima di ogni altra cosa), Invio in un campo vale «imposta».
+document.addEventListener('keydown', (evento) => {
+  if (!scelte.todoData || vista !== 'todo' || evento.isComposing) return
+  const id = scelte.todoData
+  if (evento.key === 'Escape') {
+    evento.stopImmediatePropagation()
+    scelte.todoData = ''
+    disegna()
+    rimettiFuoco(`todo-data:${id}`)
+  } else if (evento.key === 'Enter' && evento.target instanceof HTMLInputElement && evento.target.dataset.campo) {
+    evento.preventDefault()
+    void faTodo('giorno', id)
+  }
 })
 document.addEventListener('change', (evento) => {
   if (evento.target instanceof HTMLSelectElement && 'todoChat' in evento.target.dataset) {
@@ -648,7 +712,7 @@ document.addEventListener('click', async (evento) => {
   if (d.pagina) {
     await apriPagina(d)
   } else if (d.todo) {
-    await faTodo(d.todo, d.id)
+    await faTodo(d.todo, d.id, d.giorno)
   } else if ('scavalco' in d) {
     // Il cartellino di chi ha scavalcato: un clic tiene accesa la sua linea nell'albero, un altro la spegne.
     scelte.scavalco = scelte.scavalco === d.scavalco ? '' : d.scavalco
