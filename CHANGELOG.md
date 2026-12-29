@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **To do**: entries can have a due date. Write it at the start or at the end of the line (`call mom fri 3pm`, `週五下午3點交報告`): a preview shows the date it found, and a click on the preview keeps the sentence as it is. Or click the date of an entry and pick one of the quick days (from today to the end of the month, each with its date) or any other day, with an optional time. The entry says how many days are left, in yellow the day before, in orange on the day and in red once overdue. The To do tab takes the most urgent of these colours. The order does not change.
+- **To do**: entries can have a due date. Write it at the start or at the end of the line (`call mom fri 3pm`, `週五下午3點交報告`): a preview shows the date it found, and a click on the preview keeps the sentence as it is. Or click the date of an entry and pick one of the quick days (from today to the end of the month) or any other day, with an optional time. The entry says how many days are left, in yellow the day before, in orange on the day and in red once overdue. The To do tab takes the most urgent of these colours. The order does not change.
 
 ## Regia Office 1.0.9
 

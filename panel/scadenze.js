@@ -44,7 +44,7 @@ export function pronte(ora) {
   const oggi = oggiDi(ora), lun = lunedi(oggi), [anno, mese] = oggi.split('-').map(Number)
   // Il giorno zero del mese dopo è l'ultimo di questo.
   const fineMese = daNumero(Date.UTC(anno, mese, 0) / GIORNO_MS)
-  const tutte = [['today', oggi], ['tomorrow', tra(oggi, 1)], ['dayAfter', tra(oggi, 2)], ['thisFriday', tra(lun, 4)], ['nextMonday', tra(lun, 7)], ['nextFriday', tra(lun, 11)], ['inAWeek', tra(oggi, 7)], ['monthEnd', fineMese]]
+  const tutte = [['today', oggi], ['tomorrow', tra(oggi, 1)], ['dayAfter', tra(oggi, 2)], ['thisThursday', tra(lun, 3)], ['nextTuesday', tra(lun, 8)], ['nextThursday', tra(lun, 10)], ['inAWeek', tra(oggi, 7)], ['monthEnd', fineMese]]
   return tutte.filter(([, g], i) => g >= oggi && tutte.findIndex((x) => x[1] === g) === i).sort((x, y) => numero(x[1]) - numero(y[1]))
 }
 

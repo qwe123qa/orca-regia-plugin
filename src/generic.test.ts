@@ -5372,13 +5372,13 @@ test('due dates: the days left follow the calendar, not the hours; a time makes 
   // The quick choices: by date, one name for each day, none in the past.
   const scelte = (a: number, m: number, g: number) => S.pronte(new Date(a, m - 1, g, 23, 59).getTime()).map((x: any) => `${x[0]} ${x[1].slice(5)}`)
   // A Thursday in the middle of a month, and the one that ends the year.
-  assert.deepEqual(scelte(2027, 1, 14), ['today 01-14', 'tomorrow 01-15', 'dayAfter 01-16', 'nextMonday 01-18', 'inAWeek 01-21', 'nextFriday 01-22', 'monthEnd 01-31'])
-  assert.deepEqual(scelte(2026, 12, 31), ['today 12-31', 'tomorrow 01-01', 'dayAfter 01-02', 'nextMonday 01-04', 'inAWeek 01-07', 'nextFriday 01-08'])
-  // Friday, Sunday, Tuesday, and the last day of a short month.
-  assert.deepEqual(scelte(2027, 1, 1), ['today 01-01', 'tomorrow 01-02', 'dayAfter 01-03', 'nextMonday 01-04', 'nextFriday 01-08', 'monthEnd 01-31'])
-  assert.deepEqual(scelte(2026, 12, 27), ['today 12-27', 'tomorrow 12-28', 'dayAfter 12-29', 'monthEnd 12-31', 'nextFriday 01-01', 'inAWeek 01-03'])
-  assert.deepEqual(scelte(2027, 1, 12), ['today 01-12', 'tomorrow 01-13', 'dayAfter 01-14', 'thisFriday 01-15', 'nextMonday 01-18', 'inAWeek 01-19', 'nextFriday 01-22', 'monthEnd 01-31'])
-  assert.deepEqual(scelte(2027, 2, 28), ['today 02-28', 'tomorrow 03-01', 'dayAfter 03-02', 'nextFriday 03-05', 'inAWeek 03-07'])
+  assert.deepEqual(scelte(2027, 1, 14), ['today 01-14', 'tomorrow 01-15', 'dayAfter 01-16', 'nextTuesday 01-19', 'nextThursday 01-21', 'monthEnd 01-31'])
+  assert.deepEqual(scelte(2026, 12, 31), ['today 12-31', 'tomorrow 01-01', 'dayAfter 01-02', 'nextTuesday 01-05', 'nextThursday 01-07'])
+  // Friday, Sunday, Monday, and the last day of a short month.
+  assert.deepEqual(scelte(2027, 1, 1), ['today 01-01', 'tomorrow 01-02', 'dayAfter 01-03', 'nextTuesday 01-05', 'nextThursday 01-07', 'inAWeek 01-08', 'monthEnd 01-31'])
+  assert.deepEqual(scelte(2026, 12, 27), ['today 12-27', 'tomorrow 12-28', 'dayAfter 12-29', 'nextThursday 12-31', 'inAWeek 01-03'])
+  assert.deepEqual(scelte(2027, 1, 11), ['today 01-11', 'tomorrow 01-12', 'dayAfter 01-13', 'thisThursday 01-14', 'inAWeek 01-18', 'nextTuesday 01-19', 'nextThursday 01-21', 'monthEnd 01-31'])
+  assert.deepEqual(scelte(2027, 2, 28), ['today 02-28', 'tomorrow 03-01', 'dayAfter 03-02', 'nextThursday 03-04', 'inAWeek 03-07'])
 })
 
 test('to do: due dates are kept, bad ones are dropped, old entries stay, the order never changes, and the tab takes the worst tone', async () => {
@@ -5427,9 +5427,9 @@ test('to do: the date read while typing has a preview, a click keeps the sentenc
   assert.deepEqual([v.testo, v.scade], ['交報告', { giorno: '2026-12-31' }])
   // The choices open under their entry, without «this Friday» at the weekend; «clear» only when there is something to clear.
   const aperta = (todo: any, ora: number) => D.vistaTodo(q, ora, { todo, todoData: 'a' })
-  assert.ok(aperta([v], MER).includes('>Next Friday <small class="num">8 Jan</small>') && aperta([v], MER).includes('data-todo="senza-data"'))
+  assert.ok(aperta([v], MER).includes('>Next Thursday</button>') && aperta([v], MER).includes('data-todo="senza-data"'))
   const senza = aperta(D.scadenza([v], 'a', null), new Date(2026, 11, 26, 9).getTime())
-  assert.ok(senza.includes('type="date"') && !senza.includes('This Friday') && !senza.includes('data-todo="senza-data"'))
+  assert.ok(senza.includes('type="date"') && !senza.includes('This Thursday') && !senza.includes('data-todo="senza-data"'))
   const { readFileSync } = await import('node:fs')
   assert.ok(!/console\.|plugin\.request|\.log\(/.test(readFileSync(new URL('../panel/scadenze.js', import.meta.url), 'utf8')))
 })

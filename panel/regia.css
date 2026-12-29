@@ -1181,7 +1181,7 @@ button.fin:hover { background: var(--pan2); }
 .todo-data.oggi { color: var(--ambra); } .todo-data.passata { color: var(--rosso); } .todo-data.domani { color: var(--giallo); }
 .todo-date { grid-column: 1 / -1; min-width: 0; display: grid; gap: 8px; margin: 8px 0 2px; scroll-margin: 60px 0; padding: 8px 10px; background: var(--fumetto); border: 1px solid var(--menta2); cursor: default; }
 .todo-pronte, .todo-campi { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.todo-date .tasto { font-size: 12px; } .todo-pronte small { margin-left: 2px; font-size: 10.5px; color: var(--tenue); } .todo-pronte .tasto:hover small { color: inherit; } .todo-date .tasto[aria-pressed="true"]:not(:hover) { border-color: var(--menta); color: var(--menta); }
+.todo-date .tasto { font-size: 12px; } .todo-date .tasto[aria-pressed="true"]:not(:hover) { border-color: var(--menta); color: var(--menta); }
 .todo-campi label { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--testo); }
 .todo-campi input { min-width: 0; background: var(--carta); border: 1px solid var(--riga); border-radius: 0; padding: 2px 6px; color: var(--testo); font: inherit; }
 .todo-campi input:focus { border-color: var(--menta); outline: none; }
