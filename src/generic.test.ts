@@ -5457,6 +5457,8 @@ test('recent messages: the search looks at bots, chat names and text, works with
   assert.deepEqual([vedi({ cerca: 'pricing', fonte: 'chat' }).posta, vedi({ cerca: 'pricing', fonte: 'agenti' }).id.length, vedi({ cerca: 'pricing', tipo: 'question' }).tot], [0, 0, 0])
   const nuove = vedi({ cerca: 'pricing', nuovi: true, letti: { da: 850, voci: {} } })
   assert.deepEqual([nuove.id, nuove.n['solo-nuovi'], nuove.tot], [['a'], 1, 1])
+  // The heading keeps the count of all the unread and its button while searching: nothing jumps.
+  assert.ok(vedi({ cerca: 'zzz', letti: { da: 850, voci: {} } }).h.includes('data-letti-tutti'))
   assert.deepEqual([vedi({ cerca: 'filler' }).id.length, vedi({ cerca: 'filler' }).h.includes('data-tutti')], [12, false])
   // Nothing found: one line, escaped. Nothing searched: as before, and the chats known only by name are not listed.
   const niente = vedi({ cerca: '<b>zzz' })
