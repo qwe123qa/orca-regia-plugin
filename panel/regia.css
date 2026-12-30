@@ -842,7 +842,9 @@ details.nota p { margin-top: 6px; font-size: 11.5px; color: var(--testo2); }
 .diagramma + .legenda.fili + details.nota { margin-top: 8px; }
 
 /* --- i messaggi recenti --- */
-.cerca { position: relative; margin-bottom: 8px; } .cerca .todo-in { display: block; padding-right: 34px; }
+/* La ricerca sta nella riga dei filtri, a destra; va a capo solo se il pannello è troppo stretto. */
+.riga-cerca { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 10px; } .riga-cerca .filtri.legenda { margin-bottom: 0; } .riga-cerca .filtri[hidden] { display: none; }
+.cerca { position: relative; flex: 1 1 130px; max-width: 210px; margin-left: auto; } .cerca .todo-in { display: block; padding-block: 2px; padding-right: 30px; }
 .cerca .atto { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
 .recenti > h2 { margin-top: 30px; } .recenti .niente { overflow-wrap: anywhere; }
 /* I messaggi: chi scrive a chi è il titolo della riga, l'ora è una nota. */
@@ -972,6 +974,7 @@ html.light .scheda-prova.acceso { box-shadow: 0 0 0 1px var(--menta) inset, 0 -8
 }
 /* Con cinque viste, nel pannello stretto il numero resta solo dove c'è da guardare. */
 @container app (max-width: 460px) {
+  .cerca { max-width: none; }
   .viste button:not(.amb, .n-domani, .n-oggi, .n-passata) .conta { display: none; }
 }
 @container app (max-width: 350px) {

@@ -498,6 +498,7 @@ export const ZH_TW = {
     noUnread: '沒有未讀',
     markAll: '全部標為已讀',
     search: '搜尋機器人、聊天名稱或內容',
+    searchShort: '搜尋對話',
     searchClear: '清除搜尋',
     noMatch: (t) => `找不到符合「${t}」的訊息。`,
     all: '全部',

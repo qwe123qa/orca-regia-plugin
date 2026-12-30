@@ -438,6 +438,7 @@ const TESTI = {
     noUnread: 'No unread messages',
     markAll: 'mark all as read',
     search: 'Search: bot, chat name or text',
+    searchShort: 'Search chats',
     searchClear: 'Clear the search',
     noMatch: (t) => `Nothing matches “${t}” here.`,
     all: 'all',

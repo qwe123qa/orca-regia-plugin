@@ -5444,7 +5444,7 @@ test('recent messages: the search looks at bots, chat names and text, works with
   const q = { ...base, bot, automazioni: [{ id: 'r', nome: 'r', botId: 'b1', dove: { modo: 'chat', chat: 'x', titolo: 'Nightly pricing' } }, { id: 's', nome: 's', botId: 'b1', dove: { modo: 'chat', chat: 'gone', titolo: 'Closed pricing' } }], conversazioni: chat, messaggi: [m('1', 'status', 'w1', 'pricing ready'), m('2', 'question', 'w2', 'colour')] } as any
   const vedi = (altro: any) => {
     const h = V.recenti(q, NOW, altro) as string
-    return { h, id: [...h.matchAll(/data-k="chat:([^"]*)"/g)].map((x) => x[1]), posta: h.split('class="registro"').length - 1, n: Object.fromEntries([...h.matchAll(/data-k="(fonte|solo-nuovi|tipo)(?::([^"]*))?"[^>]*><i[^>]*><\/i>[^<]*<b>(\d+)<\/b>/g)].map((x) => [x[2] ?? x[1], Number(x[3])])), tot: Number(/<small class="num">(\d+)</.exec(h)![1]) }
+    return { h, id: [...h.matchAll(/data-k="chat:([^"]*)"/g)].map((x) => x[1]), posta: h.split('class="registro"').length - 1, n: Object.fromEntries([...h.matchAll(/data-k="(fonte|solo-nuovi|tipo)(?::([^"]*))?"[^>]*><i[^>]*><\/i>[^<]*<b>(\d+)<\/b>/g)].map((x) => [x[2] ?? x[1], Number(x[3])])), tot: h.split('<li').length - 1 }
   }
   // Any case, title or text or bot; chats known only by name come last, unless they are closed.
   const p = vedi({ cerca: ' PRICING ' })
@@ -5461,7 +5461,7 @@ test('recent messages: the search looks at bots, chat names and text, works with
   // Nothing found: one line, escaped. Nothing searched: as before, and the chats known only by name are not listed.
   const niente = vedi({ cerca: '<b>zzz' })
   assert.ok(niente.h.includes('Nothing matches “&lt;b&gt;zzz” here.') && niente.tot === 0 && !niente.h.includes('class="posta"'))
-  for (const cerca of ['', '   ', undefined]) assert.deepEqual([vedi({ cerca, tutti: true }).id.length, vedi({ cerca }).tot], [15, 17])
+  for (const cerca of ['', '   ', undefined]) assert.deepEqual([vedi({ cerca, tutti: true }).id.length, vedi({ cerca }).n.tutto], [15, 17])
   // The search stays in the page: no storage, no worker, no log.
   const { readFileSync } = await import('node:fs')
   const js = readFileSync(new URL('../panel/regia.js', import.meta.url), 'utf8')
