@@ -36,7 +36,7 @@ let vista = 'panoramica'
 // Dell'Office: `lista` (l'elenco di schede al posto della mappa).
 // Della sandbox: `prova`, l'id della prova di cui è aperta la scheda (da qualsiasi vista).
 // Della coda anche `pagine`: per uid, perché la pagina dell'item in Orca non si è aperta, fino al prossimo tentativo.
-const scelte = { pagine: {}, scavalco: '', lista: false, tipo: '', fonte: '', nuovi: false, auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false, todoData: '', todoNoData: '', todoBozzaNoData: '' }
+const scelte = { pagine: {}, scavalco: '', lista: false, tipo: '', fonte: '', nuovi: false, auto: '', tutti: false, stato: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', todoNuova: '', todoChat: undefined, todoLegame: null, todoModifica: '', todoBozza: undefined, todoChiuse: false, todoData: '', todoNoData: '', todoBozzaNoData: '', cerca: '' }
 const CHIAVE_CHIUSE = 'coda.corsieChiuse'
 // Le cose da fare: solo nello storage del plugin (todo.js: `cassettoTodo`), montate in fondo.
 let todo = null
@@ -80,6 +80,8 @@ function provaFuoco() {
   document.querySelector('.mappa')?.scrollIntoView({ block: 'nearest' })
 }
 let timerMosse = 0
+// Nella casella della ricerca si sta componendo una parola (cinese, giapponese).
+let cercaComponendo = false
 // L'elemento di cui si vede il fumetto (sotto, dove si disegna).
 let sotto = null
 const ultimo = { vista: '', fonti: '', schede: '', piede: '', prova: '' }
@@ -131,6 +133,7 @@ function metti(el, html, chiave) {
   // e il fuoco della tastiera, ritrovati per chiave.
   const scorsi = [...el.querySelectorAll('[data-scorre]')].map((r) => [r.dataset.scorre, r.scrollTop])
   const fuoco = el.contains(document.activeElement) ? document.activeElement.dataset.k : ''
+  const casella = fuoco === 'cerca' ? document.activeElement : null, punto = casella && [casella.selectionStart, casella.selectionEnd, casella.selectionDirection]
   // Si toccano solo i nodi cambiati: quelli uguali restano dove sono, con le loro animazioni in corso. Se il
   // riquadro non è più quello dell'ultimo disegno (o il browser non ha <template>), si riscrive per intero.
   const nuovo = leggi(html), vecchio = modelli.get(chiave)
@@ -139,6 +142,8 @@ function metti(el, html, chiave) {
   else modelli.delete(chiave)
   for (const [nome, alto] of scorsi) for (const r of el.querySelectorAll('[data-scorre]')) if (r.dataset.scorre === nome) r.scrollTop = alto
   if (fuoco) [...el.querySelectorAll('[data-k]')].find((x) => x.dataset.k === fuoco && x.getClientRects().length)?.focus({ preventScroll: true })
+  // Se la casella della ricerca è stata riscritta, il cursore torna dov'era.
+  if (casella && !casella.isConnected) $('cerca')?.setSelectionRange(...punto)
   if (chiave === 'vista') nascondiFumetto()
   if (chiave === 'vista') mostraScavalchi()
   // Una foto profilo che non si è caricata non viene ritentata a ogni giro: resta l'icona disegnata.
@@ -254,7 +259,8 @@ if (globalThis.ResizeObserver) new ResizeObserver(() => {
 }).observe($('vista'))
 function disegna() {
   // Una riga in mano resta in mano: si ridisegna quando la si lascia.
-  if (!quadro || trascina.attivo()) return
+  // Una parola a metà in un metodo di scrittura non si interrompe: si ridisegna quando è finita.
+  if (!quadro || trascina.attivo() || cercaComponendo) return
   guardaLetti()
   guardaPrevisti()
   // Le poche frasi fisse che il worker scrive nei dati vanno nella lingua scelta; i clic lavorano sul quadro com'è.
@@ -468,6 +474,7 @@ function vai(dove) {
     scelte.fonte = 'chat'
     scelte.tipo = ''
     scelte.nuovi = true
+    svuotaCerca()
     disegna()
     const titolo = $('recenti')
     if (!titolo) return false
@@ -508,6 +515,35 @@ async function apriInOrca(d) {
   }
   avviso(V.motivo(esito.motivo) || T.pannello.cannotOpen)
 }
+
+// ---------- cercare tra i messaggi recenti ----------
+// Quello che si cerca resta qui (`scelte.cerca`): non si salva, non va al worker, e si perde chiudendo il pannello.
+function svuotaCerca() {
+  scelte.cerca = ''
+  if ($('cerca')) $('cerca').value = ''
+}
+function cercato(evento) {
+  if (evento.target?.id !== 'cerca' || evento.isComposing) return
+  if (scelte.cerca === evento.target.value) return
+  scelte.cerca = evento.target.value
+  disegna()
+}
+document.addEventListener('input', cercato)
+document.addEventListener('compositionstart', (evento) => { if (evento.target?.id === 'cerca') cercaComponendo = true })
+document.addEventListener('compositionend', (evento) => {
+  if (evento.target?.id !== 'cerca') return
+  cercaComponendo = false
+  scelte.cerca = evento.target.value
+  disegna()
+})
+document.addEventListener('keydown', (evento) => {
+  if (evento.key !== 'Escape' || evento.isComposing || evento.keyCode === 229 || !scelte.cerca || !(evento.target instanceof Element) || !evento.target.closest('.recenti')) return
+  evento.stopImmediatePropagation()
+  evento.preventDefault()
+  svuotaCerca()
+  disegna()
+  $('cerca')?.focus()
+})
 
 // ---------- le cose da fare ----------
 const nuovoId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
@@ -755,6 +791,10 @@ document.addEventListener('click', async (evento) => {
     scelte.tipo = d.filtroTipo
     scelte.nuovi = false
     disegna()
+  } else if ('cercaVia' in d) {
+    svuotaCerca()
+    disegna()
+    $('cerca')?.focus()
   } else if ('soloNuovi' in d) {
     scelte.nuovi = Boolean(d.soloNuovi)
     scelte.tipo = ''

@@ -5433,3 +5433,37 @@ test('to do: the date read while typing has a preview, a click keeps the sentenc
   const { readFileSync } = await import('node:fs')
   assert.ok(!/console\.|plugin\.request|\.log\(/.test(readFileSync(new URL('../panel/scadenze.js', import.meta.url), 'utf8')))
 })
+
+test('recent messages: the search looks at bots, chat names and text, works with the filters, and its numbers match the list', async () => {
+  const V = await import('../panel/viste.js')
+  const base = quadro() as any
+  const bot = [{ ...base.bot[0], id: 'b1', nome: 'Atlas', chatAperte: ['a', 'b', 'x'], ultimaChat: { id: 'z', titolo: 'Old pricing plan' } }, { ...base.bot[1], id: 'b2', nome: 'Nova', chatAperte: ['c'], ultimaChat: { id: 'c', titolo: 'Backups' } }]
+  const c = (id: string, b: string, nome: string, titolo: string, richiesta: string, risposta: string, quando: number) => ({ id, bot: b, nome, titolo, quando, origine: 'persona', richiesta, risposta })
+  const chat = [c('a', 'b1', 'Atlas', 'Home', 'Check the Pricing page', 'Done', 900), c('b', 'b1', 'Atlas', '報價', '把報價單寄出', '寄出了', 800), c('c', 'b2', 'Nova', 'Backups', 'How long?', 'Thirty days, see the pricing', 700), ...Array.from({ length: 12 }, (_, i) => c('n' + i, 'b2', 'Nova', 'Chat ' + i, 'filler', 'filler', 600 - i))]
+  const m = (id: string, tipo: string, da: string, oggetto: string) => ({ id, tipo, da: { nome: da, ruolo: 'worker' }, a: { nome: 'Atlas', ruolo: 'bot' }, oggetto, primaRiga: 'first line', quando: 500 })
+  const q = { ...base, bot, automazioni: [{ id: 'r', nome: 'r', botId: 'b1', dove: { modo: 'chat', chat: 'x', titolo: 'Nightly pricing' } }, { id: 's', nome: 's', botId: 'b1', dove: { modo: 'chat', chat: 'gone', titolo: 'Closed pricing' } }], conversazioni: chat, messaggi: [m('1', 'status', 'w1', 'pricing ready'), m('2', 'question', 'w2', 'colour')] } as any
+  const vedi = (altro: any) => {
+    const h = V.recenti(q, NOW, altro) as string
+    return { h, id: [...h.matchAll(/data-k="chat:([^"]*)"/g)].map((x) => x[1]), posta: h.split('class="registro"').length - 1, n: Object.fromEntries([...h.matchAll(/data-k="(fonte|solo-nuovi|tipo)(?::([^"]*))?"[^>]*><i[^>]*><\/i>[^<]*<b>(\d+)<\/b>/g)].map((x) => [x[2] ?? x[1], Number(x[3])])), tot: Number(/<small class="num">(\d+)</.exec(h)![1]) }
+  }
+  // Any case, title or text or bot; chats known only by name come last, unless they are closed.
+  const p = vedi({ cerca: ' PRICING ' })
+  assert.deepEqual([p.id, p.posta, p.n, p.tot], [['a', 'c', 'z', 'x'], 1, { tutto: 5, chat: 4, agenti: 1, 'solo-nuovi': 0, status: 1, question: 0 }, 5])
+  assert.ok(/data-k="chat:z"[^>]*&quot;chat&quot;:&quot;z&quot;/.test(p.h) && p.h.includes('Old pricing plan'))
+  // Every word must be there, wherever it is; Chinese and full-width letters too.
+  assert.deepEqual(vedi({ cerca: 'nova pricing' }).id, ['c'])
+  assert.deepEqual([vedi({ cerca: '報價 寄出' }).id, vedi({ cerca: 'ＮＯＶＡ　thirty' }).id], [['b'], ['c']])
+  // With the filters: chats, agents, one type, unread. What is found is all shown, also beyond the first eight.
+  assert.deepEqual([vedi({ cerca: 'pricing', fonte: 'chat' }).posta, vedi({ cerca: 'pricing', fonte: 'agenti' }).id.length, vedi({ cerca: 'pricing', tipo: 'question' }).tot], [0, 0, 0])
+  const nuove = vedi({ cerca: 'pricing', nuovi: true, letti: { da: 850, voci: {} } })
+  assert.deepEqual([nuove.id, nuove.n['solo-nuovi'], nuove.tot], [['a'], 1, 1])
+  assert.deepEqual([vedi({ cerca: 'filler' }).id.length, vedi({ cerca: 'filler' }).h.includes('data-tutti')], [12, false])
+  // Nothing found: one line, escaped. Nothing searched: as before, and the chats known only by name are not listed.
+  const niente = vedi({ cerca: '<b>zzz' })
+  assert.ok(niente.h.includes('Nothing matches “&lt;b&gt;zzz” here.') && niente.tot === 0 && !niente.h.includes('class="posta"'))
+  for (const cerca of ['', '   ', undefined]) assert.deepEqual([vedi({ cerca, tutti: true }).id.length, vedi({ cerca }).tot], [15, 17])
+  // The search stays in the page: no storage, no worker, no log.
+  const { readFileSync } = await import('node:fs')
+  const js = readFileSync(new URL('../panel/regia.js', import.meta.url), 'utf8')
+  assert.ok(js.split('\n').filter((r) => /scelte\.cerca/.test(r)).every((r) => !/storage|request|console|\.log/.test(r)))
+})

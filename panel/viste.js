@@ -1876,16 +1876,39 @@ export const TIPI = vive(() => ({
 /** Di chi è la richiesta di una chat: «tu» solo se Orca dice che l'ha scritta una persona. */
 const chiChiede = (c) => ({ persona: TU() ? TU().nome : T.diagramma.you, automazione: c.daNome ? T.flussi.from.automationNamed(c.daNome) : T.flussi.from.automation, orca: 'Orca', bot: c.daNome || T.flussi.from.bot, worker: T.flussi.from.worker, ignota: T.flussi.from.unknown })[c.origine] || T.flussi.from.unknown
 
+const semplice = (t) => String(t ?? '').normalize('NFKC').toLowerCase()
+/** Le parole cercate: maiuscole e larghezza dei caratteri non contano, uno spazio le separa. */
+export const paroleCercate = (t) => semplice(t).split(/\s+/).filter(Boolean)
+/** Le chat di cui il quadro sa solo il nome: l'ultima di un bot, e quelle dove gira un'automazione, se non sono tra le conversazioni. */
+function chatPerNome(q) {
+  const note = new Set((q.conversazioni ?? []).map((c) => c.id)), fuori = []
+  const metti = (b, id, titolo) => {
+    if (!b || !id || !titolo || note.has(id)) return
+    note.add(id)
+    fuori.push({ id, bot: b.id, nome: b.nome, titolo, quando: null, soloNome: true, origine: 'ignota', richiesta: '', risposta: '' })
+  }
+  for (const b of q.bot) metti(b, b.ultimaChat?.id, b.ultimaChat?.titolo)
+  for (const a of q.automazioni ?? []) {
+    const b = q.bot.find((x) => x.id === a.botId)
+    if (!b?.chatAperte || b.chatAperte.includes(a.dove?.chat)) metti(b, a.dove?.chat, a.dove?.titolo)
+  }
+  return fuori
+}
+
 /**
  * I messaggi recenti in un elenco solo, dal più nuovo, nella Overview sotto il diagramma. Ci stanno le chat aperte dei bot
  * (`q.conversazioni`: l'ultima richiesta e l'ultima risposta di ognuna, un clic apre quella chat) e la posta tra agenti
  * (`q.messaggi`), che si legge e basta: spenta, senza colori di stato. `vista.letti`: il registro dei letti; chi non lo è ha il punto e il testo in grassetto. `vista.fonte`: «chat», «agenti» o tutto. Nella seconda fila: `vista.tipo`, un tipo di posta solo, e allora le chat non ci sono; `vista.nuovi`, solo i non letti, tutti (non tra gli agenti: la posta non lo è mai).
+ * `vista.cerca`: quello che si cerca, insieme agli altri filtri; i numeri contano solo quello che corrisponde, e si vede tutto.
  */
 export function recenti(q, ora, vista = {}) {
   const tipo = vista.tipo || '', fonte = tipo ? 'agenti' : ['chat', 'agenti'].includes(vista.fonte) ? vista.fonte : ''
   const soloNuovi = Boolean(vista.nuovi) && fonte !== 'agenti'
-  const chat = q.conversazioni || [], perId = new Map(q.bot.map((b) => [b.id, b]))
-  const nuove = new Map(daLeggere(q, vista.letti))
+  const perId = new Map(q.bot.map((b) => [b.id, b])), parole = paroleCercate(vista.cerca), cerca = parole.length > 0
+  const trovato = (...testi) => { const t = semplice(testi.filter(Boolean).join('\n')); return parole.every((p) => t.includes(p)) }
+  const chat = cerca ? [...(q.conversazioni || []), ...chatPerNome(q)].filter((c) => { const b = perId.get(c.bot); return trovato(c.nome, b?.nome, b && nomeBreve(b), c.daNome, c.titolo, c.richiesta, c.risposta) }) : q.conversazioni || []
+  const posta = cerca ? q.messaggi.filter((m) => trovato(m.da.nome, m.a.nome, m.oggetto, m.primaRiga)) : q.messaggi
+  const nuove = new Map(daLeggere(q, vista.letti)), nuoveQui = chat.filter((c) => nuove.has('c:' + c.id)).length
   const punto = (k) => (nuove.has(k) ? `<i class="punto" role="img" aria-label="${T.flussi.unread}" title="${T.flussi.unread}"></i>` : '')
   const letta = (k) => (nuove.has(k) ? ` data-letta="${e(k)}" data-letta-ora="${nuove.get(k)}"` : '')
   const rigaPosta = (m) => {
@@ -1898,24 +1921,25 @@ export function recenti(q, ora, vista = {}) {
   const rigaChat = (c) => {
     const b = perId.get(c.bot), nome = b ? nomeBreve(b) : c.nome, chi = chiChiede(c), k = c.inCorso ? 'lavoro' : 'menta', k0 = 'c:' + c.id
     return `<li class="conv${c.origine === 'persona' ? ' mia' : ''}${nuove.has(k0) ? ' nuova' : ''}"><button type="button" class="conv-r" data-k="chat:${e(c.id)}"${azApriODice(chatDi(b, c.id))}${letta(k0)} title="${siApre(chatDi(b, c.id)) ? T.tabellone.openChat : T.ufficio.noTab}">${punto(k0)}<span class="segno c-${k}" role="img" aria-label="${T.flussi.chat}" title="${T.flussi.chat}">↔</span>
-      <span class="chi taglia c-${k}">${e(chi)}<span class="freccia">↔</span>${b ? suServer(b) : ''}${e(nome)}${c.titolo ? `<span class="stanza-chat"> · ${e(c.titolo)}</span>` : ''}</span><span class="ora">${giornoOra(c.quando, ora)}</span>
+      <span class="chi taglia c-${k}">${c.soloNome ? '' : `${e(chi)}<span class="freccia">↔</span>`}${b ? suServer(b) : ''}${e(nome)}${c.titolo ? `<span class="stanza-chat"> · ${e(c.titolo)}</span>` : ''}</span><span class="ora">${giornoOra(c.quando, ora)}</span>
       ${c.richiesta ? `<span class="testo"><b>${e(chi)}${T.flussi.colon}</b>${e(c.richiesta)}</span>` : c.nascosta ? `<span class="testo"><i>${T.automazioni.hidden}</i></span>` : ''}${c.inCorso ? `<span class="testo c-lavoro vivo">${T.flussi.answering(e(nome))}</span>` : c.risposta ? `<span class="testo"><b>${e(nome)}${T.flussi.colon}</b>${e(c.risposta)}</span>` : ''}</button>${tastoDaFare('chat', c.id, c.titolo || nome, 'conv')}</li>`
   }
   const tutte = [
     ...(fonte === 'agenti' ? [] : chat.filter((c) => !soloNuovi || nuove.has('c:' + c.id)).map((c) => ({ quando: c.quando, html: () => rigaChat(c) }))),
-    ...(fonte === 'chat' || soloNuovi ? [] : q.messaggi.filter((m) => !tipo || m.tipo === tipo).map((m) => ({ quando: m.quando, html: () => rigaPosta(m) })))
+    ...(fonte === 'chat' || soloNuovi ? [] : posta.filter((m) => !tipo || m.tipo === tipo).map((m) => ({ quando: m.quando, html: () => rigaPosta(m) })))
   ].sort((x, y) => (y.quando ?? 0) - (x.quando ?? 0))
-  const mostrate = vista.tutti || soloNuovi ? tutte : tutte.slice(0, 8)
-  const quanti = chat.length + q.messaggi.length
+  const mostrate = vista.tutti || soloNuovi || cerca ? tutte : tutte.slice(0, 8)
+  const quanti = (q.conversazioni || []).length + q.messaggi.length, trovati = chat.length + posta.length
   const tasto = (id, nome, n) => `<button type="button" data-filtro-fonte="${id}" data-k="fonte:${id || 'tutto'}" aria-pressed="${fonte === id}"><i></i>${nome} <b>${n}</b></button>`
-  const tipi = Object.keys(TIPI).map((t) => [t, q.messaggi.filter((m) => m.tipo === t).length]).filter(([, n]) => n)
-  return `<h2 id="recenti" tabindex="-1">${T.flussi.recent} ${nuove.size ? `<small class="nuovi">${T.flussi.nUnread(nuove.size)}</small><button type="button" class="tasto tutte-schede" data-letti-tutti data-k="letti-tutti">${T.flussi.markAll}</button>` : ''}<small class="num">${quanti}</small></h2>
-    ${quanti ? `<div class="filtri legenda" role="group" aria-label="${T.flussi.sourceLabel}">${tasto('', T.flussi.all, quanti)}${tasto('chat', T.flussi.chats, chat.length)}${tasto('agenti', T.flussi.agents, q.messaggi.length)}</div>
-    ${fonte !== 'agenti' || tipi.length ? `<div class="filtri legenda tipi-posta" role="group" aria-label="${fonte === 'agenti' ? T.flussi.typeLabel : T.flussi.narrowLabel}">${fonte === 'agenti' ? '' : `<button type="button" data-solo-nuovi="${soloNuovi ? '' : '1'}" data-k="solo-nuovi" aria-pressed="${soloNuovi}"><i class="tondo"></i>${T.flussi.unread} <b>${nuove.size}</b></button>`}${fonte === 'chat' ? '' : tipi.map(([t, n]) => `<button type="button" data-filtro-tipo="${tipo === t ? '' : t}" data-k="tipo:${t}" aria-pressed="${tipo === t}"><i></i>${TIPI[t][0]} <b>${n}</b></button>`).join('')}</div>` : ''}
+  const tipi = Object.keys(TIPI).filter((t) => q.messaggi.some((m) => m.tipo === t)).map((t) => [t, posta.filter((m) => m.tipo === t).length])
+  return `<section class="recenti"><h2 id="recenti" tabindex="-1">${T.flussi.recent} ${nuove.size && !cerca ? `<small class="nuovi">${T.flussi.nUnread(nuove.size)}</small><button type="button" class="tasto tutte-schede" data-letti-tutti data-k="letti-tutti">${T.flussi.markAll}</button>` : ''}<small class="num">${cerca ? tutte.length : quanti}</small></h2>
+    <div class="cerca"${quanti || vista.cerca ? '' : ' hidden'}><input type="text" class="todo-in" id="cerca" data-k="cerca" role="searchbox" value="${e(vista.cerca ?? '')}" placeholder="${T.flussi.search}" aria-label="${T.flussi.search}" autocomplete="off" spellcheck="false"><button type="button" class="atto" data-cerca-via data-k="cerca-via" aria-label="${T.flussi.searchClear}" title="${T.flussi.searchClear}"${vista.cerca ? '' : ' hidden'}>✕</button></div>
+    <div>${quanti ? `<div class="filtri legenda" role="group" aria-label="${T.flussi.sourceLabel}">${tasto('', T.flussi.all, trovati)}${tasto('chat', T.flussi.chats, chat.length)}${tasto('agenti', T.flussi.agents, posta.length)}</div>
+    ${fonte !== 'agenti' || tipi.length ? `<div class="filtri legenda tipi-posta" role="group" aria-label="${fonte === 'agenti' ? T.flussi.typeLabel : T.flussi.narrowLabel}">${fonte === 'agenti' ? '' : `<button type="button" data-solo-nuovi="${soloNuovi ? '' : '1'}" data-k="solo-nuovi" aria-pressed="${soloNuovi}"><i class="tondo"></i>${T.flussi.unread} <b>${nuoveQui}</b></button>`}${fonte === 'chat' ? '' : tipi.map(([t, n]) => `<button type="button" data-filtro-tipo="${tipo === t ? '' : t}" data-k="tipo:${t}" aria-pressed="${tipo === t}"><i></i>${TIPI[t][0]} <b>${n}</b></button>`).join('')}</div>` : ''}
     ${fonte === 'agenti' && tutte.length ? `<p class="posta-nota">${T.flussi.agentsNote}</p>` : ''}
-    ${tutte.length ? `<ul class="posta">${mostrate.map((x) => x.html()).join('')}</ul>` : `<p class="niente">${soloNuovi ? T.flussi.noUnread : T.flussi.noneHere}</p>`}
-    ${tutte.length > 8 && !soloNuovi ? `<button class="piu tasto" type="button" data-tutti="${vista.tutti ? '' : '1'}">${vista.tutti ? T.flussi.showLast8 : T.flussi.showAll(tutte.length)}</button>` : ''}` : `<p class="niente">${q.fonti.cli.ok ? T.flussi.noMessages : T.flussi.cliSilent}</p>`}
-    ${comeSiLegge(T.flussi.note)}`
+    ${tutte.length ? `<ul class="posta">${mostrate.map((x) => x.html()).join('')}</ul>` : `<p class="niente"${cerca ? ' role="status"' : ''}>${cerca ? T.flussi.noMatch(e(vista.cerca.trim())) : soloNuovi ? T.flussi.noUnread : T.flussi.noneHere}</p>`}
+    ${tutte.length > 8 && !soloNuovi && !cerca ? `<button class="piu tasto" type="button" data-tutti="${vista.tutti ? '' : '1'}">${vista.tutti ? T.flussi.showLast8 : T.flussi.showAll(tutte.length)}</button>` : ''}` : `<p class="niente">${q.fonti.cli.ok ? T.flussi.noMessages : T.flussi.cliSilent}</p>`}
+    ${comeSiLegge(T.flussi.note)}</div></section>`
 }
 
 // ---------- Ufficio ----------
