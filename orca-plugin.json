@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "regia-office",
   "name": "Regia Office",
-  "version": "1.0.10",
-  "description": "A control room for your Orca bots: what waits on you, the queue, what runs by itself, and how work flows to pull requests. An optional state file adds context use. Read-only: you answer in Orca. Paired servers start off.",
+  "version": "1.0.11",
+  "description": "把 Orca 機器人的工作視覺化，看起來就是爽。誰在忙、誰在等你、自動化跑得順不順，一個面板看完。辦公室裡看得到每隻機器人在做什麼，出錯太多還會起火。可以搜尋最近的對話，點一下就跳過去；待辦能設截止日，快到期會變色。介面有繁體中文和英文。 See your Orca bots at work, and enjoy the view: queue, office, automations, chat search and a to-do list with due dates. In English and Traditional Chinese.",
   "author": {
     "name": "qwe123qa (based on Regia by cryptosecco)"
   },
@@ -16,9 +16,9 @@
   },
   "screenshots": [
     {
-      "path": "assets/overview-dark.webp",
-      "alt": "The Overview: you at the top with a line to each of six bots, three workers and the pull requests below, the Queue and the Office at the sides",
-      "caption": "Overview: who hands work to whom",
+      "path": "assets/search-dark.webp",
+      "alt": "The recent messages in the Overview: a search box with a word typed in, the filters with their counts, and the messages that match",
+      "caption": "Overview: search the recent chats, and click to open one",
       "theme": "dark"
     },
     {
@@ -29,7 +29,7 @@
     },
     {
       "path": "assets/office-dark.webp",
-      "alt": "The Office: a map with one room per project and one avatar per bot and agent, and below it the bots' cards",
+      "alt": "The Office: a map with one room per project and one avatar per bot and agent",
       "caption": "Office: every agent, and who is waiting on you",
       "theme": "dark"
     },
@@ -41,8 +41,8 @@
     },
     {
       "path": "assets/todo-dark.webp",
-      "alt": "The To do list: five entries, four of them linked to a bot's chat, and two completed ones",
-      "caption": "To do: your own list, linked to chats",
+      "alt": "The To do list: five entries with due dates in colour, four of them linked to a bot's chat, and two completed ones",
+      "caption": "To do: your own list, with due dates and links to chats",
       "theme": "dark"
     },
     {

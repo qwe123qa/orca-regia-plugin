@@ -1,5 +1,9 @@
 # Changelog
 
+## Regia Office 1.0.11
+
+- New description, in Traditional Chinese and English, and new pictures: the search in the recent messages and the due dates of the to-do list are in them.
+
 ## Regia Office 1.0.10
 
 - **Recent messages**: a search box. It looks at the names of bots and chats and at the first line of the last question and answer, together with the filters; several words must all be there. Esc or ✕ clears it, and what you search is never saved.

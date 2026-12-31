@@ -2,7 +2,7 @@
 
 [繁體中文說明](#繁體中文摘要)
 
-A control room for your [Orca](https://github.com/stablyai/orca) bots, in a panel of the right sidebar: what waits on you, what is in the queue, and who is working on what, without opening a chat.
+See your [Orca](https://github.com/stablyai/orca) bots at work, and enjoy the view. One panel in the right sidebar shows who is busy, who waits on you and how the automations are doing, without opening a chat.
 
 ![The Overview: you at the top with a line to each of six bots, three workers and the pull requests below, the Queue and the Office at the sides](assets/overview-dark.webp)
 
@@ -24,10 +24,10 @@ Orca answers with what the plugin would be granted and a command to approve it: 
 
 ## What you get
 
-- **Overview**: a diagram of who hands work to whom, from you to your bots, their workers and the pull requests. Below it, the recent messages in one list.
+- **Overview**: a diagram of who hands work to whom, from you to your bots, their workers and the pull requests. Below it, the recent messages in one list, with a search by bot, chat name or text.
 - **Queue**: the questions to decide now, with their options, then every open item by priority and deadline. A click on a question opens the item in Orca, where you answer.
 - **Office**: a map with one room per project and one avatar per bot and agent, showing who works, who waits on you and who has an error.
-- **To do**: your own list, in the order you want, with entries linked to chats.
+- **To do**: your own list, in the order you want, with entries linked to chats and due dates that change colour as they get close.
 - **Automations**: what Orca runs by itself, the next run, how the last one went and its result.
 
 Also:
@@ -39,8 +39,9 @@ Also:
 | | |
 |---|---|
 | ![The Queue: decisions to take now with their options, four counts (to decide, in progress, waiting, planned), and every open item grouped by bot](assets/queue-dark.webp) | ![The Office: a map with one room per project and one avatar per bot and agent](assets/office-dark.webp) |
-| ![The Office with four errors: three rooms on fire, with flames and smoke, and the agents in error marked in red](assets/office-fire-dark.webp) | ![The To do list: five entries, four of them linked to a bot's chat, and two completed ones](assets/todo-dark.webp) |
-| ![The Automations: the latest run with a link to its chat, what is left today, the next run and the failures of the last 7 days, then two cards with schedule and last result](assets/automations-dark.webp) | ![The Overview in the light theme](assets/overview-light.webp) |
+| ![The Office with four errors: three rooms on fire, with flames and smoke, and the agents in error marked in red](assets/office-fire-dark.webp) | ![The To do list: five entries with due dates in colour, four of them linked to a bot's chat, and two completed ones](assets/todo-dark.webp) |
+| ![The Automations: the latest run with a link to its chat, what is left today, the next run and the failures of the last 7 days, then two cards with schedule and last result](assets/automations-dark.webp) | ![The recent messages in the Overview: a search box with a word typed in, the filters with their counts, and the messages that match](assets/search-dark.webp) |
+| ![The Overview in the light theme](assets/overview-light.webp) | |
 
 ## Privacy
 
@@ -63,13 +64,13 @@ MIT. See [LICENSE](LICENSE). Third-party marks: see [NOTICE](NOTICE.md).
 
 ## 繁體中文摘要
 
-Regia Office 是 [Orca](https://github.com/stablyai/orca) 機器人的控制室，放在右側欄：哪些事等你處理、佇列裡有什麼、誰在做什麼，一個畫面看完。詳細說明見 [docs/reference.md](docs/reference.md)（英文）。
+把 [Orca](https://github.com/stablyai/orca) 機器人的工作視覺化，看起來就是爽。誰在忙、誰在等你、自動化跑得順不順，右側欄一個面板看完。辦公室裡看得到每隻機器人在做什麼，出錯太多還會起火。可以搜尋最近的對話，點一下就跳過去；待辦能設截止日，快到期會變色。介面有繁體中文和英文。詳細說明見 [docs/reference.md](docs/reference.md)（英文）。
 
 - **非官方分支**：改自 [cryptosecco 的 Regia](https://github.com/cryptosecco/orca-regia-plugin)，與原作者及 Orca 官方無關。這一版的問題請回報到[本 repo](https://github.com/qwe123qa/orca-regia-plugin)。
 - **權限**：它會以你的帳號權限執行自己的程式、呼叫 Orca CLI，並讀取 `~/.orca/bots`。安裝時 Orca 會顯示這個警告，你核准後才會安裝。
 - **平台**：只在 macOS 實際用過；Windows 與 Linux 只有自動測試。
 - **安裝**：執行 `orca plugin install qwe123qa/orca-regia-plugin --json`，看過權限清單後，再執行 Orca 印出的核准指令。需要 Orca 1.4.259 以上。
-- **分頁**：總覽（工作流向與最近的訊息，含未讀）、佇列、辦公室、待辦、自動化。設定狀態檔後，還會有重疊分頁；檔案含上下文資料時，也會有上下文分頁。
+- **分頁**：總覽（工作流向與最近的訊息，含未讀與搜尋）、佇列、辦公室、待辦（可設截止日）、自動化。設定狀態檔後，還會有重疊分頁；檔案含上下文資料時，也會有上下文分頁。
 - **辦公室效果**：項目完成時放煙火，同時有三個以上錯誤時起火。可在偏好設定關閉，也可按「試燒 5 秒」預覽。
 - **語言**：英文與繁體中文，預設跟隨 Orca，可在偏好設定更改。
 - **隱私**：沒有遙測，外掛本身不連網。自動化的指令、事件內容、執行輸出與錯誤原文不會進入面板、log 或通知；自動化頁的「結果」是機器人在該次聊天的最後回覆開頭，只顯示在面板。

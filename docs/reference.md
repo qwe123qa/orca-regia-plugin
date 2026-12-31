@@ -2,7 +2,7 @@
 
 The full description of the plugin. The short one, with what to know before you install it, is in the [README](../README.md).
 
-A control room for your [Orca](https://github.com/stablyai/orca) bots, in a panel of the right sidebar. It answers four questions without opening a chat: what is waiting on you, what is in the queue, who is working on what, and how work flows between bots, workers and pull requests.
+See your [Orca](https://github.com/stablyai/orca) bots at work, in a panel of the right sidebar. It answers four questions without opening a chat: what is waiting on you, what is in the queue, who is working on what, and how work flows between bots, workers and pull requests.
 
 It only shows: it sends nothing to a bot, ever. It never writes to an agent or a terminal, never answers an item, and never presses a permission for you. A click takes Orca to the page of an item, a chat, a terminal or a workspace; a click on a chat link opens that chat with `orca bot chats open` (see "What a click opens").
 
@@ -44,7 +44,7 @@ The panel updates by itself every few seconds, follows Orca's light or dark them
 | | |
 |---|---|
 | ![The Queue: decisions to take now with their options, four counts (to decide, in progress, waiting, planned), and every open item grouped by bot](../assets/queue-dark.webp) | ![The Office: a map with one room per project and one avatar per bot and agent](../assets/office-dark.webp) |
-| ![The Office with four errors: three rooms on fire, with flames and smoke, and the agents in error marked in red](../assets/office-fire-dark.webp) | ![The To do list: five entries, four of them linked to a bot's chat, and two completed ones](../assets/todo-dark.webp) |
+| ![The Office with four errors: three rooms on fire, with flames and smoke, and the agents in error marked in red](../assets/office-fire-dark.webp) | ![The To do list: five entries with due dates in colour, four of them linked to a bot's chat, and two completed ones](../assets/todo-dark.webp) |
 | ![The Automations: the latest run with a link to its chat, what is left today, the next run and the failures of the last 7 days, then two cards with schedule and last result](../assets/automations-dark.webp) | ![The Overview in the light theme](../assets/overview-light.webp) |
 
 ## Install
